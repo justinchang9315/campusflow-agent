@@ -1,0 +1,151 @@
+/**
+ * 集中管理所有環境變數。全專案只有這個檔案可以讀 process.env。
+ *
+ * 金鑰放在 repo 根目錄的 .env（見 .env.example）。Node 24 內建
+ * process.loadEnvFile()，所以不需要安裝 dotenv。
+ */
+import { existsSync } from "node:fs";
+import { fromRepoRoot } from "./paths";
+import { requiresLiveProvider, type FreeTextMode } from "./agent-mode";
+
+const envPath = fromRepoRoot(".env");
+
+if (existsSync(envPath)) {
+  process.loadEnvFile(envPath);
+}
+
+type Provider = "openai" | "gemini";
+type AnswerStyle = "natural" | "formal";
+
+function str(key: string, fallback: string): string {
+  const value = process.env[key];
+  return value === undefined || value === "" ? fallback : value;
+}
+
+function num(key: string, fallback: number): number {
+  const parsed = Number(process.env[key]);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function provider(key: string, fallback: Provider): Provider {
+  const value = str(key, fallback).toLowerCase();
+  if (value !== "openai" && value !== "gemini") {
+    throw new Error(`${key} must be "openai" or "gemini", got "${value}"`);
+  }
+  return value;
+}
+
+function freeTextMode(): FreeTextMode {
+  const value = str("FREE_TEXT_MODE", "live").toLowerCase();
+  if (value !== "live" && value !== "disabled") {
+    throw new Error(
+      `FREE_TEXT_MODE must be "live" or "disabled", got "${value}"`,
+    );
+  }
+  return value;
+}
+
+function answerStyle(): AnswerStyle {
+  const value = str("ANSWER_STYLE", "natural").toLowerCase();
+  if (value !== "natural" && value !== "formal") {
+    throw new Error(
+      `ANSWER_STYLE must be "natural" or "formal", got "${value}"`,
+    );
+  }
+  return value;
+}
+
+function boundedInteger(
+  key: string,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  const value = num(key, fallback);
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new Error(
+      `${key} must be an integer between ${min} and ${max}, got "${value}"`,
+    );
+  }
+  return value;
+}
+
+export const config = {
+  agentMode: str("AGENT_MODE", "mock") === "live" ? "live" : "mock",
+  // 自由輸入和情境按鈕分開控制。disabled 時網站可完全無 Key 啟動。
+  freeTextMode: freeTextMode(),
+  answerStyle: answerStyle(),
+  conversationHistoryTurns: boundedInteger(
+    "CONVERSATION_HISTORY_TURNS",
+    4,
+    0,
+    10,
+  ),
+
+  llmProvider: provider("LLM_PROVIDER", "openai"),
+  embeddingProvider: provider("EMBEDDING_PROVIDER", "openai"),
+
+  openai: {
+    apiKey: str("OPENAI_API_KEY", ""),
+    chatModel: str("OPENAI_CHAT_MODEL", "gpt-4o-mini"),
+    embeddingModel: str("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small"),
+  },
+
+  gemini: {
+    apiKey: str("GEMINI_API_KEY", ""),
+    chatModel: str("GEMINI_CHAT_MODEL", "gemini-3.8-flash"),
+    embeddingModel: str("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001"),
+  },
+
+  rag: {
+    topK: num("RAG_TOP_K", 4),
+    // 低於此分視為「有依據」不成立 → 校務問題轉人工窗口
+    minScore: num("RAG_MIN_SCORE", 0.45),
+    // 低於此分視為根本不是校務查詢 → 只說明能力範圍，不建立預約
+    offtopicScore: num("RAG_OFFTOPIC_SCORE", 0.32),
+    // 重排：先取較多候選，再請模型依「哪段真的答得了」挑出 topK
+    rerank: str("RERANK", "true") !== "false",
+    rerankCandidates: num("RERANK_CANDIDATES", 20),
+  },
+
+  // 意圖分類器：用一次 LLM 呼叫判斷請求該走哪條路線。
+  // 關掉會退回純相似度門檻判斷（較不準，但不需要額外呼叫）。
+  intentClassifier: str("INTENT_CLASSIFIER", "true") !== "false",
+
+  // 機器人配送的全程秒數。錄 demo 影片時可調短，剪接時也能加速。
+  robotDeliverySeconds: num("ROBOT_DELIVERY_SECONDS", 30),
+
+  // 預先建立 demo 帳號，錄影時不必在鏡頭前註冊。密碼公開在 repo 裡，正式部署必須關掉。
+  seedDemoUsers: str("SEED_DEMO_USERS", "true") !== "false",
+
+  school: {
+    connectorMode:
+      str("SCHOOL_CONNECTOR_MODE", "mock") === "live" ? "live" : "mock",
+    ssoBaseUrl: str("SCHOOL_SSO_BASE_URL", ""),
+    ssoClientId: str("SCHOOL_SSO_CLIENT_ID", ""),
+    ssoClientSecret: str("SCHOOL_SSO_CLIENT_SECRET", ""),
+  },
+} as const;
+
+/**
+ * 啟動時呼叫：缺金鑰要早點失敗，而不是等到第一個請求才炸。
+ *
+ * 只有真的會走 live 路徑時才要求 Key。AGENT_MODE=mock 且
+ * FREE_TEXT_MODE=disabled 時是完整的離線展示模式。
+ */
+export function assertLiveConfig(): void {
+  if (!requiresLiveProvider(config.agentMode, config.freeTextMode)) return;
+
+  const needed = new Set([config.llmProvider, config.embeddingProvider]);
+
+  if (needed.has("openai") && !config.openai.apiKey) {
+    throw new Error(
+      "Live Agent 已啟用，需要 OPENAI_API_KEY；若要無 Key 展示，請設定 AGENT_MODE=mock 與 FREE_TEXT_MODE=disabled",
+    );
+  }
+  if (needed.has("gemini") && !config.gemini.apiKey) {
+    throw new Error(
+      "Live Agent 已啟用，需要 GEMINI_API_KEY；若要無 Key 展示，請設定 AGENT_MODE=mock 與 FREE_TEXT_MODE=disabled",
+    );
+  }
+}

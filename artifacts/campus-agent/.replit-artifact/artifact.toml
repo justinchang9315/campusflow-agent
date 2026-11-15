@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "CampusFlow Agent"
+description = "校園行政服務請求調度 Agent 原型，展示任務分解、工具調用、FSM 狀態、失敗注入、人工確認與可追溯操作紀錄。"
+version = "1.0.0"
+id = "artifacts/campus-agent"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 23580
+
+[services.development]
+run = "pnpm --filter @workspace/campus-agent run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/campus-agent", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/campus-agent/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23580"
+BASE_PATH = "/"

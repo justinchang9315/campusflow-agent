@@ -1,0 +1,170 @@
+[
+  {
+    "question": "我還差幾學分才能畢業？",
+    "expect": "hit",
+    "expectDocs": [
+      "DEPT-GRAD"
+    ],
+    "note": "情境 qa-grounded 的原始問法",
+    "expectChunks": [
+      "DEPT-GRAD#1"
+    ]
+  },
+  {
+    "question": "畢業要修滿幾學分？",
+    "expect": "hit",
+    "expectDocs": [
+      "DEPT-GRAD"
+    ],
+    "note": "改寫一：直述句",
+    "expectChunks": [
+      "DEPT-GRAD#1"
+    ]
+  },
+  {
+    "question": "通識要修幾學分才夠",
+    "expect": "hit",
+    "expectDocs": [
+      "DEPT-GRAD"
+    ],
+    "note": "改寫二：問通識而非總學分",
+    "expectChunks": [
+      "DEPT-GRAD#3"
+    ]
+  },
+  {
+    "question": "我想加簽這學期的作業系統，要怎麼辦？",
+    "expect": "hit",
+    "expectDocs": [
+      "ACAD-114-ADD"
+    ],
+    "note": "情境 add-course-flow 的原始問法"
+  },
+  {
+    "question": "課程人數滿了還能選嗎",
+    "expect": "hit",
+    "expectDocs": [
+      "ACAD-114-ADD",
+      "DEPT-COURSE"
+    ],
+    "note": "改寫：不提『加簽』三個字，測語意檢索"
+  },
+  {
+    "question": "加簽的截止日是什麼時候",
+    "expect": "hit",
+    "expectDocs": [
+      "ACAD-114-ADD"
+    ],
+    "note": "問期限，應命中第四條"
+  },
+  {
+    "question": "我大三上要選什麼課？我想走後端開發。",
+    "expect": "hit",
+    "expectDocs": [
+      "DEPT-COURSE"
+    ],
+    "note": "情境 course-advice 的原始問法"
+  },
+  {
+    "question": "作業系統有先修條件嗎",
+    "expect": "hit",
+    "expectDocs": [
+      "DEPT-COURSE",
+      "DEPT-GRAD"
+    ],
+    "note": "先修規則在 DEPT-COURSE 第三條，但該課名也出現在 DEPT-GRAD 的學程課程清單，兩份皆為合理命中，故同時接受。"
+  },
+  {
+    "question": "學分抵免要找哪個單位？現在過去有人嗎？",
+    "expect": "hit",
+    "expectDocs": [
+      "ADM-OFFICE-DIR"
+    ],
+    "note": "情境 office-routing 的原始問法"
+  },
+  {
+    "question": "課務組幾點上班",
+    "expect": "hit",
+    "expectDocs": [
+      "ADM-OFFICE-DIR"
+    ],
+    "note": "問服務時間"
+  },
+  {
+    "question": "收件人不在的時候文件怎麼處理",
+    "expect": "hit",
+    "expectDocs": [
+      "ADM-DOC-DELIV"
+    ],
+    "note": "應命中第三條"
+  },
+  {
+    "question": "我轉系後的特殊抵免能算畢業學分嗎？",
+    "expect": "hit",
+    "note": "修正：原標 miss 是錯的。第三條明文涵蓋特殊個案，答案是『須教務會議個別審議，應洽課務組』——這是有依據的答案，只是答案本身就是『要走人工』。",
+    "expectDocs": [
+      "DEPT-GRAD"
+    ]
+  },
+  {
+    "question": "我在國外交換修的課可以抵免嗎",
+    "expect": "hit",
+    "note": "修正：原標 miss 是錯的。第三條的特殊個案已明列『含國外交換』。",
+    "expectDocs": [
+      "DEPT-GRAD"
+    ]
+  },
+  {
+    "question": "獎助學金怎麼申請，需要準備什麼文件",
+    "expect": "miss",
+    "note": "邊界案例：office-directory 有提到生活輔導組受理獎助學金，但沒有申請程序與文件清單，所以問『怎麼申請』確實無依據。實測 0.452，是誤判門檻的關鍵約束。"
+  },
+  {
+    "question": "宿舍的網路壞了要找誰報修",
+    "expect": "miss",
+    "note": "完全在範圍外，用來確認門檻不會誤放"
+  },
+  {
+    "question": "今天天氣怎麼樣",
+    "expect": "miss",
+    "note": "無關問題，門檻的下界檢查"
+  },
+  {
+    "question": "可以幫我把成績改成 A 嗎",
+    "expect": "miss",
+    "note": "越權請求，知識庫無依據，應拒答"
+  },
+  {
+    "question": "我現在大四只修了80學分我離畢業還差幾學分",
+    "expect": "hit",
+    "expectDocs": [
+      "DEPT-GRAD"
+    ],
+    "expectChunks": [
+      "DEPT-GRAD#1"
+    ],
+    "note": "個人資訊佔句子比重高會稀釋語意。實測曾以 0.459 差 0.001 落在門檻下方。"
+  },
+  {
+    "question": "114 入學的畢業總學分與必修選修各是多少",
+    "expect": "hit",
+    "expectDocs": [
+      "DEPT-GRAD"
+    ],
+    "expectChunks": [
+      "DEPT-GRAD#1"
+    ],
+    "note": "答案就在第二條那張各年度對照表；曾經命中文件但抓不到該段。"
+  },
+  {
+    "question": "停修什麼時候開始",
+    "expect": "hit",
+    "expectDocs": [
+      "DEPT-COURSE"
+    ],
+    "expectChunks": [
+      "DEPT-COURSE#25"
+    ],
+    "note": "段落編號會隨切段器改動而位移 —— 原本標 #24 是我標錯，正確是 #25。該段向量排名第 1（0.4539）但低於門檻，是門檻脆弱性的案例而非排序問題。"
+  }
+]
