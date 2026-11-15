@@ -61,9 +61,35 @@
     "question": "我大三上要選什麼課？我想走後端開發。",
     "expect": "hit",
     "expectDocs": [
-      "DEPT-COURSE"
+      "DEPT-COURSE",
+      "DEPT-OFFERING-1151",
+      "DEPT-OFFERING-1152"
     ],
-    "note": "情境 course-advice 的原始問法"
+    "note": "情境 course-advice 的原始問法；未指定學年度時，學程規則或當期大三開課清單都是合理候選"
+  },
+  {
+    "question": "115-2 電機乙組大二有開哪些課？",
+    "expect": "hit",
+    "expectDocs": [
+      "DEPT-OFFERING-1152"
+    ],
+    "note": "新學期課程總覽，應命中官方公開課程查詢匯入資料"
+  },
+  {
+    "question": "115-2 的資料結構是必修還是選修？",
+    "expect": "hit",
+    "expectDocs": [
+      "DEPT-OFFERING-1152"
+    ],
+    "note": "指定課程屬性查詢；EEB113 在公開課程查詢中標為選修"
+  },
+  {
+    "question": "115-2 CPE 程式能力檢定有限年級嗎？",
+    "expect": "hit",
+    "expectDocs": [
+      "DEPT-OFFERING-1152"
+    ],
+    "note": "應取回 EEB442 的公開選課補充資訊"
   },
   {
     "question": "作業系統有先修條件嗎",
@@ -163,8 +189,8 @@
       "DEPT-COURSE"
     ],
     "expectChunks": [
-      "DEPT-COURSE#25"
+      "DEPT-COURSE#24"
     ],
-    "note": "段落編號會隨切段器改動而位移 —— 原本標 #24 是我標錯，正確是 #25。該段向量排名第 1（0.4539）但低於門檻，是門檻脆弱性的案例而非排序問題。"
+    "note": "115-1 停修規定目前位於 DEPT-COURSE#24；未指定學期時只能引用已收錄學期並提醒不得沿用日期。"
   }
 ]

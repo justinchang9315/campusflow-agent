@@ -16,6 +16,7 @@
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - `pnpm --filter @workspace/api-server run ingest` — rebuild the RAG index from `knowledge/*.md`
+- `pnpm import:yzu-courses -- --semester 115-2` — import the public YZU course catalog into `knowledge/course-offering-115-2.md`; then run `ingest`
 - Optional env: `INTENT_CLASSIFIER=false` disables the classifier and falls back to similarity thresholds; `RAG_OFFTOPIC_SCORE` is that fallback's lower bound
 - `pnpm --filter @workspace/api-server run eval-rag` — score retrieval quality against `rag-eval.json` and compute the separating threshold for `RAG_MIN_SCORE`
 - `pnpm --filter @workspace/api-server run test` — run the offline unit tests for conversation context and grounded-answer validation
