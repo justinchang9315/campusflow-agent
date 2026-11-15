@@ -316,7 +316,7 @@ components:
           description: 問卷中對應的需求選項名稱
         demoStep:
           type: ["integer", "null"]
-          description: demo 影片的拍攝順序；非 demo 情境為 null
+          description: 引導情境的顯示順序；一般情境為 null（欄位名為相容既有 API 而保留）
     AgentRunInput:
       type: object
       required: [scenarioId, request, conversationId]

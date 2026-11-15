@@ -204,12 +204,12 @@ export function pruneExpiredSessions(): number {
 }
 
 // ---------------------------------------------------------------------------
-// Demo 帳號
+// 固定本機測試帳號
 // ---------------------------------------------------------------------------
 
 /**
- * 預先建立 demo 帳號，這樣錄影時不用在鏡頭前打註冊表單。
- * 由 SEED_DEMO_USERS 控制，正式部署必須關掉 —— 密碼是公開在 repo 裡的。
+ * 由 SEED_DEMO_USERS 控制，方便本機重現測試。
+ * 共用與正式環境必須關掉，因為密碼是公開在 repo 裡的。
  */
 export async function seedDemoUsers(): Promise<string[]> {
   const demos = [

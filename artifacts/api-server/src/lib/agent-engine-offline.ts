@@ -14,21 +14,21 @@ export function createOfflineRun(input: {
     scenarioId: input.scenarioId,
     request: input.request,
     state: "ANSWERED",
-    outcome: "離線展示模式；未呼叫語言模型或外部服務。",
+    outcome: "離線模式；未呼叫語言模型或外部服務。",
     risk: "L0",
     createdAt: new Date().toISOString(),
     answer:
-      "目前是離線展示模式，所以我不會把這段自由輸入送到外部模型。\n\n" +
-      "你仍然可以使用上方的評測情境，完整展示風險分級、人工確認、失敗重規劃與配送流程。" +
+      "目前是離線模式，所以我不會把這段自由輸入送到外部模型。\n\n" +
+      "你仍然可以使用上方的固定測試情境，檢查風險分級、人工確認、失敗重規劃與配送流程。" +
       "若要恢復自由提問，請設定 FREE_TEXT_MODE=live 並提供有效的模型金鑰。",
     visual: {
       kind: "slide",
-      title: "離線展示模式",
+      title: "離線模式",
       summary: "網站與確定性情境可正常運作，自由提問暫不呼叫 LLM。",
       bullets: [
         "外部模型呼叫：0 次",
         "API Key：不需要",
-        "可用功能：所有預設競賽情境與執行軌跡",
+        "可用功能：所有固定測試情境與執行軌跡",
         "恢復方式：FREE_TEXT_MODE=live",
       ],
     },

@@ -183,7 +183,7 @@ export const GetAgentDashboardResponse = zod.object({
   "injection": zod.string().nullish(),
   "demandShare": zod.number().nullish().describe('此情境對應的問卷需求占比；資安展示情境為 null'),
   "demandLabel": zod.string().nullish().describe('問卷中對應的需求選項名稱'),
-  "demoStep": zod.number().int().nullish().describe('demo 影片的拍攝順序；非 demo 情境為 null')
+  "demoStep": zod.number().int().nullish().describe('引導情境的顯示順序；一般情境為 null（欄位名為相容既有 API 而保留）')
 }))
 })
 

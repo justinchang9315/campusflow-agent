@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
  * 任意尺寸不失真、不需要處理 asset 路徑，也不多一個網路請求。
  *
  * 名稱集中在 MASCOT_NAME，要改名只動這一個常數
- * （競賽匿名規定下若覺得「元」字有連結風險，改這裡就好）。
+ * 「元」字呼應元智大學。
  */
 export const MASCOT_NAME = '元氣';
 export const PRODUCT_NAME = 'CampusFlow';

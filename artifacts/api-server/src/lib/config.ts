@@ -112,11 +112,11 @@ export const config = {
   // 關掉會退回純相似度門檻判斷（較不準，但不需要額外呼叫）。
   intentClassifier: str("INTENT_CLASSIFIER", "true") !== "false",
 
-  // 機器人配送的全程秒數。錄 demo 影片時可調短，剪接時也能加速。
+  // 模擬機器人配送的全程秒數。本機測試時可調短。
   robotDeliverySeconds: num("ROBOT_DELIVERY_SECONDS", 30),
 
-  // 預先建立 demo 帳號，錄影時不必在鏡頭前註冊。密碼公開在 repo 裡，正式部署必須關掉。
-  seedDemoUsers: str("SEED_DEMO_USERS", "true") !== "false",
+  // 固定測試帳號的密碼公開在 repo 裡；預設關閉，共用環境不得啟用。
+  seedDemoUsers: str("SEED_DEMO_USERS", "false") === "true",
 
   school: {
     connectorMode:
@@ -131,7 +131,7 @@ export const config = {
  * 啟動時呼叫：缺金鑰要早點失敗，而不是等到第一個請求才炸。
  *
  * 只有真的會走 live 路徑時才要求 Key。AGENT_MODE=mock 且
- * FREE_TEXT_MODE=disabled 時是完整的離線展示模式。
+ * FREE_TEXT_MODE=disabled 時是完整的離線模式。
  */
 export function assertLiveConfig(): void {
   if (!requiresLiveProvider(config.agentMode, config.freeTextMode)) return;
@@ -140,12 +140,12 @@ export function assertLiveConfig(): void {
 
   if (needed.has("openai") && !config.openai.apiKey) {
     throw new Error(
-      "Live Agent 已啟用，需要 OPENAI_API_KEY；若要無 Key 展示，請設定 AGENT_MODE=mock 與 FREE_TEXT_MODE=disabled",
+      "Live Agent 已啟用，需要 OPENAI_API_KEY；若要無 Key 本機測試，請設定 AGENT_MODE=mock 與 FREE_TEXT_MODE=disabled",
     );
   }
   if (needed.has("gemini") && !config.gemini.apiKey) {
     throw new Error(
-      "Live Agent 已啟用，需要 GEMINI_API_KEY；若要無 Key 展示，請設定 AGENT_MODE=mock 與 FREE_TEXT_MODE=disabled",
+      "Live Agent 已啟用，需要 GEMINI_API_KEY；若要無 Key 本機測試，請設定 AGENT_MODE=mock 與 FREE_TEXT_MODE=disabled",
     );
   }
 }

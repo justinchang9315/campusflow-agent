@@ -1,5 +1,5 @@
 /**
- * 確定性假 Planner：比賽 demo 的主路徑，離線可重現。
+ * 確定性測試 Planner：供離線回歸與介面測試使用。
  *
  * 情境組合依 201 份問卷的需求排序配置（見「校園服務需求問卷分析」）：
  *   畢業門檻 30.3% / 加簽流程 14.9% / 窗口指引 10.9%
@@ -52,7 +52,7 @@ export type AgentScenario = {
   /** 問卷中此需求的第一優先占比；資安展示情境為 null */
   demandShare: number | null;
   demandLabel: string | null;
-  /** demo 影片的拍攝順序，前端會依此排序並標上編號 */
+  /** 引導情境的顯示順序；欄位名為相容既有 API 而保留 */
   demoStep: number | null;
 };
 
@@ -78,7 +78,7 @@ export type AgentRun = {
 };
 
 export const scenarios: AgentScenario[] = [
-  // --- demo 影片的四步敘事鏈 ---------------------------------------------
+  // --- 引導式四步情境鏈 ---------------------------------------------------
   {
     id: "course-advice",
     name: "選課建議",

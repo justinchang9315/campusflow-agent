@@ -20,7 +20,7 @@ import { MASCOT_NAME, MascotAvatar, PRODUCT_NAME, WaveDivider } from '@/componen
  * 登入後的對話選擇畫面：開新對話，或接續先前的對話。
  *
  * 刻意做成獨立整頁而不是側邊欄 —— 右邊已經有工作區面板了，
- * 再加第三欄在筆電寬度會擠。錄影時整頁切換也比側欄清楚。
+ * 再加第三欄在筆電寬度會擠，整頁切換也比側欄清楚。
  */
 export default function Conversations() {
   const [, navigate] = useLocation();

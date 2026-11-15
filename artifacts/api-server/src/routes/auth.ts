@@ -29,7 +29,7 @@ function setSessionCookie(res: Response, userId: string): void {
   res.cookie(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    // 本機 demo 走 http，線上部署時由反向代理終結 TLS 後應改為 true
+    // 本機開發走 http；production 必須由 HTTPS 反向代理終結 TLS。
     secure: process.env.NODE_ENV === "production",
     expires: expiresAt,
     path: "/",

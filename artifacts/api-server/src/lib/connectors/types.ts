@@ -2,8 +2,8 @@
  * 學校系統連接器的契約。
  *
  * 重點：Agent 永遠只認識這個 interface，不認識任何一所學校的實作。
- * Demo 時掛 MockSchoolConnector（fixtures），正式導入時換成 LiveSchoolConnector，
- * Agent 的程式碼一行都不用改。這個「可抽換」本身就是給評審看的架構論點。
+ * 本機測試掛 MockSchoolConnector（fixtures），正式導入時換成 LiveSchoolConnector，
+ * Agent 的主要流程不需要跟著更動。
  */
 
 /** 學生身分。由 SSO 換來，不含密碼 — Agent 全程拿不到使用者憑證。 */

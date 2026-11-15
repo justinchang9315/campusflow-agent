@@ -1,6 +1,6 @@
 ---
 id: DEPT-COURSE
-title: 本系學士班 112～115 入學選課與學程說明（依競賽匿名規定隱去校名）
+title: 元智大學電機工程學系乙組 112～115 入學選課與學程說明
 source:
 effectiveYear: "112-115"
 entryYears: [112, 113, 114, 115]

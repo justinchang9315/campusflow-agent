@@ -9,7 +9,6 @@ import {
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Icons } from '@/components/icons';
 import { MASCOT_NAME, MascotAvatar, PRODUCT_NAME } from '@/components/mascot';
 import { cn } from '@/lib/utils';
 
@@ -164,33 +163,10 @@ export default function Login() {
           </div>
         </div>
 
-        {/* Demo 帳號提示：由 SEED_DEMO_USERS 建立 */}
-        <div className="mt-4 rounded-lg border border-dashed bg-muted/40 p-3">
-          <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <Icons.sparkles className="h-3.5 w-3.5" />
-            Demo 帳號
-          </p>
-          <p className="mb-2 font-mono text-xs">
-            demo / campusflow
-            <span className="ml-2 font-sans text-muted-foreground">或</span>
-            <span className="ml-2">demo2 / campusflow</span>
-          </p>
-          <button
-            onClick={() => {
-              setMode('login');
-              setUsername('demo');
-              setPassword('campusflow');
-            }}
-            className="text-xs text-primary underline-offset-2 hover:underline"
-          >
-            填入 demo 帳號
-          </button>
-        </div>
-
         <p className="mt-4 text-center text-[11px] leading-relaxed text-muted-foreground">
           密碼以 scrypt 加鹽雜湊儲存，session 使用 httpOnly cookie。
           <br />
-          此為競賽原型，請勿使用你在其他服務的真實密碼。
+          目前為小規模試用版本，請勿使用你在其他服務的真實密碼。
         </p>
       </div>
     </div>

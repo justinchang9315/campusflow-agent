@@ -26,7 +26,7 @@ export interface AgentScenario {
      */
   demandLabel?: string | null;
   /**
-     * demo 影片的拍攝順序；非 demo 情境為 null
+     * 引導情境的顯示順序；一般情境為 null（欄位名為相容既有 API 而保留）
      * @nullable
      */
   demoStep?: number | null;

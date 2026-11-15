@@ -1,6 +1,6 @@
 ---
 id: DEPT-OFFERING-1142
-title: 本系乙組 114 學年度第 2 學期（下學期）實際開課課程（依競賽匿名規定隱去校名）
+title: 元智大學電機工程學系乙組 114 學年度第 2 學期（下學期）實際開課課程
 source:
 effectiveYear: "114-2"
 semester: 114-2

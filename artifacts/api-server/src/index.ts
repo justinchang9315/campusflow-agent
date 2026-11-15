@@ -13,7 +13,7 @@ if (config.seedDemoUsers) {
   if (created.length > 0) {
     logger.warn(
       { accounts: created },
-      "Seeded demo accounts with a password committed to the repo. Set SEED_DEMO_USERS=false for any real deployment.",
+      "Seeded fixed test accounts with a password committed to the repo. Never enable SEED_DEMO_USERS in a shared environment.",
     );
   }
 }

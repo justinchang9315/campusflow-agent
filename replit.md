@@ -1,6 +1,8 @@
 # CampusFlow Agent
 
-可操作的校園行政服務請求調度 Agent 原型，展示 FSM、工具調用、失敗重規劃、人工確認與安全防護。
+提供元智大學電機工程學系乙組學生使用的校園智慧服務助理。系統以有來源依據的校務問答為核心，並保留 FSM、工具調用、失敗重規劃、人工確認與安全防護等 Agentic AI 能力。
+
+目前定位是小規模試用版，不是校方正式系統；機器人配送與校務系統連接器仍為模擬功能。開放同學使用前的工作與上線門檻見 [`同學試用上線規劃.md`](./同學試用上線規劃.md)。
 
 ## Run & Operate
 
@@ -23,7 +25,7 @@
 
 - Copy `.env.example` to `.env` at the repo root and fill in only the key used by your selected providers. `.env` is gitignored; `.env.example` must never contain a real key.
 - `AGENT_MODE=mock` (default) keeps scenario buttons deterministic; `AGENT_MODE=live` sends those scenarios through the live path.
-- `FREE_TEXT_MODE=live` enables custom questions. Set `FREE_TEXT_MODE=disabled` together with `AGENT_MODE=mock` for a fully offline, keyless competition demo; custom text then receives an explicit offline-mode response instead of a fake success.
+- `FREE_TEXT_MODE=live` enables custom questions. Set `FREE_TEXT_MODE=disabled` together with `AGENT_MODE=mock` for a fully offline, keyless local test; custom text then receives an explicit offline-mode response instead of a fake success.
 - `ANSWER_STYLE=natural` (default) applies the conversational response composer; `formal` keeps a concise administrative tone. `CONVERSATION_HISTORY_TURNS` controls short-term memory for follow-up questions.
 - The server only requires provider keys when at least one live path is enabled.
 - `LLM_PROVIDER` / `EMBEDDING_PROVIDER` switch between `openai` and `gemini` independently. No SDKs are installed; both providers are called over native `fetch`.
@@ -62,12 +64,12 @@
 
 ## Architecture decisions
 
-- First milestone is mock-first and deterministic so every competition scenario is repeatable offline; FSM runs and traces persist in local SQLite without an external database.
+- The local test path is deterministic and repeatable offline; FSM runs and traces persist in local SQLite without an external database. The student-facing path must use the live RAG flow.
 - The planner emits semantic intent and never controls physical actuators directly.
 - High-risk L2 actions stop at a human approval gate; document text is always treated as untrusted input.
 - Vector search is brute-force cosine over SQLite rather than pgvector/sqlite-vec: the corpus is a few hundred chunks, so the scan costs under a millisecond and avoids an external service. Revisit at ~100k chunks.
 - `lookup_qa` returns `QA_MISS` when the top similarity falls below `RAG_MIN_SCORE`. Refusing to answer is a threshold decision, not a prompt instruction, so it cannot be argued away by the model.
-- School systems are reached only through `SchoolConnector`. Demos run the mock; a real integration swaps the implementation without touching agent code.
+- School systems are reached only through `SchoolConnector`. The current build has only a mock implementation; a real integration must replace it before claiming any 校務系統操作 has actually occurred.
 - Dashboard figures are survey-anchored or real counts — never estimates. `needsCoverage` (56.2%) and `concernCoverage` (64.2%) derive from `lib/survey.ts`, where every number records its numerator; `activeRuns` and `blockedAttacks` are counted from stored runs. The old hardcoded `passRate: 0.94` was removed because it could not survive a judge asking where it came from.
 - Ownership checks return 404, not 403, for resources belonging to another user — a 403 would confirm an id exists and let someone enumerate other people's conversations.
 - `authenticate()` runs a throwaway hash when the username does not exist, so response time cannot be used to tell whether an account exists.
@@ -79,7 +81,7 @@
 ## Accounts & conversations
 
 - Sign-in is required. Passwords are hashed with `node:crypto` scrypt (random 16-byte salt, 64-byte key, stored as `scrypt$salt$hash`); sessions are 32-byte random tokens in an httpOnly `SameSite=Lax` cookie with a 7-day expiry. No auth dependency was added — bcrypt and argon2 are native modules already on `build.mjs`'s external list.
-- `SEED_DEMO_USERS=true` (default) creates `demo` and `demo2`, both with password `campusflow`, so a recording never shows a registration form. **Set it to `false` for any real deployment — that password is committed.** The server logs a warning whenever it seeds.
+- `SEED_DEMO_USERS=true` can create `demo` and `demo2` for local repeatable testing. It defaults to `false`; never enable it in a shared environment because the password is committed in source code.
 - Every run belongs to a conversation, and every conversation to a user. A conversation's title is auto-set from its first request, so nobody has to name one.
 - Routes: `/login`, `/` (conversation picker), `/c/:id` (chat). `AuthGate` decides from `GET /auth/me`, never from client storage — the session cookie is httpOnly, so login state can only be asked of the server.
 - The picker is a full page rather than a third column: the workspace panel already owns the right side, and three columns do not fit a laptop width.
@@ -91,9 +93,9 @@
 - The workspace panel has two tabs: the visual, and the full execution trace.
 - Approve or deny high-risk actions inline; a decision rewrites the pending step in the flowchart so the diagram never stays stuck on "waiting".
 
-## Demo video chain
+## Guided scenario chain
 
-Three scenarios carry `demoStep` 1-3 and sort first in the UI, numbered, so they can be clicked in order on camera:
+Three scenarios carry `demoStep` 1-3 and sort first in the UI. The field name is retained for API compatibility, but the sequence now serves as a guided product walkthrough:
 
 1. `course-advice` — course recommendation from the student's record plus a stated interest. Advice only; `enroll_course` is deliberately absent from the scenario's tool list, per `ACAD-114-COURSE` clause 6.
 2. `add-course-flow` — the course is full, so this explains the four-step add-course procedure and its deadline.
@@ -130,8 +132,8 @@ Configured against the 201-response needs survey, not by guesswork. `demandShare
 
 | id                     | risk | survey demand                                                          |
 | ---------------------- | ---- | ---------------------------------------------------------------------- |
-| `course-advice`        | L0   | 9.0% — help arranging a timetable (demo step 1)                        |
-| `robot-dispatch`       | L2   | 9.5% — delivering documents (demo step 3)                              |
+| `course-advice`        | L0   | 9.0% — help arranging a timetable (guided step 1)                      |
+| `robot-dispatch`       | L2   | 9.5% — delivering documents (guided step 3)                            |
 | `qa-grounded`          | L0   | 30.3% — graduation requirements (rank 1)                               |
 | `add-course-flow`      | L1   | 14.9% — add-course procedure (rank 2); 45.3% did not know how to do it |
 | `office-routing`       | L1   | 10.9% — which office to contact (rank 3)                               |
@@ -155,7 +157,7 @@ _Populate as you build — explicit user instructions worth remembering across s
 - `config.ts` must be imported before anything that reads a key — it is what loads `.env`. `index.ts` imports it first for this reason.
 - `answer` and `visual` are optional in the schema, so runs stored before they existed still parse; old rows render from `outcome` with the trace tab only.
 - `conversations.ts` adds `conversation_id` and `user_id` to `agent_runs` via `PRAGMA table_info` plus `ALTER TABLE`, so existing databases migrate on boot. Runs stored before accounts existed keep NULL in both columns, which means they belong to no user and appear in no conversation — the old demo history is isolated without deleting anything. Dashboard counts are also filtered per user, so they do not include those rows.
-- The demo chain leans on the survey's two _lowest_ service priorities (timetabling 9.0%, delivery 9.5%). That is defensible as narrative — one continuous story persuades better than six disconnected scenarios, step 2 is the #2 need, and step 1 addresses the top two _concerns_ (37.3% wrong information, 24.9% interests ignored). But do not let the chain imply those are the top requests.
+- The guided chain includes two lower-priority needs (timetabling 9.0%, delivery 9.5%). Product prioritization should instead lead with graduation requirements, add-course guidance, and office routing, which ranked higher in the survey.
 - Survey caveats that belong in any presentation of these numbers: second-years are 46.3% of the sample, departments skew toward electrical engineering, no sampling method was recorded, and the form had no unique identifier — so 201 responses are not 201 verified respondents. Also note willingness toward AI scheduling (56.2%) is a different measure from scheduling as a first-priority service (9.0%); do not present one as the other.
 
 ## Pointers

@@ -60,7 +60,7 @@ function SourceList({ sources }: { sources: AgentVisualSource[] }) {
         引用來源
       </p>
       <p className="rounded-md bg-muted/40 px-2.5 py-2 text-[10px] leading-relaxed text-muted-foreground">
-        來源連結依競賽匿名規定遮蔽。標示「提案規格」者為本專案自訂規範，非現行校內規章。
+        可點擊的來源會直接連到原始資料。標示「提案規格」者為本專案自訂規範，非現行校內規章。
       </p>
       {sources.map((source) => (
         <div key={source.qaId} className="rounded-lg border bg-muted/30 p-3">
