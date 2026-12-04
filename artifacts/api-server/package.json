@@ -9,7 +9,9 @@
     "start": "node --enable-source-maps ./dist/index.mjs",
     "ingest": "pnpm run build && node --enable-source-maps ./dist/ingest.mjs",
     "eval-rag": "pnpm run build && node --enable-source-maps ./dist/evaluate.mjs",
-    "test": "tsx --test src/lib/action-intent-policy.test.ts src/lib/rag/grounded-answer.test.ts",
+    "ingest-courses": "pnpm run build && node --enable-source-maps ./dist/ingest-courses.mjs",
+    "test": "tsx --test src/lib/action-intent-policy.test.ts src/lib/agent-workspace/state-machine.test.ts src/lib/agent-workspace/repository.test.ts src/lib/course-catalog/time-code.test.ts src/lib/course-catalog/repository.test.ts src/lib/rag/grounded-answer.test.ts src/lib/rag/ungrounded.test.ts src/lib/student-records/calculate.test.ts src/lib/student-records/validate.test.ts src/lib/student-records/personal-index.test.ts src/lib/student-records/session-store.test.ts",
+    "verify-parse": "tsx src/lib/student-records/verify-parse.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
@@ -19,6 +21,7 @@
     "cors": "^2.8.6",
     "drizzle-orm": "catalog:",
     "express": "^5.2.1",
+    "pdfjs-dist": "^6.5.438",
     "pino": "^9.14.0",
     "pino-http": "^10.5.0"
   },

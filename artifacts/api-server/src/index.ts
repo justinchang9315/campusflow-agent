@@ -3,10 +3,18 @@ import { assertLiveConfig, config } from "./lib/config";
 import app from "./app";
 import { logger } from "./lib/logger";
 import { pruneExpiredSessions, seedDemoUsers } from "./lib/auth";
+import { expireAllActiveWorkspaces } from "./lib/agent-workspace/repository";
 
 assertLiveConfig();
 
 const prunedSessions = pruneExpiredSessions();
+
+/**
+ * 私人修課摘要只在記憶體，行程重啟後必然已經不存在。
+ * 資料庫裡若留著「還有效」的 Workspace，介面會顯示一個空殼還在計時，
+ * 學生以為資料還在。重啟時一律標記為過期。
+ */
+const expiredWorkspaces = expireAllActiveWorkspaces();
 
 if (config.seedDemoUsers) {
   const created = await seedDemoUsers();
@@ -41,6 +49,7 @@ app.listen(port, (err) => {
       llmProvider: config.llmProvider,
       schoolConnector: config.school.connectorMode,
       prunedSessions,
+      expiredWorkspaces,
     },
     "Server listening",
   );

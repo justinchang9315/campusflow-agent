@@ -11,6 +11,9 @@ import {
   Clock,
   Database,
   Eye,
+  FileUp,
+  CircleHelp,
+  LockKeyhole,
   PanelRight,
   SearchCode,
   Send,
@@ -20,9 +23,10 @@ import {
   Sparkles,
   User,
   UserCheck,
+  Trash2,
   X,
   Zap,
-} from 'lucide-react';
+} from "lucide-react";
 
 export const Icons = {
   activity: Activity,
@@ -37,6 +41,9 @@ export const Icons = {
   clock: Clock,
   database: Database,
   eye: Eye,
+  fileUp: FileUp,
+  help: CircleHelp,
+  lock: LockKeyhole,
   panelRight: PanelRight,
   searchCode: SearchCode,
   send: Send,
@@ -46,6 +53,7 @@ export const Icons = {
   sparkles: Sparkles,
   user: User,
   userCheck: UserCheck,
+  trash: Trash2,
   x: X,
   zap: Zap,
 };

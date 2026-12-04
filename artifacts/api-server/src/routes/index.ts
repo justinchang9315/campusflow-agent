@@ -3,6 +3,8 @@ import healthRouter from "./health";
 import authRouter from "./auth";
 import conversationsRouter from "./conversations";
 import agentRouter from "./agent";
+import agentWorkspacesRouter from "./agent-workspaces";
+import studentRecordsRouter from "./student-records";
 import { attachUser } from "../middlewares/require-auth";
 
 const router: IRouter = Router();
@@ -14,5 +16,7 @@ router.use(healthRouter);
 router.use(authRouter);
 router.use(conversationsRouter);
 router.use(agentRouter);
+router.use(agentWorkspacesRouter);
+router.use(studentRecordsRouter);
 
 export default router;

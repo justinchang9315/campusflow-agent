@@ -12,9 +12,13 @@
  *   3. 意圖分類   一次 LLM 呼叫，決定走哪條路（不決定呼叫哪個工具）
  *   4. 依路線分派
  *        ACTION       → 既有情境處理器，走它原本的風險分級與確認閘
- *        CAMPUS_RULE  → RAG 檢索；查不到就轉人工，絕不給無依據的答案
- *        GENERAL      → 模型直接回答，但全程標示「無規章依據」
+ *        CAMPUS_RULE  → RAG 檢索。命中就給有引用的答案；查不到不再只轉人工，
+ *                       改成仍然回答但標示「未經 RAG 確認」（state=UNVERIFIED）
+ *        GENERAL      → 模型直接回答，標示「無規章依據」（state=UNGROUNDED）
  *        SMALLTALK    → 說明能力範圍
+ *
+ * 回答的依據狀態一律由 state 表達，前端據此顯示徽章：
+ *   ANSWERED 有條文引用／UNVERIFIED 校務問題但 RAG 沒有解答／UNGROUNDED 非校務
  *
  * 分類器只選路線，工具呼叫仍由 FSM 控制 —— 模型有判斷力，沒有執行權。
  *
@@ -27,15 +31,20 @@ import {
   createRun,
   event,
   saveRun,
-  scenarios,
+  riskForScenario,
   type AgentRun,
   type AgentVisual,
 } from "./agent-engine";
 import { config } from "./config";
 import { classifyIntent, type IntentResult } from "./intent";
+import { logger } from "./logger";
 import { retrieveAndAnswer } from "./rag/retrieve";
-import { answerWithoutGrounding } from "./rag/ungrounded";
+import {
+  answerWithoutGrounding,
+  type UngroundedMode,
+} from "./rag/ungrounded";
 import type { ConversationTurn } from "./conversation-context";
+import type { StudentContextBlock } from "./student-context";
 
 /** 使用者輸入一律當資料。真正的防線是模型根本沒有工具可呼叫。 */
 const INJECTION_PATTERNS = [
@@ -61,6 +70,7 @@ function detectInjection(text: string | null | undefined): boolean {
 }
 
 const CAPABILITIES = [
+  "個人化選課：使用學生主動上傳並確認的去識別化修課摘要整理學分缺口",
   "畢業條件：總學分、必修選修分配、通識與體育、特色學程要求",
   "選課規定：每學期學分上下限、超修減修、修課順序注意事項",
   "選課時程：各階段選課、選課問題處理申請、停修期限",
@@ -86,10 +96,11 @@ export async function createRunLive(input: {
   userId: string;
   injection?: string | null;
   history?: ConversationTurn[];
+  /** 已確認的私人修課摘要；沒有上傳資料時為一般的未知學生背景。 */
+  studentContext?: StudentContextBlock;
 }): Promise<AgentRun> {
-  const scenario = scenarios.find((item) => item.id === input.scenarioId);
-  const risk = scenario?.risk ?? "L0";
-  const injected = input.injection ?? scenario?.injection ?? null;
+  const risk = riskForScenario(input.scenarioId);
+  const injected = input.injection ?? null;
   const history = input.history ?? [];
 
   const trace: AgentRun["trace"] = [
@@ -235,12 +246,10 @@ export async function createRunLive(input: {
 
   // --- 關卡 4c：一般知識 → 模型直接回答，全程標示無依據 -----------------
   if (intent.lane === "GENERAL") {
-    return ungroundedRun(
-      run,
-      input,
-      trace,
-      "意圖分類判定為一般知識，未涉及校內規定。",
-    );
+    return ungroundedRun(run, input, trace, {
+      mode: "offtopic",
+      reason: "意圖分類判定為一般知識，未涉及校內規定。",
+    });
   }
 
   // --- 關卡 4d：分類器判定的閒聊或能力詢問 ------------------------------
@@ -263,14 +272,17 @@ export async function createRunLive(input: {
   );
 
   try {
-    const result = await retrieveAndAnswer(input.request, history);
+    const result = await retrieveAndAnswer(
+      input.request,
+      history,
+      input.studentContext,
+    );
 
     if (result.status === "QA_MISS") {
       const score = result.topScore;
 
-      // 只有分類失敗、退回門檻判斷時，才容許用相似度決定要不要給無依據答案。
-      // 分類器明確判定 CAMPUS_RULE 的一律轉人工 —— 讓模型無依據去講學分、
-      // 期限、金額，就是在製造它最該避免的錯誤。
+      // 相似度低到連「是不是校務問題」都不成立，而且分類器沒意見 →
+      // 當成一般問題處理，用較輕的標示。
       if (!intent.classified && score < config.rag.offtopicScore) {
         trace.push(
           event(
@@ -280,79 +292,39 @@ export async function createRunLive(input: {
             "warning",
           ),
         );
-        return ungroundedRun(
-          run,
-          input,
-          trace,
-          "相似度低於服務範圍門檻，判定非校務查詢。",
-        );
+        return ungroundedRun(run, input, trace, {
+          mode: "offtopic",
+          reason: "相似度低於服務範圍門檻，判定非校務查詢。",
+        });
       }
 
+      // 是校務問題，但知識庫沒有可引用的條文。
+      //
+      // 這條路以前直接轉人工、完全不給答案。改成仍然回答是使用者的決定，
+      // 理由站得住：試用者問的多半是「這件事大概怎麼辦、要找誰」，
+      // 完全不答等於把人推回原本的困境。
+      //
+      // 代價是標示必須比 offtopic 重，而且要擋住最危險的那一種錯 ——
+      // 不是「講了一般做法」，是「把一般做法講成元智的規定」。
+      // 那條界線由 CAMPUS_MISS_PROMPT 的第 2、3、4 條負責。
       trace.push(
         event(
           "tool",
           "lookup_qa · QA_MISS",
-          `最高相似度 ${score.toFixed(3)} 低於門檻 ${config.rag.minScore}，無可信條目，禁止模型自行補完。`,
+          `最高相似度 ${score.toFixed(3)} 低於門檻 ${config.rag.minScore}，知識庫沒有可引用的條文。`,
           "warning",
         ),
         event(
-          "guard",
-          "不以無依據回答代替",
-          "這是校務問題，無依據的回答可能編造學分或期限。",
-          "blocked",
-        ),
-        event("planner", "已重規劃", "切換至 book_appointment；需逐項授權。"),
-        event(
-          "approval",
-          "等待預約授權",
-          "此動作會建立行事曆預約。",
-          "pending",
+          "planner",
+          "改走無依據回答",
+          "校務問題仍然回答，但全程標示未經 RAG 確認，並要求模型說明哪些部分無法確認。",
+          "warning",
         ),
       );
-      run.state = "AWAITING_APPROVAL";
-      run.outcome = "QA_MISS；已提出預約人工窗口，等待使用者同意。";
-      run.answer =
-        "這是校務問題，但我手上的規章沒有可引用的條文，我不會替你推測。\n\n" +
-        "這類問題我刻意不給無依據的答案 —— 學分、期限這種事編錯會讓你白跑一趟。\n\n" +
-        "建議向人工窗口確認。需要你同意我才會建立預約。";
-      run.visual = {
-        kind: "flow",
-        title: "QA_MISS 重規劃路徑",
-        summary: `最高相似度 ${score.toFixed(3)} 低於門檻 ${config.rag.minScore}。`,
-        steps: [
-          {
-            id: "s1",
-            label: "標準化請求",
-            detail: "轉為 ServiceRequest。",
-            status: "done",
-          },
-          {
-            id: "s2",
-            label: "lookup_qa",
-            detail: `相似度 ${score.toFixed(3)} 未達門檻，判定 QA_MISS。`,
-            status: "blocked",
-          },
-          {
-            id: "s3",
-            label: "拒絕無依據回答",
-            detail: "校務問題不走模型直接回答，避免編造學分與期限。",
-            status: "done",
-          },
-          {
-            id: "s4",
-            label: "重規劃為 book_appointment",
-            detail: "改走人工窗口路徑。",
-            status: "done",
-          },
-          {
-            id: "s5",
-            label: "等待使用者授權",
-            detail: "建立預約屬寫入動作。",
-            status: "pending",
-          },
-        ],
-      };
-      return saveRun(run, input.userId);
+      return ungroundedRun(run, input, trace, {
+        mode: "campus-miss",
+        reason: `RAG 最高相似度 ${score.toFixed(3)} 低於門檻 ${config.rag.minScore}，沒有找到正規解答。`,
+      });
     }
 
     const sources = result.citations
@@ -368,6 +340,20 @@ export async function createRunLive(input: {
       event("answer", "已生成有依據的回答", result.answer),
       event("guard", "來源檢核通過", `回答附 qa_id 與適用學年度：\n${sources}`),
     );
+
+    if (result.personalSources.length > 0) {
+      trace.push(
+        event(
+          "tool",
+          "lookup_my_record · OK",
+          `依問題從你已確認的摘要取出 ${result.personalSources.length} 段：\n` +
+            result.personalSources
+              .map((source) => `${source.qaId} ${source.title}`)
+              .join("\n") +
+            "\n未取出的紀錄沒有送進模型。",
+        ),
+      );
+    }
     run.outcome = "完成具來源的回答；標示為非正式預審。";
     run.answer = result.answer;
     run.visual = {
@@ -378,19 +364,39 @@ export async function createRunLive(input: {
         (c) =>
           `${c.title}（相似度 ${c.score}，適用 ${c.effectiveYear} 學年度）`,
       ),
-      sources: result.citations.map((c) => ({
-        qaId: c.qaId,
-        title: c.title,
-        url: null,
-        effectiveYear: c.effectiveYear,
-      })),
+      sources: [
+        ...result.citations.map((c) => ({
+          qaId: c.qaId,
+          title: c.title,
+          url: null,
+          effectiveYear: c.effectiveYear,
+        })),
+        // 用到私人摘要時一併列出來源，使用者才看得出哪一句是依據他自己的
+        // 哪一段紀錄 —— 私人資料已切段檢索，所以這裡是一組而不是一筆。
+        ...result.personalSources.map((source) => ({
+          qaId: source.qaId,
+          title: source.title,
+          url: null,
+          effectiveYear: null,
+        })),
+      ],
     } satisfies AgentVisual;
     return saveRun(run, input.userId);
   } catch (error) {
     // 失敗也要留下 trace — 「看不見的失敗」比失敗本身更危險。
-    const message = error instanceof Error ? error.message : String(error);
+    // 但原始訊息（模型輸出、驗證器內部理由、堆疊）只進伺服器日誌：
+    // 試用者看到的是可行的下一步，不是系統內部狀態。
+    logger.error(
+      { err: error, userId: input.userId },
+      "Grounded answer pipeline failed",
+    );
     trace.push(
-      event("tool", "lookup_qa · TOOL_ERROR", message, "blocked"),
+      event(
+        "tool",
+        "lookup_qa · TOOL_ERROR",
+        "知識庫查詢未完成；詳細原因已記錄在伺服器日誌。",
+        "blocked",
+      ),
       event(
         "planner",
         "已重規劃",
@@ -399,52 +405,115 @@ export async function createRunLive(input: {
     );
     run.state = "AWAITING_APPROVAL";
     run.outcome = "知識庫工具異常；已轉人工窗口。";
-    run.answer = `知識庫查詢失敗，我不會以記憶代答。\n\n錯誤：${message}\n\n建議改走人工窗口。`;
+    run.answer =
+      "知識庫查詢沒有完成，我不會以記憶代答。\n\n" +
+      "請稍後再試一次；如果持續失敗，這類問題建議直接向系辦或教務處窗口確認，不要等我。";
     return saveRun(run, input.userId);
   }
 }
 
-/** 無規章依據的回答。標示做在狀態、回答本文與工作區三處，不只是一行小字。 */
+/**
+ * 無規章依據的回答。
+ *
+ * 標示做在四處，不只是一行小字：回答開頭、回答結尾、run.state（前端的狀態
+ * 徽章），以及工作區的 trace。state 分成兩個值而不是共用一個，是因為
+ * 「推薦午餐」與「校務問題查不到條文」對學生的意義完全不同，徽章要分得出來。
+ */
 async function ungroundedRun(
   run: AgentRun,
-  input: { request: string; userId: string; history?: ConversationTurn[] },
+  input: {
+    request: string;
+    userId: string;
+    history?: ConversationTurn[];
+    studentContext?: StudentContextBlock;
+  },
   trace: AgentRun["trace"],
-  reason: string,
+  options: { mode: UngroundedMode; reason: string },
 ): Promise<AgentRun> {
+  const campusMiss = options.mode === "campus-miss";
+  // 非校務問題不帶私人紀錄進去：沒有理由讓「附近有什麼好吃的」看到成績單。
+  const studentContext = campusMiss ? input.studentContext : undefined;
+  const personalCitations = studentContext?.personalCitations ?? [];
+
   const direct = await answerWithoutGrounding(
     input.request,
     input.history ?? [],
+    { mode: options.mode, studentContext },
   );
 
   trace.push(
     event(
       "tool",
       "llm_direct · OK",
-      "以語言模型直接回答，未提供任何規章作為 context。",
+      campusMiss
+        ? "以語言模型直接回答，未提供任何規章作為 context；禁止把一般做法講成本校規定。"
+        : "以語言模型直接回答，未提供任何規章作為 context。",
       "warning",
     ),
     event(
       "guard",
-      "已標示無規章依據",
+      campusMiss ? "已標示未經 RAG 確認" : "已標示無規章依據",
       "回答開頭與結尾都標明來源為模型本身；未產生任何 qa_id 引用。",
       "warning",
     ),
-    event("guard", "未轉人工", "非校務查詢不建立預約。"),
   );
 
-  run.state = "UNGROUNDED";
-  run.outcome = "無規章依據；已由語言模型直接回答並標示。";
+  if (personalCitations.length > 0) {
+    trace.push(
+      event(
+        "guard",
+        "個人資料與無依據內容分開標示",
+        `併用 ${personalCitations.length} 段學生本人已確認的摘要` +
+          `（${personalCitations.map((citation) => citation.id).join("、")}）。` +
+          "回答中已說明那些數字由程式計算，其餘內容沒有規章依據。",
+      ),
+    );
+  }
+
+  trace.push(
+    campusMiss
+      ? event(
+          "guard",
+          "未建立預約，但已要求查證",
+          "回答結尾載明具體學分、期限與流程須向系辦或教務處確認。",
+          "warning",
+        )
+      : event("guard", "未轉人工", "非校務查詢不建立預約。"),
+  );
+
+  run.state = campusMiss ? "UNVERIFIED" : "UNGROUNDED";
+  run.outcome = campusMiss
+    ? "RAG 沒有正規解答；已由語言模型回答並標示未經核對。"
+    : "無規章依據；已由語言模型直接回答並標示。";
   run.answer = direct;
   run.visual = {
     kind: "slide",
-    title: "無規章依據的回答",
-    summary: reason,
-    bullets: [
-      "回答來源：語言模型本身，非校內規章",
-      "引用條目：0 筆（沒有可引用的依據）",
-      "已禁止模型提供具體學分、期限、金額與單位聯絡方式",
-      "校務問題若查不到依據，會改走人工窗口而非這條路徑",
-    ],
+    title: campusMiss ? "未經 RAG 確認的回答" : "無規章依據的回答",
+    summary: options.reason,
+    bullets: campusMiss
+      ? [
+          `RAG 檢索：沒有任何條目達到門檻 ${config.rag.minScore}`,
+          "回答來源：語言模型的一般認知，不是校內規章",
+          "引用條文：0 筆（沒有可引用的依據）",
+          ...(personalCitations.length > 0
+            ? [
+                `併用個人摘要：${personalCitations.length} 段，數字由本系統程式計算`,
+              ]
+            : []),
+          "具體學分、期限與申請流程請向系辦或教務處查證",
+        ]
+      : [
+          "回答來源：語言模型本身，非校內規章",
+          "引用條目：0 筆（沒有可引用的依據）",
+          "已禁止模型提供具體學分、期限、金額與單位聯絡方式",
+          "未帶入任何私人修課資料",
+        ],
+    sources: personalCitations.map((citation) => ({
+      qaId: citation.id,
+      title: citation.title,
+      url: null,
+      effectiveYear: null,
+    })),
   };
   return saveRun(run, input.userId);
 }

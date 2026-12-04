@@ -15,6 +15,7 @@ import {
   destroySession,
 } from "../lib/auth";
 import { requireAuth } from "../middlewares/require-auth";
+import { clearStudentRecords } from "../lib/student-records/session-store";
 
 const router: IRouter = Router();
 
@@ -39,7 +40,9 @@ function setSessionCookie(res: Response, userId: string): void {
 router.post("/auth/register", async (req, res) => {
   const parsed = RegisterBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: "帳號需 3-32 字（英數、_ . -），密碼至少 8 字" });
+    res
+      .status(400)
+      .json({ error: "帳號需 3-32 字（英數、_ . -），密碼至少 8 字" });
     return;
   }
 
@@ -77,7 +80,10 @@ router.post("/auth/login", async (req, res) => {
 });
 
 router.post("/auth/logout", (req, res) => {
-  const token = (req.cookies as Record<string, string> | undefined)?.[SESSION_COOKIE];
+  const token = (req.cookies as Record<string, string> | undefined)?.[
+    SESSION_COOKIE
+  ];
+  if (token) clearStudentRecords(token);
   destroySession(token);
   res.clearCookie(SESSION_COOKIE, { path: "/" });
   res.status(204).end();

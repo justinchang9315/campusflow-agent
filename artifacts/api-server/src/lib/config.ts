@@ -99,9 +99,10 @@ export const config = {
 
   rag: {
     topK: num("RAG_TOP_K", 4),
-    // 低於此分視為「有依據」不成立 → 校務問題轉人工窗口
-    minScore: num("RAG_MIN_SCORE", 0.45),
-    // 低於此分視為根本不是校務查詢 → 只說明能力範圍，不建立預約
+    // 低於此分視為「有依據」不成立。校務問題改走 UNVERIFIED：仍然回答，
+    // 但全程標示未經 RAG 確認（見 11_18Agent.md §20.3）。
+    minScore: num("RAG_MIN_SCORE", 0.43),
+    // 低於此分連「是不是校務查詢」都不成立 → UNGROUNDED，較輕的標示。
     offtopicScore: num("RAG_OFFTOPIC_SCORE", 0.32),
     // 重排：先取較多候選，再請模型依「哪段真的答得了」挑出 topK
     rerank: str("RERANK", "true") !== "false",
@@ -117,6 +118,14 @@ export const config = {
 
   // 固定測試帳號的密碼公開在 repo 裡；預設關閉，共用環境不得啟用。
   seedDemoUsers: str("SEED_DEMO_USERS", "false") === "true",
+
+  /**
+   * SQLite 檔位置。空字串代表預設的 `.data/campus-agent.sqlite`。
+   *
+   * 存在的理由有兩個：測試要能用 `:memory:` 而不是寫進開發資料庫；
+   * 上線時資料檔必須放在持久化磁碟，而那個路徑不會在 repo 裡面。
+   */
+  databasePath: str("CAMPUSFLOW_DB_PATH", ""),
 
   school: {
     connectorMode:

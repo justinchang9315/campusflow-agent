@@ -11,6 +11,8 @@ tags:
   - name: auth
   - name: conversations
   - name: agent
+  - name: student-records
+  - name: agent-workspaces
 paths:
   /healthz:
     get:
@@ -154,6 +156,214 @@ paths:
           description: Not signed in
         "404":
           description: Not found
+  /student-records:
+    get:
+      operationId: getStudentRecordStatus
+      tags: [student-records]
+      responses:
+        "200":
+          description: Current session's confirmed student-record status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentRecordStatus"
+        "401":
+          description: Not signed in
+    delete:
+      operationId: deleteStudentRecords
+      tags: [student-records]
+      responses:
+        "204":
+          description: Private student data cleared from this session
+        "401":
+          description: Not signed in
+  /student-records/parse:
+    post:
+      operationId: parseStudentRecord
+      tags: [student-records]
+      description: >-
+        Granular consent is passed as query parameters because the request body
+        is the raw PDF. The server rejects the upload with 403 unless all three
+        are "true"; nothing is parsed in that case.
+      parameters:
+        - name: allowParse
+          in: query
+          required: true
+          schema: { type: string, enum: ["true", "false"] }
+          description: Consent to parse the PDF in server memory
+        - name: allowSummary
+          in: query
+          required: true
+          schema: { type: string, enum: ["true", "false"] }
+          description: Consent to use the de-identified summary after confirmation
+        - name: allowExternalLlm
+          in: query
+          required: true
+          schema: { type: string, enum: ["true", "false"] }
+          description: Consent to send the necessary summary to the configured external LLM
+      requestBody:
+        required: true
+        content:
+          application/pdf:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: De-identified preview; the original PDF has been released
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentRecordPreview"
+        "400":
+          description: PDF rejected or unsupported
+        "401":
+          description: Not signed in
+        "403":
+          description: Required consent missing; nothing was parsed
+        "413":
+          description: File too large
+  /student-records/confirm:
+    post:
+      operationId: confirmStudentRecord
+      tags: [student-records]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StudentRecordConfirmInput"
+      responses:
+        "200":
+          description: Confirmed record summary now available to this session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentRecordStatus"
+        "401":
+          description: Not signed in
+        "404":
+          description: Preview expired or not found
+  /agent-workspaces:
+    post:
+      operationId: createAgentWorkspace
+      tags: [agent-workspaces]
+      description: >-
+        Returns the active workspace bound to this login session, creating one
+        when none exists. A workspace is bound to (user, login session); it is
+        never shared across browsers or accounts.
+      responses:
+        "200":
+          description: Active workspace for this login session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentWorkspace"
+        "401":
+          description: Not signed in
+  /agent-workspaces/{id}:
+    get:
+      operationId: getAgentWorkspace
+      tags: [agent-workspaces]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: >-
+            Workspace state and server-side expiry. Terminal states (COMPLETED,
+            EXPIRED, CANCELLED) are returned as-is so the UI can say which one
+            happened instead of only "not found".
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentWorkspace"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not found or not owned by this login session
+    delete:
+      operationId: cancelAgentWorkspace
+      tags: [agent-workspaces]
+      description: Cancels the task and clears the private summary immediately.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Workspace cancelled and private data cleared
+        "401":
+          description: Not signed in
+        "404":
+          description: Not found or not owned by this login session
+  /agent-workspaces/{id}/extend:
+    post:
+      operationId: extendAgentWorkspace
+      tags: [agent-workspaces]
+      description: >-
+        Extends the private-data lifetime by exactly one hour. Never automatic:
+        the student has to ask for it. Capped by the workspace's hardExpiresAt,
+        and refused once the workspace has expired.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentWorkspaceExtendInput"
+      responses:
+        "200":
+          description: Extended; expiresAt and version are the new values
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentWorkspace"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not found, not owned by this login session, or expired
+        "409":
+          description: Version conflict, or the total lifetime cap was reached
+  /agent-workspaces/{id}/complete:
+    post:
+      operationId: completeAgentWorkspace
+      tags: [agent-workspaces]
+      description: >-
+        Marks the planning task finished and clears the private summary. Keeping
+        an encrypted copy on the account is not implemented in this phase, so
+        completing always clears.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentWorkspaceCompleteInput"
+      responses:
+        "200":
+          description: Workspace completed and private data cleared
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentWorkspace"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not found, not owned by this login session, or expired
+        "409":
+          description: Version conflict or illegal state transition
   /agent/dashboard:
     get:
       operationId: getAgentDashboard
@@ -276,7 +486,15 @@ components:
           maxLength: 80
     AgentDashboard:
       type: object
-      required: [needsCoverage, concernCoverage, activeRuns, blockedAttacks, surveyBase, scenarios]
+      required:
+        [
+          needsCoverage,
+          concernCoverage,
+          activeRuns,
+          blockedAttacks,
+          surveyBase,
+          scenarios,
+        ]
       properties:
         needsCoverage:
           type: number
@@ -299,24 +517,216 @@ components:
             $ref: "#/components/schemas/AgentScenario"
     AgentScenario:
       type: object
-      required: [id, name, description, risk, request]
+      required: [id, name, description, risk]
       properties:
         id: { type: string }
         name: { type: string }
         description: { type: string }
         risk: { type: string, enum: [L0, L1, L2] }
-        request: { type: string }
-        injection:
-          type: ["string", "null"]
-        demandShare:
+    StudentRecordConfirmInput:
+      type: object
+      required: [previewId]
+      properties:
+        previewId: { type: string }
+    StudentRecordCoursePreview:
+      type: object
+      required:
+        [
+          academicYear,
+          semester,
+          courseCode,
+          courseName,
+          courseType,
+          credits,
+          status,
+        ]
+      properties:
+        academicYear: { type: string }
+        semester: { type: string, enum: ["1", "2", summer, other] }
+        courseCode: { type: string }
+        courseName: { type: string }
+        courseType:
+          type: string
+          enum:
+            [
+              commonRequired,
+              generalEducation,
+              collegeRequired,
+              departmentRequired,
+              requiredElective,
+              elective,
+              interSchool,
+              unknown,
+            ]
+        credits: { type: number }
+        status: { type: string, enum: [passed, failed, withdrawn, inProgress] }
+    StudentRecordPreview:
+      type: object
+      required:
+        [
+          status,
+          previewId,
+          expiresAt,
+          confidence,
+          warnings,
+          rowWarningCount,
+          unparsedRowCount,
+          untakenRequirementCount,
+          auditFindingCount,
+          records,
+        ]
+      properties:
+        status: { type: string, const: preview }
+        previewId: { type: string }
+        expiresAt: { type: string }
+        program: { type: ["string", "null"] }
+        entryYear: { type: ["string", "null"] }
+        confidence: { type: number }
+        officialEarnedCredits: { type: ["number", "null"] }
+        officialTotalRequired: { type: ["number", "null"] }
+        warnings:
+          type: array
+          items: { type: string }
+        rowWarningCount: { type: integer }
+        unparsedRowCount: { type: integer }
+        untakenRequirementCount: { type: integer }
+        auditFindingCount: { type: integer }
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/StudentRecordCoursePreview"
+    StudentRecordReconciliation:
+      type: object
+      required: [officialEarnedCredits, matches, difference]
+      properties:
+        officialEarnedCredits: { type: ["number", "null"] }
+        matches: { type: ["boolean", "null"] }
+        difference: { type: ["number", "null"] }
+    StudentRecordSummary:
+      type: object
+      required:
+        [
+          earnedCredits,
+          inProgressCredits,
+          missingRequirements,
+          reconciliation,
+          manualConfirmationCount,
+        ]
+      properties:
+        earnedCredits: { type: number }
+        inProgressCredits: { type: number }
+        missingRequirements:
+          type: array
+          items: { type: string }
+        reconciliation:
+          $ref: "#/components/schemas/StudentRecordReconciliation"
+        manualConfirmationCount: { type: integer }
+    StudentRecordStatus:
+      oneOf:
+        - type: object
+          required: [status]
+          properties:
+            status: { type: string, const: empty }
+        - type: object
+          required:
+            [
+              status,
+              workspaceId,
+              workspaceStatus,
+              recordCount,
+              confirmedAt,
+              consentAt,
+              expiresAt,
+              summary,
+            ]
+          properties:
+            status: { type: string, const: confirmed }
+            workspaceId:
+              type: string
+              description: The Agent workspace that now holds this private summary
+            workspaceStatus:
+              $ref: "#/components/schemas/AgentWorkspaceStatus"
+            program: { type: ["string", "null"] }
+            entryYear: { type: ["string", "null"] }
+            recordCount: { type: integer }
+            confirmedAt: { type: ["string", "null"] }
+            consentAt:
+              type: string
+              description: When the student gave all three consent items
+            expiresAt: { type: string }
+            summary:
+              $ref: "#/components/schemas/StudentRecordSummary"
+    AgentWorkspaceStatus:
+      type: string
+      description: Workspace lifecycle state; see 11_18Agent.md section 5.2
+      enum:
+        - CREATED
+        - WAITING_FOR_RECORD
+        - RECORD_PREVIEW
+        - COLLECTING_PREFERENCES
+        - PLANNING
+        - REVIEWING_PLAN
+        - COMPLETED
+        - EXPIRED
+        - CANCELLED
+    AgentWorkspace:
+      type: object
+      required:
+        [
+          workspaceId,
+          status,
+          createdAt,
+          expiresAt,
+          hardExpiresAt,
+          serverNow,
+          remainingSeconds,
+          extensionCount,
+          canExtend,
+          version,
+          recordAvailable,
+        ]
+      properties:
+        workspaceId: { type: string }
+        status:
+          $ref: "#/components/schemas/AgentWorkspaceStatus"
+        createdAt: { type: string }
+        expiresAt:
+          type: string
+          description: Server-side expiry of the private summary; the only authority
+        hardExpiresAt:
+          type: string
+          description: Extensions can never push expiresAt past this point
+        serverNow:
+          type: string
+          description: Server clock, so the browser countdown can correct for drift
+        remainingSeconds: { type: integer }
+        extensionCount: { type: integer }
+        canExtend:
+          type: boolean
+          description: False once the total lifetime cap is reached
+        extendedHours:
           type: ["number", "null"]
-          description: 此情境對應的問卷需求占比；資安展示情境為 null
-        demandLabel:
-          type: ["string", "null"]
-          description: 問卷中對應的需求選項名稱
-        demoStep:
-          type: ["integer", "null"]
-          description: 引導情境的顯示順序；一般情境為 null（欄位名為相容既有 API 而保留）
+          description: Only the extend response sets this
+        version:
+          type: integer
+          description: Optimistic lock; send it back as expectedVersion on writes
+        recordAvailable:
+          type: boolean
+          description: Whether a confirmed private summary is currently held
+    AgentWorkspaceExtendInput:
+      type: object
+      required: [hours, expectedVersion]
+      properties:
+        hours:
+          type: integer
+          enum: [1]
+          description: Fixed at one hour per request
+        expectedVersion: { type: integer, minimum: 0 }
+    AgentWorkspaceCompleteInput:
+      type: object
+      required: [expectedVersion]
+      properties:
+        expectedVersion: { type: integer, minimum: 0 }
     AgentRunInput:
       type: object
       required: [scenarioId, request, conversationId]
@@ -352,7 +762,8 @@ components:
         id: { type: string }
         label: { type: string }
         detail: { type: string }
-        status: { type: string, enum: [done, active, blocked, pending, skipped] }
+        status:
+          { type: string, enum: [done, active, blocked, pending, skipped] }
     AgentVisualMetric:
       type: object
       required: [label, value]
@@ -437,7 +848,18 @@ components:
             - type: "null"
     AgentRun:
       type: object
-      required: [id, conversationId, scenarioId, request, state, outcome, risk, createdAt, trace]
+      required:
+        [
+          id,
+          conversationId,
+          scenarioId,
+          request,
+          state,
+          outcome,
+          risk,
+          createdAt,
+          trace,
+        ]
       properties:
         id: { type: string }
         conversationId: { type: string }

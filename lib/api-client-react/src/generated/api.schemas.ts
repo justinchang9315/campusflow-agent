@@ -74,24 +74,6 @@ export interface AgentScenario {
   name: string;
   description: string;
   risk: AgentScenarioRisk;
-  request: string;
-  /** @nullable */
-  injection?: string | null;
-  /**
-     * 此情境對應的問卷需求占比；資安展示情境為 null
-     * @nullable
-     */
-  demandShare?: number | null;
-  /**
-     * 問卷中對應的需求選項名稱
-     * @nullable
-     */
-  demandLabel?: string | null;
-  /**
-     * 引導情境的顯示順序；一般情境為 null（欄位名為相容既有 API 而保留）
-     * @nullable
-     */
-  demoStep?: number | null;
 }
 
 export interface AgentDashboard {
@@ -106,6 +88,177 @@ export interface AgentDashboard {
   /** 問卷回覆份數，讓前兩個比例有出處 */
   surveyBase: number;
   scenarios: AgentScenario[];
+}
+
+export interface StudentRecordConfirmInput {
+  previewId: string;
+}
+
+export type StudentRecordCoursePreviewSemester = typeof StudentRecordCoursePreviewSemester[keyof typeof StudentRecordCoursePreviewSemester];
+
+
+export const StudentRecordCoursePreviewSemester = {
+  NUMBER_1: '1',
+  NUMBER_2: '2',
+  summer: 'summer',
+  other: 'other',
+} as const;
+
+export type StudentRecordCoursePreviewCourseType = typeof StudentRecordCoursePreviewCourseType[keyof typeof StudentRecordCoursePreviewCourseType];
+
+
+export const StudentRecordCoursePreviewCourseType = {
+  commonRequired: 'commonRequired',
+  generalEducation: 'generalEducation',
+  collegeRequired: 'collegeRequired',
+  departmentRequired: 'departmentRequired',
+  requiredElective: 'requiredElective',
+  elective: 'elective',
+  interSchool: 'interSchool',
+  unknown: 'unknown',
+} as const;
+
+export type StudentRecordCoursePreviewStatus = typeof StudentRecordCoursePreviewStatus[keyof typeof StudentRecordCoursePreviewStatus];
+
+
+export const StudentRecordCoursePreviewStatus = {
+  passed: 'passed',
+  failed: 'failed',
+  withdrawn: 'withdrawn',
+  inProgress: 'inProgress',
+} as const;
+
+export interface StudentRecordCoursePreview {
+  academicYear: string;
+  semester: StudentRecordCoursePreviewSemester;
+  courseCode: string;
+  courseName: string;
+  courseType: StudentRecordCoursePreviewCourseType;
+  credits: number;
+  status: StudentRecordCoursePreviewStatus;
+}
+
+export interface StudentRecordPreview {
+  status: 'preview';
+  previewId: string;
+  expiresAt: string;
+  /** @nullable */
+  program?: string | null;
+  /** @nullable */
+  entryYear?: string | null;
+  confidence: number;
+  /** @nullable */
+  officialEarnedCredits?: number | null;
+  /** @nullable */
+  officialTotalRequired?: number | null;
+  warnings: string[];
+  rowWarningCount: number;
+  unparsedRowCount: number;
+  untakenRequirementCount: number;
+  auditFindingCount: number;
+  records: StudentRecordCoursePreview[];
+}
+
+export interface StudentRecordReconciliation {
+  /** @nullable */
+  officialEarnedCredits: number | null;
+  /** @nullable */
+  matches: boolean | null;
+  /** @nullable */
+  difference: number | null;
+}
+
+export interface StudentRecordSummary {
+  earnedCredits: number;
+  inProgressCredits: number;
+  missingRequirements: string[];
+  reconciliation: StudentRecordReconciliation;
+  manualConfirmationCount: number;
+}
+
+/**
+ * Workspace lifecycle state; see 11_18Agent.md section 5.2
+ */
+export type AgentWorkspaceStatus = typeof AgentWorkspaceStatus[keyof typeof AgentWorkspaceStatus];
+
+
+export const AgentWorkspaceStatus = {
+  CREATED: 'CREATED',
+  WAITING_FOR_RECORD: 'WAITING_FOR_RECORD',
+  RECORD_PREVIEW: 'RECORD_PREVIEW',
+  COLLECTING_PREFERENCES: 'COLLECTING_PREFERENCES',
+  PLANNING: 'PLANNING',
+  REVIEWING_PLAN: 'REVIEWING_PLAN',
+  COMPLETED: 'COMPLETED',
+  EXPIRED: 'EXPIRED',
+  CANCELLED: 'CANCELLED',
+} as const;
+
+export type StudentRecordStatus = {
+  status: 'empty';
+} | {
+  status: 'confirmed';
+  /** The Agent workspace that now holds this private summary */
+  workspaceId: string;
+  workspaceStatus: AgentWorkspaceStatus;
+  /** @nullable */
+  program?: string | null;
+  /** @nullable */
+  entryYear?: string | null;
+  recordCount: number;
+  /** @nullable */
+  confirmedAt: string | null;
+  /** When the student gave all three consent items */
+  consentAt: string;
+  expiresAt: string;
+  summary: StudentRecordSummary;
+};
+
+export interface AgentWorkspace {
+  workspaceId: string;
+  status: AgentWorkspaceStatus;
+  createdAt: string;
+  /** Server-side expiry of the private summary; the only authority */
+  expiresAt: string;
+  /** Extensions can never push expiresAt past this point */
+  hardExpiresAt: string;
+  /** Server clock, so the browser countdown can correct for drift */
+  serverNow: string;
+  remainingSeconds: number;
+  extensionCount: number;
+  /** False once the total lifetime cap is reached */
+  canExtend: boolean;
+  /**
+     * Only the extend response sets this
+     * @nullable
+     */
+  extendedHours?: number | null;
+  /** Optimistic lock; send it back as expectedVersion on writes */
+  version: number;
+  /** Whether a confirmed private summary is currently held */
+  recordAvailable: boolean;
+}
+
+/**
+ * Fixed at one hour per request
+ */
+export type AgentWorkspaceExtendInputHours = typeof AgentWorkspaceExtendInputHours[keyof typeof AgentWorkspaceExtendInputHours];
+
+
+export const AgentWorkspaceExtendInputHours = {
+  NUMBER_1: 1,
+} as const;
+
+export interface AgentWorkspaceExtendInput {
+  /** Fixed at one hour per request */
+  hours: AgentWorkspaceExtendInputHours;
+  /** @minimum 0 */
+  expectedVersion: number;
+}
+
+export interface AgentWorkspaceCompleteInput {
+  /** @minimum 0 */
+  expectedVersion: number;
 }
 
 export interface AgentRunInput {
@@ -276,4 +429,43 @@ export interface AgentRun {
   visual?: AgentVisual | null;
   trace: AgentTraceEvent[];
 }
+
+export type ParseStudentRecordParams = {
+/**
+ * Consent to parse the PDF in server memory
+ */
+allowParse: ParseStudentRecordAllowParse;
+/**
+ * Consent to use the de-identified summary after confirmation
+ */
+allowSummary: ParseStudentRecordAllowSummary;
+/**
+ * Consent to send the necessary summary to the configured external LLM
+ */
+allowExternalLlm: ParseStudentRecordAllowExternalLlm;
+};
+
+export type ParseStudentRecordAllowParse = typeof ParseStudentRecordAllowParse[keyof typeof ParseStudentRecordAllowParse];
+
+
+export const ParseStudentRecordAllowParse = {
+  true: 'true',
+  false: 'false',
+} as const;
+
+export type ParseStudentRecordAllowSummary = typeof ParseStudentRecordAllowSummary[keyof typeof ParseStudentRecordAllowSummary];
+
+
+export const ParseStudentRecordAllowSummary = {
+  true: 'true',
+  false: 'false',
+} as const;
+
+export type ParseStudentRecordAllowExternalLlm = typeof ParseStudentRecordAllowExternalLlm[keyof typeof ParseStudentRecordAllowExternalLlm];
+
+
+export const ParseStudentRecordAllowExternalLlm = {
+  true: 'true',
+  false: 'false',
+} as const;
 

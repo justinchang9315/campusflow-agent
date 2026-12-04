@@ -197,7 +197,11 @@ export function listRecentConversationTurns(
     try {
       const run = JSON.parse(row.payload) as AgentRun;
       if (
-        (run.state === "ANSWERED" || run.state === "UNGROUNDED") &&
+        // UNVERIFIED 也算有回答過：校務問題查不到條文時仍然給了答案，
+        // 不把它放進短期記憶的話，學生的追問會變成沒有上文的新問題。
+        (run.state === "ANSWERED" ||
+          run.state === "UNGROUNDED" ||
+          run.state === "UNVERIFIED") &&
         run.answer
       ) {
         turns.push({ user: run.request, assistant: run.answer });

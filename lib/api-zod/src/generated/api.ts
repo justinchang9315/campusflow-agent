@@ -168,6 +168,212 @@ export const ListConversationRunsResponseItem = zod.object({
 export const ListConversationRunsResponse = zod.array(ListConversationRunsResponseItem)
 
 
+export const GetStudentRecordStatusResponse = zod.union([zod.object({
+  "status": zod.literal("empty")
+}),zod.object({
+  "status": zod.literal("confirmed"),
+  "workspaceId": zod.string().describe('The Agent workspace that now holds this private summary'),
+  "workspaceStatus": zod.enum(['CREATED', 'WAITING_FOR_RECORD', 'RECORD_PREVIEW', 'COLLECTING_PREFERENCES', 'PLANNING', 'REVIEWING_PLAN', 'COMPLETED', 'EXPIRED', 'CANCELLED']).describe('Workspace lifecycle state; see 11_18Agent.md section 5.2'),
+  "program": zod.string().nullish(),
+  "entryYear": zod.string().nullish(),
+  "recordCount": zod.number().int(),
+  "confirmedAt": zod.string().nullable(),
+  "consentAt": zod.string().describe('When the student gave all three consent items'),
+  "expiresAt": zod.string(),
+  "summary": zod.object({
+  "earnedCredits": zod.number(),
+  "inProgressCredits": zod.number(),
+  "missingRequirements": zod.array(zod.string()),
+  "reconciliation": zod.object({
+  "officialEarnedCredits": zod.number().nullable(),
+  "matches": zod.boolean().nullable(),
+  "difference": zod.number().nullable()
+}),
+  "manualConfirmationCount": zod.number().int()
+})
+})])
+
+
+export const DeleteStudentRecordsResponse = zod.void()
+
+
+/**
+ * Granular consent is passed as query parameters because the request body is the raw PDF. The server rejects the upload with 403 unless all three are "true"; nothing is parsed in that case.
+ */
+export const ParseStudentRecordQueryParams = zod.object({
+  "allowParse": zod.enum(['true', 'false']).describe('Consent to parse the PDF in server memory'),
+  "allowSummary": zod.enum(['true', 'false']).describe('Consent to use the de-identified summary after confirmation'),
+  "allowExternalLlm": zod.enum(['true', 'false']).describe('Consent to send the necessary summary to the configured external LLM')
+})
+
+export const ParseStudentRecordResponse = zod.object({
+  "status": zod.literal("preview"),
+  "previewId": zod.string(),
+  "expiresAt": zod.string(),
+  "program": zod.string().nullish(),
+  "entryYear": zod.string().nullish(),
+  "confidence": zod.number(),
+  "officialEarnedCredits": zod.number().nullish(),
+  "officialTotalRequired": zod.number().nullish(),
+  "warnings": zod.array(zod.string()),
+  "rowWarningCount": zod.number().int(),
+  "unparsedRowCount": zod.number().int(),
+  "untakenRequirementCount": zod.number().int(),
+  "auditFindingCount": zod.number().int(),
+  "records": zod.array(zod.object({
+  "academicYear": zod.string(),
+  "semester": zod.enum(['1', '2', 'summer', 'other']),
+  "courseCode": zod.string(),
+  "courseName": zod.string(),
+  "courseType": zod.enum(['commonRequired', 'generalEducation', 'collegeRequired', 'departmentRequired', 'requiredElective', 'elective', 'interSchool', 'unknown']),
+  "credits": zod.number(),
+  "status": zod.enum(['passed', 'failed', 'withdrawn', 'inProgress'])
+}))
+})
+
+
+export const ConfirmStudentRecordBody = zod.object({
+  "previewId": zod.string()
+})
+
+export const ConfirmStudentRecordResponse = zod.union([zod.object({
+  "status": zod.literal("empty")
+}),zod.object({
+  "status": zod.literal("confirmed"),
+  "workspaceId": zod.string().describe('The Agent workspace that now holds this private summary'),
+  "workspaceStatus": zod.enum(['CREATED', 'WAITING_FOR_RECORD', 'RECORD_PREVIEW', 'COLLECTING_PREFERENCES', 'PLANNING', 'REVIEWING_PLAN', 'COMPLETED', 'EXPIRED', 'CANCELLED']).describe('Workspace lifecycle state; see 11_18Agent.md section 5.2'),
+  "program": zod.string().nullish(),
+  "entryYear": zod.string().nullish(),
+  "recordCount": zod.number().int(),
+  "confirmedAt": zod.string().nullable(),
+  "consentAt": zod.string().describe('When the student gave all three consent items'),
+  "expiresAt": zod.string(),
+  "summary": zod.object({
+  "earnedCredits": zod.number(),
+  "inProgressCredits": zod.number(),
+  "missingRequirements": zod.array(zod.string()),
+  "reconciliation": zod.object({
+  "officialEarnedCredits": zod.number().nullable(),
+  "matches": zod.boolean().nullable(),
+  "difference": zod.number().nullable()
+}),
+  "manualConfirmationCount": zod.number().int()
+})
+})])
+
+
+/**
+ * Returns the active workspace bound to this login session, creating one when none exists. A workspace is bound to (user, login session); it is never shared across browsers or accounts.
+ */
+export const CreateAgentWorkspaceResponse = zod.object({
+  "workspaceId": zod.string(),
+  "status": zod.enum(['CREATED', 'WAITING_FOR_RECORD', 'RECORD_PREVIEW', 'COLLECTING_PREFERENCES', 'PLANNING', 'REVIEWING_PLAN', 'COMPLETED', 'EXPIRED', 'CANCELLED']).describe('Workspace lifecycle state; see 11_18Agent.md section 5.2'),
+  "createdAt": zod.string(),
+  "expiresAt": zod.string().describe('Server-side expiry of the private summary; the only authority'),
+  "hardExpiresAt": zod.string().describe('Extensions can never push expiresAt past this point'),
+  "serverNow": zod.string().describe('Server clock, so the browser countdown can correct for drift'),
+  "remainingSeconds": zod.number().int(),
+  "extensionCount": zod.number().int(),
+  "canExtend": zod.boolean().describe('False once the total lifetime cap is reached'),
+  "extendedHours": zod.number().nullish().describe('Only the extend response sets this'),
+  "version": zod.number().int().describe('Optimistic lock; send it back as expectedVersion on writes'),
+  "recordAvailable": zod.boolean().describe('Whether a confirmed private summary is currently held')
+})
+
+
+export const GetAgentWorkspaceParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const GetAgentWorkspaceResponse = zod.object({
+  "workspaceId": zod.string(),
+  "status": zod.enum(['CREATED', 'WAITING_FOR_RECORD', 'RECORD_PREVIEW', 'COLLECTING_PREFERENCES', 'PLANNING', 'REVIEWING_PLAN', 'COMPLETED', 'EXPIRED', 'CANCELLED']).describe('Workspace lifecycle state; see 11_18Agent.md section 5.2'),
+  "createdAt": zod.string(),
+  "expiresAt": zod.string().describe('Server-side expiry of the private summary; the only authority'),
+  "hardExpiresAt": zod.string().describe('Extensions can never push expiresAt past this point'),
+  "serverNow": zod.string().describe('Server clock, so the browser countdown can correct for drift'),
+  "remainingSeconds": zod.number().int(),
+  "extensionCount": zod.number().int(),
+  "canExtend": zod.boolean().describe('False once the total lifetime cap is reached'),
+  "extendedHours": zod.number().nullish().describe('Only the extend response sets this'),
+  "version": zod.number().int().describe('Optimistic lock; send it back as expectedVersion on writes'),
+  "recordAvailable": zod.boolean().describe('Whether a confirmed private summary is currently held')
+})
+
+
+/**
+ * Cancels the task and clears the private summary immediately.
+ */
+export const CancelAgentWorkspaceParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const CancelAgentWorkspaceResponse = zod.void()
+
+
+/**
+ * Extends the private-data lifetime by exactly one hour. Never automatic: the student has to ask for it. Capped by the workspace's hardExpiresAt, and refused once the workspace has expired.
+ */
+export const ExtendAgentWorkspaceParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const extendAgentWorkspaceBodyExpectedVersionMin = 0;
+
+
+
+export const ExtendAgentWorkspaceBody = zod.object({
+  "hours": zod.literal(1).describe('Fixed at one hour per request'),
+  "expectedVersion": zod.number().int().min(extendAgentWorkspaceBodyExpectedVersionMin)
+})
+
+export const ExtendAgentWorkspaceResponse = zod.object({
+  "workspaceId": zod.string(),
+  "status": zod.enum(['CREATED', 'WAITING_FOR_RECORD', 'RECORD_PREVIEW', 'COLLECTING_PREFERENCES', 'PLANNING', 'REVIEWING_PLAN', 'COMPLETED', 'EXPIRED', 'CANCELLED']).describe('Workspace lifecycle state; see 11_18Agent.md section 5.2'),
+  "createdAt": zod.string(),
+  "expiresAt": zod.string().describe('Server-side expiry of the private summary; the only authority'),
+  "hardExpiresAt": zod.string().describe('Extensions can never push expiresAt past this point'),
+  "serverNow": zod.string().describe('Server clock, so the browser countdown can correct for drift'),
+  "remainingSeconds": zod.number().int(),
+  "extensionCount": zod.number().int(),
+  "canExtend": zod.boolean().describe('False once the total lifetime cap is reached'),
+  "extendedHours": zod.number().nullish().describe('Only the extend response sets this'),
+  "version": zod.number().int().describe('Optimistic lock; send it back as expectedVersion on writes'),
+  "recordAvailable": zod.boolean().describe('Whether a confirmed private summary is currently held')
+})
+
+
+/**
+ * Marks the planning task finished and clears the private summary. Keeping an encrypted copy on the account is not implemented in this phase, so completing always clears.
+ */
+export const CompleteAgentWorkspaceParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const completeAgentWorkspaceBodyExpectedVersionMin = 0;
+
+
+
+export const CompleteAgentWorkspaceBody = zod.object({
+  "expectedVersion": zod.number().int().min(completeAgentWorkspaceBodyExpectedVersionMin)
+})
+
+export const CompleteAgentWorkspaceResponse = zod.object({
+  "workspaceId": zod.string(),
+  "status": zod.enum(['CREATED', 'WAITING_FOR_RECORD', 'RECORD_PREVIEW', 'COLLECTING_PREFERENCES', 'PLANNING', 'REVIEWING_PLAN', 'COMPLETED', 'EXPIRED', 'CANCELLED']).describe('Workspace lifecycle state; see 11_18Agent.md section 5.2'),
+  "createdAt": zod.string(),
+  "expiresAt": zod.string().describe('Server-side expiry of the private summary; the only authority'),
+  "hardExpiresAt": zod.string().describe('Extensions can never push expiresAt past this point'),
+  "serverNow": zod.string().describe('Server clock, so the browser countdown can correct for drift'),
+  "remainingSeconds": zod.number().int(),
+  "extensionCount": zod.number().int(),
+  "canExtend": zod.boolean().describe('False once the total lifetime cap is reached'),
+  "extendedHours": zod.number().nullish().describe('Only the extend response sets this'),
+  "version": zod.number().int().describe('Optimistic lock; send it back as expectedVersion on writes'),
+  "recordAvailable": zod.boolean().describe('Whether a confirmed private summary is currently held')
+})
+
+
 export const GetAgentDashboardResponse = zod.object({
   "needsCoverage": zod.number().describe('本原型覆蓋的問卷前三大需求占比（113/201 第一優先選擇）'),
   "concernCoverage": zod.number().describe('已實作功能所對應的首要疑慮占比（129/201）'),
@@ -178,12 +384,7 @@ export const GetAgentDashboardResponse = zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "description": zod.string(),
-  "risk": zod.enum(['L0', 'L1', 'L2']),
-  "request": zod.string(),
-  "injection": zod.string().nullish(),
-  "demandShare": zod.number().nullish().describe('此情境對應的問卷需求占比；資安展示情境為 null'),
-  "demandLabel": zod.string().nullish().describe('問卷中對應的需求選項名稱'),
-  "demoStep": zod.number().int().nullish().describe('引導情境的顯示順序；一般情境為 null（欄位名為相容既有 API 而保留）')
+  "risk": zod.enum(['L0', 'L1', 'L2'])
 }))
 })
 

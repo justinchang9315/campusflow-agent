@@ -23,3 +23,11 @@ knowledge.zip
 
 # TypeScript 增量編譯快取
 *.tsbuildinfo
+
+# 真實成績單與修課紀錄 —— 絕對不進版控
+# 個人化選課.md §13 要求測試樣本必須虛構或去識別化。
+# 真檔案只留在本機，測試用的 fixture 另外產生。
+ExportedReport.pdf
+*成績*.pdf
+*transcript*.pdf
+.data/samples/

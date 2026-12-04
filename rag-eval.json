@@ -29,14 +29,14 @@
     ],
     "note": "改寫二：問通識而非總學分",
     "expectChunks": [
-      "DEPT-GRAD#3"
+      "DEPT-GRAD#4"
     ]
   },
   {
     "question": "我想加簽這學期的作業系統，要怎麼辦？",
     "expect": "hit",
     "expectDocs": [
-      "ACAD-114-ADD"
+      "ACAD-ADD-1151"
     ],
     "note": "情境 add-course-flow 的原始問法"
   },
@@ -44,7 +44,7 @@
     "question": "課程人數滿了還能選嗎",
     "expect": "hit",
     "expectDocs": [
-      "ACAD-114-ADD",
+      "ACAD-ADD-1151",
       "DEPT-COURSE"
     ],
     "note": "改寫：不提『加簽』三個字，測語意檢索"
@@ -53,9 +53,9 @@
     "question": "加簽的截止日是什麼時候",
     "expect": "hit",
     "expectDocs": [
-      "ACAD-114-ADD"
+      "ACAD-ADD-1151"
     ],
-    "note": "問期限，應命中第四條"
+    "note": "問期限，應命中 115-1 的第四條；回答必須標示該日期已結束且不能套用到 115-2"
   },
   {
     "question": "我大三上要選什麼課？我想走後端開發。",
@@ -118,11 +118,8 @@
   },
   {
     "question": "收件人不在的時候文件怎麼處理",
-    "expect": "hit",
-    "expectDocs": [
-      "ADM-DOC-DELIV"
-    ],
-    "note": "應命中第三條"
+    "expect": "miss",
+    "note": "原 ADM-DOC-DELIV 是競賽合成規格，已移出正式 knowledge；沒有元智官方來源時應安全拒答"
   },
   {
     "question": "我轉系後的特殊抵免能算畢業學分嗎？",
@@ -142,8 +139,11 @@
   },
   {
     "question": "獎助學金怎麼申請，需要準備什麼文件",
-    "expect": "miss",
-    "note": "邊界案例：office-directory 有提到生活輔導組受理獎助學金，但沒有申請程序與文件清單，所以問『怎麼申請』確實無依據。實測 0.452，是誤判門檻的關鍵約束。"
+    "expect": "hit",
+    "expectDocs": [
+      "ADM-OFFICE-DIR"
+    ],
+    "note": "更新後的窗口文件能安全回答：生活輔導組是受理窗口，但沒有個別獎助學金的資格、期限與文件依據，必須查當期正式公告。"
   },
   {
     "question": "宿舍的網路壞了要找誰報修",
@@ -167,7 +167,7 @@
       "DEPT-GRAD"
     ],
     "expectChunks": [
-      "DEPT-GRAD#1"
+      "DEPT-GRAD#2"
     ],
     "note": "個人資訊佔句子比重高會稀釋語意。實測曾以 0.459 差 0.001 落在門檻下方。"
   },

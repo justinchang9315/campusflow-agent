@@ -8,7 +8,12 @@ import {
   GetAgentDashboardResponse,
   ListAgentRunsResponse,
 } from "@workspace/api-zod";
-import { createRun, decideRun, listRuns, scenarios } from "../lib/agent-engine";
+import {
+  createRun,
+  decideRun,
+  listRunsForUser,
+  scenarios,
+} from "../lib/agent-engine";
 import { createRunLive } from "../lib/agent-engine-live";
 import { createOfflineRun } from "../lib/agent-engine-offline";
 import { requestExecutionMode } from "../lib/agent-mode";
@@ -21,16 +26,15 @@ import {
   touchConversation,
 } from "../lib/conversations";
 import { requireAuth } from "../middlewares/require-auth";
+import { getStudentContextForSession } from "../lib/student-records/session-store";
 
 const router: IRouter = Router();
 
 router.use("/agent", requireAuth);
 
 router.get("/agent/dashboard", (req, res) => {
-  // 只統計這位使用者自己的 run，否則 demo 時會算進別人的紀錄
-  const history = listRuns().filter(
-    (run) => findRunOwner(run.id)?.userId === req.user!.id,
-  );
+  // 只統計這位使用者自己的 run；過濾在 SQL 做，不受其他試用者的寫入影響
+  const history = listRunsForUser(req.user!.id);
 
   res.json(
     GetAgentDashboardResponse.parse({
@@ -49,10 +53,7 @@ router.get("/agent/dashboard", (req, res) => {
 
 /** 保留做除錯用；回傳的是這位使用者的所有 run，不分對話。 */
 router.get("/agent/runs", (req, res) => {
-  const mine = listRuns().filter(
-    (run) => findRunOwner(run.id)?.userId === req.user!.id,
-  );
-  res.json(ListAgentRunsResponse.parse(mine));
+  res.json(ListAgentRunsResponse.parse(listRunsForUser(req.user!.id)));
 });
 
 router.post("/agent/runs", async (req, res) => {
@@ -87,7 +88,16 @@ router.post("/agent/runs", async (req, res) => {
     : [];
 
   const run = useLive
-    ? await createRunLive({ ...input, history })
+    ? await createRunLive({
+        ...input,
+        history,
+        // 問題一併傳進去：私人摘要會依這次的問題切段檢索，
+        // 不相關的修課紀錄不會離開伺服器行程（見 personal-index.ts）。
+        studentContext: getStudentContextForSession(
+          req.sessionToken!,
+          input.request,
+        ),
+      })
     : executionMode === "mock"
       ? createRun(input)
       : createOfflineRun(input);

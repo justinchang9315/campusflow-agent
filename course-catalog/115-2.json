@@ -1,0 +1,1256 @@
+{
+  "semester": "115-2",
+  "departmentCode": "312",
+  "departmentName": "元智大學電機工程學系乙組",
+  "source": "https://portalfun.yzu.edu.tw/cosSelect/index.aspx?D=G",
+  "creditSource": "各課程官方中文課綱頁（portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx）",
+  "fetchedAt": "2026-11-20",
+  "sourceSha256": "9cd9b244fb54ab82314e010692f7f28227ce501478e58a2b1fb6cd0cbfc70f28",
+  "generatedBy": "scripts/src/import-yzu-courses.ts",
+  "reviewStatus": "直接取自元智大學公開訪客課程查詢與官方課綱頁；尚未經系辦人工覆核",
+  "notes": [
+    "scheduleCodes 是網站原始代碼，未轉換成星期與節次。",
+    "credits 為 null 代表課綱頁未提供或抓取失敗，不得以其他課程推測。",
+    "訪客查詢不提供名額與選課人數，本檔案沒有這些欄位。",
+    "先修、擋修與限修規則不在公開查詢頁，本檔案沒有這些欄位。"
+  ],
+  "offerings": [
+    {
+      "courseCode": "EEB102",
+      "classCode": "A",
+      "courseName": "微積分（二）",
+      "englishName": "Calculus(II)",
+      "departmentAndGrade": "電機工程學系學士班 1年級",
+      "grade": 1,
+      "category": "系必修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "108",
+        "109",
+        "110"
+      ],
+      "instructor": "李世凱(Shih-Kai Lee)",
+      "labels": [],
+      "details": [
+        "選課訊息： 配班1A；",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB102&c=A"
+    },
+    {
+      "courseCode": "EEB102",
+      "classCode": "B",
+      "courseName": "微積分（二）",
+      "englishName": "Calculus(II)",
+      "departmentAndGrade": "電機工程學系學士班 1年級",
+      "grade": 1,
+      "category": "系必修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "102",
+        "103",
+        "104"
+      ],
+      "instructor": "李世凱(Shih-Kai Lee)",
+      "labels": [],
+      "details": [
+        "選課訊息： 配班1B；",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB102&c=B"
+    },
+    {
+      "courseCode": "EEB110",
+      "classCode": "A",
+      "courseName": "線性代數",
+      "englishName": "Linear Algebra",
+      "departmentAndGrade": "電機工程學系學士班 1年級",
+      "grade": 1,
+      "category": "系必修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "202",
+        "203",
+        "204"
+      ],
+      "instructor": "黃家麒(Chia-Chi Huang)",
+      "labels": [
+        "*數位科技應用學程"
+      ],
+      "details": [
+        "選課訊息： 配班1A；",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB110&c=A"
+    },
+    {
+      "courseCode": "EEB110",
+      "classCode": "B",
+      "courseName": "線性代數",
+      "englishName": "Linear Algebra",
+      "departmentAndGrade": "電機工程學系學士班 1年級",
+      "grade": 1,
+      "category": "系必修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "206",
+        "207",
+        "208"
+      ],
+      "instructor": "黃家麒(Chia-Chi Huang)",
+      "labels": [
+        "*數位科技應用學程"
+      ],
+      "details": [
+        "選課訊息： 配班1B；",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB110&c=B"
+    },
+    {
+      "courseCode": "EEB113",
+      "classCode": "A",
+      "courseName": "資料結構",
+      "englishName": "Data Structures",
+      "departmentAndGrade": "電機工程學系學士班 1年級",
+      "grade": 1,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "506",
+        "507",
+        "508"
+      ],
+      "instructor": "曾俊雄",
+      "labels": [
+        "*智慧生醫學程",
+        "*數位科技應用學程"
+      ],
+      "details": [
+        "選課訊息： 電通英專上限5人 (與 EI219 A 合班上課)；智慧資訊學程必修；物聯網「應用層」微學程選修；",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB113&c=A"
+    },
+    {
+      "courseCode": "EEB118",
+      "classCode": "A",
+      "courseName": "邏輯電路實驗",
+      "englishName": "Logic Circuit Lab.",
+      "departmentAndGrade": "電機工程學系學士班 1年級",
+      "grade": 1,
+      "category": "系必修",
+      "credits": 1,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "407",
+        "408",
+        "409"
+      ],
+      "instructor": "法沙可(ISACK FARADY)",
+      "labels": [
+        "*英語授課"
+      ],
+      "details": [
+        "選課訊息： 配班1A；英語授課*；EMI課程；數位應用相關課程；服務學習；物聯網「感知層」微學程選修；",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB118&c=A"
+    },
+    {
+      "courseCode": "EEB118",
+      "classCode": "B",
+      "courseName": "邏輯電路實驗",
+      "englishName": "Logic Circuit Lab.",
+      "departmentAndGrade": "電機工程學系學士班 1年級",
+      "grade": 1,
+      "category": "系必修",
+      "credits": 1,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "402",
+        "403",
+        "404"
+      ],
+      "instructor": "法沙可(ISACK FARADY)",
+      "labels": [
+        "*英語授課"
+      ],
+      "details": [
+        "選課訊息： 配班1B；英語授課*；EMI課程；數位應用相關課程；服務學習；物聯網「感知層」微學程選修；",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB118&c=B"
+    },
+    {
+      "courseCode": "EEB124",
+      "classCode": "A",
+      "courseName": "普通物理實驗",
+      "englishName": "General Physics Lab.",
+      "departmentAndGrade": "電機工程學系學士班 1年級",
+      "grade": 1,
+      "category": "系必修",
+      "credits": 1,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "402",
+        "403",
+        "404"
+      ],
+      "instructor": "李建育",
+      "labels": [
+        "*英語授課"
+      ],
+      "details": [
+        "選課訊息： 配班1A；英語授課*；EMI課程",
+        "SDG4【優質教育】",
+        "【一般課程】、【資訊科技相關課程】、【永續教育】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB124&c=A"
+    },
+    {
+      "courseCode": "EEB124",
+      "classCode": "B",
+      "courseName": "普通物理實驗",
+      "englishName": "General Physics Lab.",
+      "departmentAndGrade": "電機工程學系學士班 1年級",
+      "grade": 1,
+      "category": "系必修",
+      "credits": 1,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "407",
+        "408",
+        "409"
+      ],
+      "instructor": "李建育",
+      "labels": [
+        "*英語授課"
+      ],
+      "details": [
+        "選課訊息： 配班1B；英語授課*；EMI課程",
+        "SDG4【優質教育】",
+        "【一般課程】、【資訊科技相關課程】、【永續教育】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB124&c=B"
+    },
+    {
+      "courseCode": "EEB127",
+      "classCode": "A",
+      "courseName": "程式語言實驗（二）",
+      "englishName": "Programming Language Labs (II)",
+      "departmentAndGrade": "電機工程學系學士班 1年級",
+      "grade": 1,
+      "category": "系必修",
+      "credits": 1,
+      "teachingHours": 1,
+      "scheduleCodes": [
+        "104"
+      ],
+      "instructor": "李建誠(Chien-Cheng Lee)",
+      "labels": [],
+      "details": [
+        "選課訊息： 本課程與電通學院「EN009 A班 AI程式設計-C 」為成對課程，EN009目前不開放選課，第三階段選課結束後，有選到 EEB127A之學生，由系辦協助加選EN009配班1A；本課程與電通學院「EN009 A班 AI程式設計-C 」為成對課程，EN009目前不開放選課，第三階段選課結束後，有選到 EEB127A之學生，由系辦協助加選EN009",
+        "SDG9【產業創新與基礎建設】",
+        "【資訊科技相關課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB127&c=A"
+    },
+    {
+      "courseCode": "EEB127",
+      "classCode": "B",
+      "courseName": "程式語言實驗（二）",
+      "englishName": "Programming Language Labs (II)",
+      "departmentAndGrade": "電機工程學系學士班 1年級",
+      "grade": 1,
+      "category": "系必修",
+      "credits": 1,
+      "teachingHours": 1,
+      "scheduleCodes": [
+        "109"
+      ],
+      "instructor": "李建誠(Chien-Cheng Lee)",
+      "labels": [],
+      "details": [
+        "選課訊息： 本課程與電通學院「EN009 B班 AI程式設計-C 」為成對課程，EN009目前不開放選課，第三階段選課結束後，有選到 EEB127B之學生，由系辦協助加選EN009配班1B；本課程與電通學院「EN009 B班 AI程式設計-C 」為成對課程，EN009目前不開放選課，第三階段選課結束後，有選到 EEB127B之學生，由系辦協助加選EN009",
+        "SDG9【產業創新與基礎建設】",
+        "【資訊科技相關課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB127&c=B"
+    },
+    {
+      "courseCode": "EEB131",
+      "classCode": "A",
+      "courseName": "智慧資訊概論",
+      "englishName": "Introduction to Artificial Intelligence and Information Technology",
+      "departmentAndGrade": "電機工程學系學士班 1年級",
+      "grade": 1,
+      "category": "選修",
+      "credits": 1,
+      "teachingHours": 1,
+      "scheduleCodes": [
+        "410"
+      ],
+      "instructor": "法沙可(ISACK FARADY)",
+      "labels": [
+        "*英語授課"
+      ],
+      "details": [
+        "選課訊息： 英語授課*；EMI課程；智慧資訊學程必修；",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB131&c=A"
+    },
+    {
+      "courseCode": "EEB202",
+      "classCode": "A",
+      "courseName": "電子學（二）",
+      "englishName": "Electronics(II)",
+      "departmentAndGrade": "電機工程學系學士班 2年級",
+      "grade": 2,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "108",
+        "109",
+        "110"
+      ],
+      "instructor": "廖修平(HSIU-PING LIAO)",
+      "labels": [
+        "*智慧型控制學程",
+        "*積體電路設計學程"
+      ],
+      "details": [
+        "選課訊息： 高頻技術學程必修；",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB202&c=A"
+    },
+    {
+      "courseCode": "EEB202",
+      "classCode": "B",
+      "courseName": "電子學（二）",
+      "englishName": "Electronics(II)",
+      "departmentAndGrade": "電機工程學系學士班 2年級",
+      "grade": 2,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "208",
+        "209",
+        "210"
+      ],
+      "instructor": "黃建彰(Chien-Chang Huang)",
+      "labels": [
+        "*智慧型控制學程",
+        "*積體電路設計學程"
+      ],
+      "details": [
+        "選課訊息： 高頻技術學程必修；",
+        "SDG4【優質教育】、SDG8【尊嚴就業與經濟成長】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB202&c=B"
+    },
+    {
+      "courseCode": "EEB204",
+      "classCode": "A",
+      "courseName": "工程數學（二）",
+      "englishName": "Engineering Mathematics(II)",
+      "departmentAndGrade": "電機工程學系學士班 2年級",
+      "grade": 2,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 4,
+      "scheduleCodes": [
+        "103",
+        "104",
+        "206",
+        "207"
+      ],
+      "instructor": "郭吳高岳(Kao-Yueh Wu Kuo)",
+      "labels": [],
+      "details": [
+        "SDG4【優質教育】、SDG9【產業創新與基礎建設】",
+        "【一般課程】、【資訊科技相關課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB204&c=A"
+    },
+    {
+      "courseCode": "EEB206",
+      "classCode": "A",
+      "courseName": "電子電路實驗（二）",
+      "englishName": "Electronic Circuits Experiments(II)",
+      "departmentAndGrade": "電機工程學系學士班 2年級",
+      "grade": 2,
+      "category": "選修",
+      "credits": 1,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "307",
+        "308",
+        "309"
+      ],
+      "instructor": "廖修平(HSIU-PING LIAO)",
+      "labels": [],
+      "details": [
+        "選課訊息： 服務學習；高頻技術學程必修；",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB206&c=A"
+    },
+    {
+      "courseCode": "EEB206",
+      "classCode": "B",
+      "courseName": "電子電路實驗（二）",
+      "englishName": "Electronic Circuits Experiments(II)",
+      "departmentAndGrade": "電機工程學系學士班 2年級",
+      "grade": 2,
+      "category": "選修",
+      "credits": 1,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "107",
+        "108",
+        "109"
+      ],
+      "instructor": "黃建彰(Chien-Chang Huang)",
+      "labels": [],
+      "details": [
+        "選課訊息： 服務學習；高頻技術學程必修；",
+        "SDG4【優質教育】、SDG8【尊嚴就業與經濟成長】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB206&c=B"
+    },
+    {
+      "courseCode": "EEB209",
+      "classCode": "A",
+      "courseName": "微電腦系統",
+      "englishName": "Micro-Computer Systems",
+      "departmentAndGrade": "電機工程學系學士班 2年級",
+      "grade": 2,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "408",
+        "409",
+        "410"
+      ],
+      "instructor": "施志文(SHIH,CHIH-WEN)",
+      "labels": [
+        "*物聯網「感知層」深耕跨域微學程",
+        "*智慧型控制學程",
+        "*數位科技應用學程"
+      ],
+      "details": [
+        "選課訊息： 電信工程學程選修；智慧資訊學程選修；物聯網「感知層」微學程必修(4選1)；物聯網「網路層」微學程必修(4選1)；物聯網「應用層」微學程必修(4選1)；物聯網「感知層」深耕跨域微學程選修",
+        "SDG9【產業創新與基礎建設】",
+        "【資訊科技相關課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB209&c=A"
+    },
+    {
+      "courseCode": "EEB210",
+      "classCode": "A",
+      "courseName": "電磁學（一）",
+      "englishName": "Electromagnetics(I)",
+      "departmentAndGrade": "電機工程學系學士班 2年級",
+      "grade": 2,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "302",
+        "303",
+        "304"
+      ],
+      "instructor": "邱政男",
+      "labels": [
+        "*「綠色能源」深耕跨域學程",
+        "*智慧電網學程",
+        "*綠色能源學程"
+      ],
+      "details": [
+        "選課訊息： 高頻技術學程必修；",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB210&c=A"
+    },
+    {
+      "courseCode": "EEB211",
+      "classCode": "A",
+      "courseName": "訊號與系統",
+      "englishName": "Signals and Systems",
+      "departmentAndGrade": "電機工程學系學士班 2年級",
+      "grade": 2,
+      "category": "系必修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "202",
+        "203",
+        "204"
+      ],
+      "instructor": "李穎(Ying Li)",
+      "labels": [
+        "*智慧生醫學程"
+      ],
+      "details": [
+        "選課訊息： 配班2A；電通英專上限15人 (與 EI212 A 合班上課)；太空與系統工程微學程選修",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB211&c=A"
+    },
+    {
+      "courseCode": "EEB211",
+      "classCode": "B",
+      "courseName": "訊號與系統",
+      "englishName": "Signals and Systems",
+      "departmentAndGrade": "電機工程學系學士班 2年級",
+      "grade": 2,
+      "category": "系必修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "402",
+        "403",
+        "404"
+      ],
+      "instructor": "李穎(Ying Li)",
+      "labels": [
+        "*智慧生醫學程"
+      ],
+      "details": [
+        "選課訊息： 配班2B；電通英專上限15人 (與 EI212 B 合班上課)；太空與系統工程微學程選修",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB211&c=B"
+    },
+    {
+      "courseCode": "EEB216",
+      "classCode": "A",
+      "courseName": "遊戲程式設計",
+      "englishName": "Game Programming",
+      "departmentAndGrade": "電機工程學系學士班 2年級",
+      "grade": 2,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "307",
+        "308",
+        "309"
+      ],
+      "instructor": "曾俊雄",
+      "labels": [],
+      "details": [
+        "選課訊息： 智慧資訊學程選修；",
+        "SDG4【優質教育】",
+        "【資訊科技相關課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB216&c=A"
+    },
+    {
+      "courseCode": "EEB221",
+      "classCode": "A",
+      "courseName": "電機專題",
+      "englishName": "Electrical Topics",
+      "departmentAndGrade": "電機工程學系學士班 2年級",
+      "grade": 2,
+      "category": "必選修",
+      "credits": 2,
+      "teachingHours": 2,
+      "scheduleCodes": [
+        "503",
+        "504"
+      ],
+      "instructor": "李建育",
+      "labels": [],
+      "details": [
+        "選課訊息： 此為必選修課程,一定要選課, 不一定要及格, 停修不算 (111學年度起入學學生之畢業條件之一)配班2A,2B；此為必選修課程,一定要選課, 不一定要及格, 停修不算 (111學年度起入學學生之畢業條件之一)",
+        "SDG4【優質教育】",
+        "【一般課程】、【資訊科技相關課程】、【永續教育】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB221&c=A"
+    },
+    {
+      "courseCode": "EEB222",
+      "classCode": "A",
+      "courseName": "雲端計算概論",
+      "englishName": "Introduction to Cloud Computing",
+      "departmentAndGrade": "電機工程學系學士班 2年級",
+      "grade": 2,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "302",
+        "303",
+        "304"
+      ],
+      "instructor": "法沙可(ISACK FARADY)",
+      "labels": [
+        "*英語授課"
+      ],
+      "details": [
+        "選課訊息： 電通英專上限5人 (與 EI226 A 合班上課)；英語授課*；EMI課程；數位應用相關課程；印尼電信大學雙聯課程",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB222&c=A"
+    },
+    {
+      "courseCode": "EEB305",
+      "classCode": "A",
+      "courseName": "數位通訊",
+      "englishName": "Digital Communications",
+      "departmentAndGrade": "電機工程學系學士班 3年級",
+      "grade": 3,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "302",
+        "303",
+        "304"
+      ],
+      "instructor": "鄧俊宏(Juinn-Horng Deng)",
+      "labels": [
+        "*物聯網「網路層」深耕跨域微學程"
+      ],
+      "details": [
+        "選課訊息： 上學期未修過通訊系統不可選；限電機乙組學生選課。電信工程學程必修；物聯網「網路層」微學程選修；太空與系統工程微學程選修；物聯網「網路層」深耕跨域微學程選修；上學期未修過通訊系統不可選；限電機乙組學生選課。",
+        "SDG4【優質教育】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB305&c=A"
+    },
+    {
+      "courseCode": "EEB312",
+      "classCode": "A",
+      "courseName": "通訊網路",
+      "englishName": "Communications Network",
+      "departmentAndGrade": "電機工程學系學士班 2年級",
+      "grade": 2,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "402",
+        "403",
+        "404"
+      ],
+      "instructor": "洪維廷(Wei-Tyng Hong)",
+      "labels": [
+        "*物聯網「感知層」深耕跨域微學程",
+        "*物聯網「網路層」深耕跨域微學程"
+      ],
+      "details": [
+        "選課訊息： 電通英專上限15人 (與 EI213 A 合班上課)；電信工程學程選修；智慧資訊學程必修；物聯網「感知層」微學程必修(4選1)；物聯網「網路層」微學程必修(4選1)；物聯網「應用層」微學程必修(4選1)；物聯網「感知層」深耕跨域微學程選修；物聯網「網路層」深耕跨域微學程選修",
+        "SDG4【優質教育】",
+        "【資訊科技相關課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB312&c=A"
+    },
+    {
+      "courseCode": "EEB312",
+      "classCode": "B",
+      "courseName": "通訊網路",
+      "englishName": "Communications Network",
+      "departmentAndGrade": "電機工程學系學士班 2年級",
+      "grade": 2,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "202",
+        "203",
+        "204"
+      ],
+      "instructor": "洪維廷(Wei-Tyng Hong)",
+      "labels": [
+        "*物聯網「感知層」深耕跨域微學程",
+        "*物聯網「網路層」深耕跨域微學程"
+      ],
+      "details": [
+        "選課訊息： 電通英專上限15人 (與 EI213 B 合班上課)；電信工程學程選修；智慧資訊學程必修；物聯網「感知層」微學程必修(4選1)；物聯網「網路層」微學程必修(4選1)；物聯網「應用層」微學程必修(4選1)；物聯網「感知層」深耕跨域微學程選修；物聯網「網路層」深耕跨域微學程選修",
+        "SDG4【優質教育】",
+        "【資訊科技相關課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB312&c=B"
+    },
+    {
+      "courseCode": "EEB315",
+      "classCode": "A",
+      "courseName": "專業實習（二）",
+      "englishName": "Field Study(II)",
+      "departmentAndGrade": "電機工程學系學士班 4年級",
+      "grade": 4,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [],
+      "instructor": "李建育",
+      "labels": [],
+      "details": [
+        "選課訊息： 不開放選課，第三階段選課結束後，系辦依已繳交「專業實習申請表」之學生名單，統一加選。不開放選課，第三階段選課結束後，系辦依已繳交「專業實習申請表」之學生名單，統一加選。；服務學習；校外實習廠商須於開學前完成審核，相關事宜請詢問系辦楊大哥。",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB315&c=A"
+    },
+    {
+      "courseCode": "EEB316",
+      "classCode": "A",
+      "courseName": "電磁波",
+      "englishName": "Electromagnetic Waves",
+      "departmentAndGrade": "電機工程學系學士班 3年級",
+      "grade": 3,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "208",
+        "209",
+        "210"
+      ],
+      "instructor": "邱政男",
+      "labels": [],
+      "details": [
+        "選課訊息： 電通英專上限15人 (與 EI306 A 合班上課)；高頻技術學程選修；太空與系統工程微學程選修；",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB316&c=A"
+    },
+    {
+      "courseCode": "EEB317",
+      "classCode": "A",
+      "courseName": "視窗程式設計",
+      "englishName": "Windows Programming",
+      "departmentAndGrade": "電機工程學系學士班 3年級",
+      "grade": 3,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "307",
+        "308",
+        "309"
+      ],
+      "instructor": "馬敏(MIN MA)",
+      "labels": [],
+      "details": [
+        "選課訊息： 智慧資訊學程選修；",
+        "SDG1【消除貧窮】、SDG2【消除飢餓】",
+        "【資訊科技相關課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB317&c=A"
+    },
+    {
+      "courseCode": "EEB320",
+      "classCode": "A",
+      "courseName": "通訊實驗",
+      "englishName": "Communications Lab.",
+      "departmentAndGrade": "電機工程學系學士班 3年級",
+      "grade": 3,
+      "category": "選修",
+      "credits": 1,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "402",
+        "403",
+        "404"
+      ],
+      "instructor": "黃正光(Jeng-Kuang Hwang)",
+      "labels": [],
+      "details": [
+        "選課訊息： 數位應用相關課程；服務學習；電信工程學程必修；太空與系統工程微學程選修；",
+        "SDG4【優質教育】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB320&c=A"
+    },
+    {
+      "courseCode": "EEB320",
+      "classCode": "B",
+      "courseName": "通訊實驗",
+      "englishName": "Communications Lab.",
+      "departmentAndGrade": "電機工程學系學士班 3年級",
+      "grade": 3,
+      "category": "選修",
+      "credits": 1,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "407",
+        "408",
+        "409"
+      ],
+      "instructor": "黃正光(Jeng-Kuang Hwang)",
+      "labels": [],
+      "details": [
+        "選課訊息： 數位應用相關課程；服務學習；電信工程學程必修；太空與系統工程微學程選修；",
+        "SDG4【優質教育】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB320&c=B"
+    },
+    {
+      "courseCode": "EEB321",
+      "classCode": "A",
+      "courseName": "嵌入式系統原理及實驗",
+      "englishName": "Embedded Systems: Principles and Experiments",
+      "departmentAndGrade": "電機工程學系學士班 3年級",
+      "grade": 3,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "107",
+        "108",
+        "109"
+      ],
+      "instructor": "賴文彬(Wen-Ping Lai)",
+      "labels": [
+        "*物聯網「感知層」深耕跨域微學程",
+        "*智慧型控制學程"
+      ],
+      "details": [
+        "選課訊息： 數位應用相關課程；電信工程學程選修；智慧資訊學程選修；物聯網「感知層」微學程選修；物聯網「感知層」深耕跨域微學程選修",
+        "SDG4【優質教育】",
+        "【一般課程】、【資訊科技相關課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB321&c=A"
+    },
+    {
+      "courseCode": "EEB321",
+      "classCode": "B",
+      "courseName": "嵌入式系統原理及實驗",
+      "englishName": "Embedded Systems: Principles and Experiments",
+      "departmentAndGrade": "電機工程學系學士班 3年級",
+      "grade": 3,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "407",
+        "408",
+        "409"
+      ],
+      "instructor": "賴文彬(Wen-Ping Lai)",
+      "labels": [
+        "*物聯網「感知層」深耕跨域微學程",
+        "*智慧型控制學程"
+      ],
+      "details": [
+        "選課訊息： 數位應用相關課程；電信工程學程選修；智慧資訊學程選修；物聯網「感知層」微學程選修；物聯網「感知層」深耕跨域微學程選修",
+        "SDG4【優質教育】",
+        "【一般課程】、【資訊科技相關課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB321&c=B"
+    },
+    {
+      "courseCode": "EEB323",
+      "classCode": "A",
+      "courseName": "硬體描述語言",
+      "englishName": "Hardware Description Language",
+      "departmentAndGrade": "電機工程學系學士班 2年級",
+      "grade": 2,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "407",
+        "408",
+        "409"
+      ],
+      "instructor": "甘堯江(Yao-Chiang Kan)",
+      "labels": [],
+      "details": [
+        "選課訊息： 電信工程學程選修；設備上限50套",
+        "SDG4【優質教育】",
+        "【資訊科技相關課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB323&c=A"
+    },
+    {
+      "courseCode": "EEB327",
+      "classCode": "A",
+      "courseName": "射頻工程導論",
+      "englishName": "Introduction of RF engineering",
+      "departmentAndGrade": "電機工程學系學士班 3年級",
+      "grade": 3,
+      "category": "選修",
+      "credits": 1,
+      "teachingHours": 1,
+      "scheduleCodes": [
+        "410"
+      ],
+      "instructor": "李建育",
+      "labels": [
+        "*「積體電路與系統設計」深耕跨域微學程"
+      ],
+      "details": [
+        "選課訊息： 電信工程學程必修；",
+        "SDG4【優質教育】",
+        "【一般課程】、【資訊科技相關課程】、【永續教育】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB327&c=A"
+    },
+    {
+      "courseCode": "EEB330",
+      "classCode": "A",
+      "courseName": "人工智慧與深度學習",
+      "englishName": "Introduction to Artificial Intelligence and Deep Learning",
+      "departmentAndGrade": "電機工程學系學士班 3年級",
+      "grade": 3,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "402",
+        "403",
+        "404"
+      ],
+      "instructor": "李建誠(Chien-Cheng Lee)",
+      "labels": [
+        "*物聯網「應用層」深耕跨域微學程"
+      ],
+      "details": [
+        "選課訊息： 數位應用相關課程；智慧資訊學程必修；物聯網「應用層」深耕跨域微學程選修",
+        "SDG9【產業創新與基礎建設】",
+        "【資訊科技相關課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB330&c=A"
+    },
+    {
+      "courseCode": "EEB332",
+      "classCode": "A",
+      "courseName": "畢業專題",
+      "englishName": "Graduation Project",
+      "departmentAndGrade": "電機工程學系學士班 3年級",
+      "grade": 3,
+      "category": "系必修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [],
+      "instructor": "李建育",
+      "labels": [],
+      "details": [
+        "選課訊息： 不配班，由學生視專題進度自行選課，上下學期皆會開課；不開放外系選課；議題導向實作課程；終端學習課程；",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB332&c=A"
+    },
+    {
+      "courseCode": "EEB337",
+      "classCode": "A",
+      "courseName": "太空科技應用",
+      "englishName": "Space Science & Technology Applications",
+      "departmentAndGrade": "電機工程學系學士班 3年級",
+      "grade": 3,
+      "category": "選修",
+      "credits": 2,
+      "teachingHours": 2,
+      "scheduleCodes": [
+        "206",
+        "207"
+      ],
+      "instructor": "待聘",
+      "labels": [],
+      "details": [
+        "選課訊息： 太空與系統工程微學程必修",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB337&c=A"
+    },
+    {
+      "courseCode": "EEB338",
+      "classCode": "A",
+      "courseName": "衛星科技與工程導論",
+      "englishName": "Introduction to Satellite Technology and Engineering",
+      "departmentAndGrade": "電機工程學系學士班 3年級",
+      "grade": 3,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "508",
+        "509",
+        "510"
+      ],
+      "instructor": "林永青",
+      "labels": [],
+      "details": [
+        "選課訊息： 太空與系統工程微學程必修；",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB338&c=A"
+    },
+    {
+      "courseCode": "EEB341",
+      "classCode": "A",
+      "courseName": "計算機組織",
+      "englishName": "Computer Organization",
+      "departmentAndGrade": "電機工程學系學士班 3年級",
+      "grade": 3,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "202",
+        "203",
+        "204"
+      ],
+      "instructor": "林柏江(Po-Chiang,Lin)",
+      "labels": [],
+      "details": [
+        "選課訊息： 智慧資訊學程選修；實驗設備數量50套",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB341&c=A"
+    },
+    {
+      "courseCode": "EEB403",
+      "classCode": "A",
+      "courseName": "數位信號處理概論",
+      "englishName": "Introduction to Digital Signal Processing",
+      "departmentAndGrade": "電機工程學系學士班 3年級",
+      "grade": 3,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "307",
+        "308",
+        "309"
+      ],
+      "instructor": "黃能添(Neng-Tien Huang)",
+      "labels": [
+        "*智慧生醫學程",
+        "*智慧型控制學程"
+      ],
+      "details": [
+        "選課訊息： 數位應用相關課程；電信工程學程選修；太空與系統工程微學程選修",
+        "SDG4【優質教育】、SDG8【尊嚴就業與經濟成長】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB403&c=A"
+    },
+    {
+      "courseCode": "EEB404",
+      "classCode": "A",
+      "courseName": "通訊電子學",
+      "englishName": "Communications Electronics",
+      "departmentAndGrade": "電機工程學系學士班 3年級",
+      "grade": 3,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "102",
+        "103",
+        "104"
+      ],
+      "instructor": "陳念偉(Nan-Wei Chen)",
+      "labels": [
+        "*英語授課"
+      ],
+      "details": [
+        "選課訊息： 電通英專上限15人(與 EI401 A 合班上課)；英語授課；EMI課程*；高頻技術學程選修；太空與系統工程微學程選修；印尼電信大學雙聯課程",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB404&c=A"
+    },
+    {
+      "courseCode": "EEB405",
+      "classCode": "A",
+      "courseName": "電腦輔助通訊系統分析與設計",
+      "englishName": "Computer Aided Communications System Analysis and Design",
+      "departmentAndGrade": "電機工程學系學士班 4年級",
+      "grade": 4,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "202",
+        "203",
+        "204"
+      ],
+      "instructor": "鄧俊宏(Juinn-Horng Deng)",
+      "labels": [],
+      "details": [
+        "選課訊息： 電信工程學程選修；太空與系統工程微學程選修；",
+        "SDG4【優質教育】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB405&c=A"
+    },
+    {
+      "courseCode": "EEB418",
+      "classCode": "A",
+      "courseName": "高科技產業介紹",
+      "englishName": "Introduction to High-Tech Industry",
+      "departmentAndGrade": "電機工程學系學士班 4年級",
+      "grade": 4,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "502",
+        "503",
+        "504"
+      ],
+      "instructor": "洪大為(David Hong)",
+      "labels": [],
+      "details": [
+        "SDG1【消除貧窮】、SDG12【負責任的消費與生產】、SDG14【水下生命】",
+        "【資訊科技相關課程】、【智慧財產權教育】、【永續教育】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB418&c=A"
+    },
+    {
+      "courseCode": "EEB427",
+      "classCode": "A",
+      "courseName": "高頻儀器與軟體應用",
+      "englishName": "High Frequency RF Testing Equipments and Application Software",
+      "departmentAndGrade": "電機工程學系學士班 4年級",
+      "grade": 4,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "207",
+        "208",
+        "209"
+      ],
+      "instructor": "甘堯江(Yao-Chiang Kan)",
+      "labels": [],
+      "details": [
+        "選課訊息： 高頻技術學程選修；設備上限24人",
+        "SDG4【優質教育】",
+        "【資訊科技相關課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB427&c=A"
+    },
+    {
+      "courseCode": "EEB435",
+      "classCode": "A",
+      "courseName": "醫學科技應用",
+      "englishName": "The Application of Medical Technology",
+      "departmentAndGrade": "電機工程學系學士班 4年級",
+      "grade": 4,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "106",
+        "107",
+        "108"
+      ],
+      "instructor": "許詠瑞(Yung-Ray,Hsu)、陳奐樺(STELLA TING WAN HUA)",
+      "labels": [],
+      "details": [
+        "選課訊息： 本課程授課教師為亞東醫院之合聘教師，因醫院業務之需，部份上課時段需調整為1:30~4:30，可配合時段調整者，請再選課。",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB435&c=A"
+    },
+    {
+      "courseCode": "EEB436",
+      "classCode": "A",
+      "courseName": "進階PCB電路板設計與FPGA韌體開發專題實作",
+      "englishName": "Advanced Projects of PCB Circuit Board Design and FPGA Firmware Development",
+      "departmentAndGrade": "電機工程學系學士班 4年級",
+      "grade": 4,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "307",
+        "308",
+        "309"
+      ],
+      "instructor": "張至斌(CHANG,CHIH-PING)",
+      "labels": [
+        "*物聯網「感知層」深耕跨域微學程"
+      ],
+      "details": [
+        "選課訊息： 數位應用相關課程；電信工程學程選修；物聯網「感知層」微學程選修；物聯網「感知層」深耕跨域微學程選修",
+        "SDG18【以上皆非】",
+        "【一般課程】、【資訊科技相關課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB436&c=A"
+    },
+    {
+      "courseCode": "EEB437",
+      "classCode": "A",
+      "courseName": "智慧醫療探秘：AI如何改變未來醫學",
+      "englishName": "Unveiling Smart Healthcare: How AI Shapes the Future of Medicine",
+      "departmentAndGrade": "電機工程學系學士班 4年級",
+      "grade": 4,
+      "category": "選修",
+      "credits": 2,
+      "teachingHours": 2,
+      "scheduleCodes": [
+        "402",
+        "403"
+      ],
+      "instructor": "蔡宗佑(TSAI,CHUNG-YOU)、黃彥翔(HUANG,YAN-SIANG)",
+      "labels": [],
+      "details": [
+        "選課訊息： 本課程授課教師為亞東醫院之合聘教師",
+        "SDG4【優質教育】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB437&c=A"
+    },
+    {
+      "courseCode": "EEB442",
+      "classCode": "A",
+      "courseName": "CPE程式能力檢定",
+      "englishName": "Collegiate Programming Examination",
+      "departmentAndGrade": "電機工程學系學士班 4年級",
+      "grade": 4,
+      "category": "選修",
+      "credits": 3,
+      "teachingHours": 3,
+      "scheduleCodes": [
+        "302",
+        "303",
+        "304"
+      ],
+      "instructor": "曾俊雄",
+      "labels": [],
+      "details": [
+        "選課訊息： 限電機乙大四學生選課，第二階段開放電機乙大三同學選課。通過此課程，可折抵CPE程式檢定二題",
+        "SDG4【優質教育】",
+        "【一般課程】"
+      ],
+      "syllabusUrl": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=2&id=EEB442&c=A"
+    }
+  ]
+}

@@ -32,6 +32,45 @@ export const DEFAULT_STUDENT: StudentContext = {
 };
 
 /**
+ * 已確認的私人修課摘要在回答裡的引用編號。
+ *
+ * 事實草稿的驗證器要求每一句敘述都必須有可追溯的來源（見 grounded-answer-utils
+ * 的 parseStatement）。個人化結論的來源不是知識庫條文，而是學生自己上傳並確認的
+ * 摘要，所以給它一個專屬編號，而不是讓這類敘述「免引用」—— 免引用會讓整份草稿
+ * 被驗證器判為無來源而作廢，使用者只會看到「知識庫查詢失敗」。
+ *
+ * 編號從一個變成一組（MY-RECORD#1、#2、…）：私人資料現在會依問題切段檢索
+ * （見 student-records/personal-index.ts），每段各自可引用，答案才看得出
+ * 哪一句依據哪一筆紀錄。#1 固定是學分總覽。
+ */
+export const PERSONAL_CITATION_ID = "MY-RECORD#1";
+
+export const PERSONAL_CITATION_TITLE =
+  "你本人上傳並確認的修課摘要（不含姓名、學號與數值成績）";
+
+/** 私人資料的一個可引用片段。title 會顯示在回答的來源清單裡。 */
+export type PersonalCitation = {
+  id: string;
+  title: string;
+};
+
+/**
+ * 交給生成階段的背景區塊。
+ *
+ * personalCitations 為空陣列代表這次回答沒有任何私人資料可用，模型也就沒有
+ * 可引用的個人來源 —— 它必須改成分年度說明或主動詢問。
+ */
+export type StudentContextBlock = {
+  text: string;
+  personalCitations: PersonalCitation[];
+};
+
+/** 沒有上傳資料時的背景：只有系組與「年度未知」的告知。 */
+export function defaultStudentContextBlock(): StudentContextBlock {
+  return { text: buildStudentContext(), personalCitations: [] };
+}
+
+/**
  * 組成給生成階段的背景區塊。
  *
  * 刻意跟 <context>（規章條文）分開標記，而且明寫哪些欄位是未知的 ——

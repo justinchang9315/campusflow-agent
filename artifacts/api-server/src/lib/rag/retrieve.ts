@@ -8,7 +8,10 @@ import { config } from "../config";
 import type { ConversationTurn } from "../conversation-context";
 import { buildRetrievalQuestion } from "../conversation-context";
 import { embed } from "../llm/provider";
-import { buildStudentContext } from "../student-context";
+import {
+  defaultStudentContextBlock,
+  type StudentContextBlock,
+} from "../student-context";
 import { generateGroundedAnswer } from "./grounded-answer";
 import { rerank } from "./rerank";
 import { indexFingerprint, search } from "./store";
@@ -21,13 +24,29 @@ export type Citation = {
   score: number;
 };
 
+/**
+ * 私人摘要的來源。
+ *
+ * 不混進 citations：它不是向量檢索命中的條目，沒有相似度可言。私人檢索用的是
+ * 課號與類別的精確比對（personal-index.ts），兩種來源的可信度理由不一樣，
+ * 混在一起會讓「相似度 0.71」這個數字看起來也適用於學生自己的紀錄。
+ */
+export type PersonalSource = { qaId: string; title: string };
+
 export type RetrievalResult =
   | { status: "QA_MISS"; topScore: number; citations: [] }
-  | { status: "OK"; answer: string; citations: Citation[]; topScore: number };
+  | {
+      status: "OK";
+      answer: string;
+      citations: Citation[];
+      topScore: number;
+      personalSources: PersonalSource[];
+    };
 
 export async function retrieveAndAnswer(
   question: string,
   history: ConversationTurn[] = [],
+  studentContext: StudentContextBlock = defaultStudentContextBlock(),
 ): Promise<RetrievalResult> {
   const fingerprint = indexFingerprint();
   if (!fingerprint) {
@@ -65,7 +84,7 @@ export async function retrieveAndAnswer(
   const answer = await generateGroundedAnswer({
     question,
     history,
-    studentContext: buildStudentContext(),
+    studentContext,
     evidence: hits.map((hit) => ({
       id: hit.id,
       effectiveYear: hit.effectiveYear,
@@ -77,6 +96,10 @@ export async function retrieveAndAnswer(
     status: "OK",
     answer,
     topScore,
+    personalSources: studentContext.personalCitations.map((citation) => ({
+      qaId: citation.id,
+      title: citation.title,
+    })),
     citations: hits.map((hit) => ({
       qaId: hit.id,
       title: hit.title,

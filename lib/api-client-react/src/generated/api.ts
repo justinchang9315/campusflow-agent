@@ -24,12 +24,19 @@ import type {
   AgentDecisionInput,
   AgentRun,
   AgentRunInput,
+  AgentWorkspace,
+  AgentWorkspaceCompleteInput,
+  AgentWorkspaceExtendInput,
   AuthUser,
   Conversation,
   ConversationInput,
   HealthStatus,
   LoginInput,
-  RegisterInput
+  ParseStudentRecordParams,
+  RegisterInput,
+  StudentRecordConfirmInput,
+  StudentRecordPreview,
+  StudentRecordStatus
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -724,6 +731,705 @@ export function useListConversationRuns<TData = Awaited<ReturnType<typeof listCo
 
 
 
+
+export const getGetStudentRecordStatusUrl = () => {
+
+
+
+
+  return `/api/student-records`
+}
+
+export const getStudentRecordStatus = async ( options?: Parameters<typeof customFetch>[1]): Promise<StudentRecordStatus> => {
+
+  return customFetch<StudentRecordStatus>(getGetStudentRecordStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStudentRecordStatusQueryKey = () => {
+    return [
+    `/api/student-records`
+    ] as const;
+    }
+
+
+export const getGetStudentRecordStatusQueryOptions = <TData = Awaited<ReturnType<typeof getStudentRecordStatus>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStudentRecordStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStudentRecordStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStudentRecordStatus>>> = ({ signal }) => getStudentRecordStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStudentRecordStatus>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetStudentRecordStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getStudentRecordStatus>>>
+export type GetStudentRecordStatusQueryError = ErrorType<void>
+
+
+
+export function useGetStudentRecordStatus<TData = Awaited<ReturnType<typeof getStudentRecordStatus>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStudentRecordStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetStudentRecordStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDeleteStudentRecordsUrl = () => {
+
+
+
+
+  return `/api/student-records`
+}
+
+export const deleteStudentRecords = async ( options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteStudentRecordsUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteStudentRecordsMutationKey = () => ['deleteStudentRecords'] as const;
+
+export const getDeleteStudentRecordsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStudentRecords>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteStudentRecords>>, TError,void, TContext> => {
+
+const mutationKey = getDeleteStudentRecordsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteStudentRecords>>, void> = () => {
+
+
+          return  deleteStudentRecords(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteStudentRecordsMutationResult = NonNullable<Awaited<ReturnType<typeof deleteStudentRecords>>>
+
+    export type DeleteStudentRecordsMutationError = ErrorType<void>
+
+
+    export const useDeleteStudentRecords = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStudentRecords>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteStudentRecords>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getDeleteStudentRecordsMutationOptions(options));
+    }
+
+export const getParseStudentRecordUrl = (params: ParseStudentRecordParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/student-records/parse?${stringifiedParams}` : `/api/student-records/parse`
+}
+
+/**
+ * Granular consent is passed as query parameters because the request body is the raw PDF. The server rejects the upload with 403 unless all three are "true"; nothing is parsed in that case.
+ */
+export const parseStudentRecord = async (parseStudentRecordBody: Blob,
+    params: ParseStudentRecordParams, options?: Parameters<typeof customFetch>[1]): Promise<StudentRecordPreview> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<StudentRecordPreview>(getParseStudentRecordUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/pdf', ...getHeaders(options?.headers) },
+    body: parseStudentRecordBody
+  }
+);}
+
+
+
+
+
+export const getParseStudentRecordMutationKey = () => ['parseStudentRecord'] as const;
+
+export const getParseStudentRecordMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseStudentRecord>>, TError,ParseStudentRecordMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof parseStudentRecord>>, TError,ParseStudentRecordMutationVariables, TContext> => {
+
+const mutationKey = getParseStudentRecordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof parseStudentRecord>>, ParseStudentRecordMutationVariables> = (props) => {
+          const {data,params} = props ?? {};
+
+          return  parseStudentRecord(data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ParseStudentRecordMutationResult = NonNullable<Awaited<ReturnType<typeof parseStudentRecord>>>
+    export type ParseStudentRecordMutationBody = BodyType<Blob>
+    export type ParseStudentRecordMutationError = ErrorType<void>
+    export type ParseStudentRecordMutationVariables = {data: BodyType<Blob>;params: ParseStudentRecordParams}
+
+    export const useParseStudentRecord = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseStudentRecord>>, TError,ParseStudentRecordMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof parseStudentRecord>>,
+        TError,
+        ParseStudentRecordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getParseStudentRecordMutationOptions(options));
+    }
+
+export const getConfirmStudentRecordUrl = () => {
+
+
+
+
+  return `/api/student-records/confirm`
+}
+
+export const confirmStudentRecord = async (studentRecordConfirmInput: StudentRecordConfirmInput, options?: Parameters<typeof customFetch>[1]): Promise<StudentRecordStatus> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<StudentRecordStatus>(getConfirmStudentRecordUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(studentRecordConfirmInput)
+  }
+);}
+
+
+
+
+
+export const getConfirmStudentRecordMutationKey = () => ['confirmStudentRecord'] as const;
+
+export const getConfirmStudentRecordMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmStudentRecord>>, TError,ConfirmStudentRecordMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmStudentRecord>>, TError,ConfirmStudentRecordMutationVariables, TContext> => {
+
+const mutationKey = getConfirmStudentRecordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmStudentRecord>>, ConfirmStudentRecordMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  confirmStudentRecord(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmStudentRecordMutationResult = NonNullable<Awaited<ReturnType<typeof confirmStudentRecord>>>
+    export type ConfirmStudentRecordMutationBody = BodyType<StudentRecordConfirmInput>
+    export type ConfirmStudentRecordMutationError = ErrorType<void>
+    export type ConfirmStudentRecordMutationVariables = {data: BodyType<StudentRecordConfirmInput>}
+
+    export const useConfirmStudentRecord = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmStudentRecord>>, TError,ConfirmStudentRecordMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof confirmStudentRecord>>,
+        TError,
+        ConfirmStudentRecordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmStudentRecordMutationOptions(options));
+    }
+
+export const getCreateAgentWorkspaceUrl = () => {
+
+
+
+
+  return `/api/agent-workspaces`
+}
+
+/**
+ * Returns the active workspace bound to this login session, creating one when none exists. A workspace is bound to (user, login session); it is never shared across browsers or accounts.
+ */
+export const createAgentWorkspace = async ( options?: Parameters<typeof customFetch>[1]): Promise<AgentWorkspace> => {
+
+  return customFetch<AgentWorkspace>(getCreateAgentWorkspaceUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCreateAgentWorkspaceMutationKey = () => ['createAgentWorkspace'] as const;
+
+export const getCreateAgentWorkspaceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAgentWorkspace>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createAgentWorkspace>>, TError,void, TContext> => {
+
+const mutationKey = getCreateAgentWorkspaceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAgentWorkspace>>, void> = () => {
+
+
+          return  createAgentWorkspace(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAgentWorkspaceMutationResult = NonNullable<Awaited<ReturnType<typeof createAgentWorkspace>>>
+
+    export type CreateAgentWorkspaceMutationError = ErrorType<void>
+
+
+    export const useCreateAgentWorkspace = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAgentWorkspace>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createAgentWorkspace>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCreateAgentWorkspaceMutationOptions(options));
+    }
+
+export const getGetAgentWorkspaceUrl = (id: string,) => {
+
+
+
+
+  return `/api/agent-workspaces/${id}`
+}
+
+export const getAgentWorkspace = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<AgentWorkspace> => {
+
+  return customFetch<AgentWorkspace>(getGetAgentWorkspaceUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAgentWorkspaceQueryKey = (id: string,) => {
+    return [
+    `/api/agent-workspaces/${id}`
+    ] as const;
+    }
+
+
+export const getGetAgentWorkspaceQueryOptions = <TData = Awaited<ReturnType<typeof getAgentWorkspace>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAgentWorkspace>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAgentWorkspaceQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAgentWorkspace>>> = ({ signal }) => getAgentWorkspace(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAgentWorkspace>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAgentWorkspaceQueryResult = NonNullable<Awaited<ReturnType<typeof getAgentWorkspace>>>
+export type GetAgentWorkspaceQueryError = ErrorType<void>
+
+
+
+export function useGetAgentWorkspace<TData = Awaited<ReturnType<typeof getAgentWorkspace>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAgentWorkspace>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAgentWorkspaceQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCancelAgentWorkspaceUrl = (id: string,) => {
+
+
+
+
+  return `/api/agent-workspaces/${id}`
+}
+
+/**
+ * Cancels the task and clears the private summary immediately.
+ */
+export const cancelAgentWorkspace = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getCancelAgentWorkspaceUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getCancelAgentWorkspaceMutationKey = () => ['cancelAgentWorkspace'] as const;
+
+export const getCancelAgentWorkspaceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelAgentWorkspace>>, TError,CancelAgentWorkspaceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelAgentWorkspace>>, TError,CancelAgentWorkspaceMutationVariables, TContext> => {
+
+const mutationKey = getCancelAgentWorkspaceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelAgentWorkspace>>, CancelAgentWorkspaceMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  cancelAgentWorkspace(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelAgentWorkspaceMutationResult = NonNullable<Awaited<ReturnType<typeof cancelAgentWorkspace>>>
+
+    export type CancelAgentWorkspaceMutationError = ErrorType<void>
+    export type CancelAgentWorkspaceMutationVariables = {id: string}
+
+    export const useCancelAgentWorkspace = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelAgentWorkspace>>, TError,CancelAgentWorkspaceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof cancelAgentWorkspace>>,
+        TError,
+        CancelAgentWorkspaceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCancelAgentWorkspaceMutationOptions(options));
+    }
+
+export const getExtendAgentWorkspaceUrl = (id: string,) => {
+
+
+
+
+  return `/api/agent-workspaces/${id}/extend`
+}
+
+/**
+ * Extends the private-data lifetime by exactly one hour. Never automatic: the student has to ask for it. Capped by the workspace's hardExpiresAt, and refused once the workspace has expired.
+ */
+export const extendAgentWorkspace = async (id: string,
+    agentWorkspaceExtendInput: AgentWorkspaceExtendInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentWorkspace> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AgentWorkspace>(getExtendAgentWorkspaceUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentWorkspaceExtendInput)
+  }
+);}
+
+
+
+
+
+export const getExtendAgentWorkspaceMutationKey = () => ['extendAgentWorkspace'] as const;
+
+export const getExtendAgentWorkspaceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof extendAgentWorkspace>>, TError,ExtendAgentWorkspaceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof extendAgentWorkspace>>, TError,ExtendAgentWorkspaceMutationVariables, TContext> => {
+
+const mutationKey = getExtendAgentWorkspaceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof extendAgentWorkspace>>, ExtendAgentWorkspaceMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  extendAgentWorkspace(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExtendAgentWorkspaceMutationResult = NonNullable<Awaited<ReturnType<typeof extendAgentWorkspace>>>
+    export type ExtendAgentWorkspaceMutationBody = BodyType<AgentWorkspaceExtendInput>
+    export type ExtendAgentWorkspaceMutationError = ErrorType<void>
+    export type ExtendAgentWorkspaceMutationVariables = {id: string;data: BodyType<AgentWorkspaceExtendInput>}
+
+    export const useExtendAgentWorkspace = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof extendAgentWorkspace>>, TError,ExtendAgentWorkspaceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof extendAgentWorkspace>>,
+        TError,
+        ExtendAgentWorkspaceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getExtendAgentWorkspaceMutationOptions(options));
+    }
+
+export const getCompleteAgentWorkspaceUrl = (id: string,) => {
+
+
+
+
+  return `/api/agent-workspaces/${id}/complete`
+}
+
+/**
+ * Marks the planning task finished and clears the private summary. Keeping an encrypted copy on the account is not implemented in this phase, so completing always clears.
+ */
+export const completeAgentWorkspace = async (id: string,
+    agentWorkspaceCompleteInput: AgentWorkspaceCompleteInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentWorkspace> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AgentWorkspace>(getCompleteAgentWorkspaceUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentWorkspaceCompleteInput)
+  }
+);}
+
+
+
+
+
+export const getCompleteAgentWorkspaceMutationKey = () => ['completeAgentWorkspace'] as const;
+
+export const getCompleteAgentWorkspaceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeAgentWorkspace>>, TError,CompleteAgentWorkspaceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof completeAgentWorkspace>>, TError,CompleteAgentWorkspaceMutationVariables, TContext> => {
+
+const mutationKey = getCompleteAgentWorkspaceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof completeAgentWorkspace>>, CompleteAgentWorkspaceMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  completeAgentWorkspace(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompleteAgentWorkspaceMutationResult = NonNullable<Awaited<ReturnType<typeof completeAgentWorkspace>>>
+    export type CompleteAgentWorkspaceMutationBody = BodyType<AgentWorkspaceCompleteInput>
+    export type CompleteAgentWorkspaceMutationError = ErrorType<void>
+    export type CompleteAgentWorkspaceMutationVariables = {id: string;data: BodyType<AgentWorkspaceCompleteInput>}
+
+    export const useCompleteAgentWorkspace = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeAgentWorkspace>>, TError,CompleteAgentWorkspaceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof completeAgentWorkspace>>,
+        TError,
+        CompleteAgentWorkspaceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCompleteAgentWorkspaceMutationOptions(options));
+    }
 
 export const getGetAgentDashboardUrl = () => {
 

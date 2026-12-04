@@ -9,10 +9,10 @@
 
 ```markdown
 ---
-id: ACAD-114-GRAD          # 會變成引用編號的前綴，例如 [ACAD-114-GRAD#2]
-title: 114 學年度畢業學分規定
-source: https://aca.example.edu.tw/rules/graduation
-effectiveYear: "114"
+id: EXAMPLE-DOC             # 請改成唯一編號，例如 [DEPT-GRAD#2]
+title: 文件標題
+source: https://www.yzu.edu.tw/  # 必須換成直接支持內容的元智官方網址
+effectiveYear: "請填適用年度或學期"
 ---
 
 ## 第一條 最低畢業學分

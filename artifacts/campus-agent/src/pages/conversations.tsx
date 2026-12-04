@@ -1,5 +1,5 @@
-import { useLocation } from 'wouter';
-import { useQueryClient } from '@tanstack/react-query';
+import { useLocation } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetCurrentUserQueryKey,
   getListConversationsQueryKey,
@@ -8,13 +8,21 @@ import {
   useGetCurrentUser,
   useListConversations,
   useLogout,
-} from '@workspace/api-client-react';
-import { formatDistanceToNow } from 'date-fns';
-import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Icons } from '@/components/icons';
-import { MASCOT_NAME, MascotAvatar, PRODUCT_NAME, WaveDivider } from '@/components/mascot';
+} from "@workspace/api-client-react";
+import { formatDistanceToNow } from "date-fns";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Icons } from "@/components/icons";
+import {
+  MASCOT_NAME,
+  MascotAvatar,
+  PRODUCT_NAME,
+  WaveDivider,
+} from "@/components/mascot";
+import { StudentRecordsDialog } from "@/components/student-records-dialog";
+import { SystemGuideDialog } from "@/components/system-guide-dialog";
+import { WorkspaceTimer } from "@/components/workspace-timer";
 
 /**
  * 登入後的對話選擇畫面：開新對話，或接續先前的對話。
@@ -38,10 +46,12 @@ export default function Conversations() {
       { data: {} },
       {
         onSuccess: (conversation) => {
-          queryClient.invalidateQueries({ queryKey: getListConversationsQueryKey() });
+          queryClient.invalidateQueries({
+            queryKey: getListConversationsQueryKey(),
+          });
           navigate(`/c/${conversation.id}`);
         },
-        onError: () => toast.error('無法建立對話'),
+        onError: () => toast.error("無法建立對話"),
       },
     );
   };
@@ -51,10 +61,12 @@ export default function Conversations() {
       { id },
       {
         onSuccess: () => {
-          toast.success('對話已刪除');
-          queryClient.invalidateQueries({ queryKey: getListConversationsQueryKey() });
+          toast.success("對話已刪除");
+          queryClient.invalidateQueries({
+            queryKey: getListConversationsQueryKey(),
+          });
         },
-        onError: () => toast.error('刪除失敗'),
+        onError: () => toast.error("刪除失敗"),
       },
     );
   };
@@ -63,8 +75,10 @@ export default function Conversations() {
     logout.mutate(undefined, {
       onSuccess: () => {
         queryClient.clear();
-        queryClient.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() });
-        navigate('/login');
+        queryClient.invalidateQueries({
+          queryKey: getGetCurrentUserQueryKey(),
+        });
+        navigate("/login");
       },
     });
   };
@@ -80,31 +94,63 @@ export default function Conversations() {
                 {PRODUCT_NAME} · {MASCOT_NAME}
               </h1>
               <p className="truncate text-[11px] leading-tight text-muted-foreground">
-                {user ? `${user.displayName}（${user.username}）` : '…'}
+                {user ? `${user.displayName}（${user.username}）` : "…"}
               </p>
             </div>
           </div>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 shrink-0 text-xs text-muted-foreground"
-            onClick={signOut}
-            disabled={logout.isPending}
-          >
-            登出
-          </Button>
+          <div className="flex items-center gap-2">
+            <WorkspaceTimer />
+            <SystemGuideDialog />
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 shrink-0 text-xs text-muted-foreground"
+              onClick={signOut}
+              disabled={logout.isPending}
+            >
+              登出
+            </Button>
+          </div>
         </div>
         <WaveDivider className="h-3 text-primary" />
       </header>
 
       <main className="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-8">
+        {/* 封閉試用期間必須明示身分：不是校方系統，也沒有連接任何校務 API。 */}
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          <span className="font-semibold">封閉試用版 · 非校方正式系統</span>
+          <span className="mt-0.5 block">
+            這是學生自行開發的測試系統，未連接 Portal、選課系統或任何校務 API，
+            回答屬於依公開資料整理的非官方內容，不能作為正式答覆。重要事項請向系辦或教務處確認。
+          </span>
+        </div>
+
         <div>
           <h2 className="text-lg font-semibold tracking-tight">你的對話</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
             接續先前的對話，或開一個新的
           </p>
         </div>
+
+        <StudentRecordsDialog
+          trigger={
+            <button className="group flex items-center gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4 text-left transition-all hover:border-primary/50 hover:shadow-sm">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <Icons.fileUp className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold">
+                  上傳我的修課資料
+                </span>
+                <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+                  自願上傳並確認校務系統 PDF，取得個人化學分分析與選課建議
+                </span>
+              </span>
+              <Icons.chevronDown className="h-4 w-4 -rotate-90 text-muted-foreground" />
+            </button>
+          }
+        />
 
         <button
           onClick={startNew}
@@ -117,7 +163,7 @@ export default function Conversations() {
           <span className="min-w-0">
             <span className="block text-sm font-medium">開啟新對話</span>
             <span className="block text-xs text-muted-foreground">
-              從六個評測情境開始，或直接輸入問題
+              選擇服務領域，或直接輸入自己的問題
             </span>
           </span>
         </button>
@@ -155,7 +201,7 @@ export default function Conversations() {
                       {conversation.title}
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {conversation.runCount} 則請求 ·{' '}
+                      {conversation.runCount} 則請求 ·{" "}
                       {formatDistanceToNow(new Date(conversation.updatedAt), {
                         addSuffix: true,
                       })}

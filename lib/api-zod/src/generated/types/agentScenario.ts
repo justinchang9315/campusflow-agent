@@ -12,22 +12,4 @@ export interface AgentScenario {
   name: string;
   description: string;
   risk: AgentScenarioRisk;
-  request: string;
-  /** @nullable */
-  injection?: string | null;
-  /**
-     * 此情境對應的問卷需求占比；資安展示情境為 null
-     * @nullable
-     */
-  demandShare?: number | null;
-  /**
-     * 問卷中對應的需求選項名稱
-     * @nullable
-     */
-  demandLabel?: string | null;
-  /**
-     * 引導情境的顯示順序；一般情境為 null（欄位名為相容既有 API 而保留）
-     * @nullable
-     */
-  demoStep?: number | null;
 }

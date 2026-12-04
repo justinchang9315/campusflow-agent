@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build as esbuild } from "esbuild";
 import esbuildPluginPino from "esbuild-plugin-pino";
-import { rm } from "node:fs/promises";
+import { copyFile, rm } from "node:fs/promises";
 
 // Plugins (e.g. 'esbuild-plugin-pino') may use `require` to resolve dependencies
 globalThis.require = createRequire(import.meta.url);
@@ -23,6 +23,11 @@ async function buildAll() {
       {
         in: path.resolve(artifactDir, "src/lib/rag/evaluate.ts"),
         out: "evaluate",
+      },
+      // 結構化課程目錄匯入；不呼叫模型，不花 API 額度
+      {
+        in: path.resolve(artifactDir, "src/lib/course-catalog/ingest.ts"),
+        out: "ingest-courses",
       },
     ],
     platform: "node",
@@ -127,6 +132,16 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
     `,
     },
   });
+
+  // pdfjs 會在執行期以相對路徑載入 worker；只 bundle 主模組不會自動帶入這個檔案。
+  // 沒有它時 TypeScript 與單元測試都會過，但實際上傳會在 production build 失敗。
+  await copyFile(
+    path.resolve(
+      artifactDir,
+      "node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
+    ),
+    path.resolve(distDir, "pdf.worker.mjs"),
+  );
 }
 
 buildAll().catch((err) => {
