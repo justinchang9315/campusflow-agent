@@ -65,6 +65,24 @@ export function SystemGuideDialog({ trigger }: { trigger?: ReactNode }) {
           </section>
 
           <section>
+            <h3 className="mb-1 font-semibold">排課表</h3>
+            <p className="text-muted-foreground">
+              修課資料確認後，「我的修課資料」裡會出現「開始規劃選課」。
+              課表是由程式計算的 —— 畢業缺口、是否修過、衝堂、學分上下限
+              都由程式判定，不是語言模型心算的。每一門推薦課都看得到理由、
+              來源與警告，也可以鎖定、移除或從候選清單換課，每次變更都會
+              重新驗證一次。
+            </p>
+            <p className="mt-2 text-muted-foreground">
+              兩件事必須先知道：目前的開課目錄只含電機系的開課班別，所以
+              通識、共同必修、院必修與外語的課排不進來；而正式的先修、擋修
+              與限修規則系統查不到，所以每一門課的先修都標成「尚待人工確認」——
+              那不表示沒有先修條件。確認方案只是你自己的規劃紀錄，
+              系統不會替你送出加退選。
+            </p>
+          </section>
+
+          <section>
             <h3 className="mb-1 font-semibold">資料與隱私</h3>
             <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
               <li>
@@ -78,6 +96,10 @@ export function SystemGuideDialog({ trigger }: { trigger?: ReactNode }) {
               <li>
                 每次回答時，系統只依你這一題的內容取出相關的摘要片段送給 LLM。
                 例如問通識學分時，不會送出你的逐學期修課紀錄。
+              </li>
+              <li>
+                排出來的課表方案與規劃條件也只在記憶體，跟著工作階段一起失效，
+                不會寫進資料庫 —— 一份課表會明確列出你還缺哪些必修。
               </li>
               <li>
                 待你確認的解析預覽保留 15

@@ -7,6 +7,7 @@ import { Icons } from '@/components/icons';
 import Login from '@/pages/login';
 import Conversations from '@/pages/conversations';
 import Chat from '@/pages/chat';
+import Workspace from '@/pages/workspace';
 import NotFound from '@/pages/not-found';
 import { useGetCurrentUser } from '@workspace/api-client-react';
 import {
@@ -83,6 +84,14 @@ function Router() {
           {(params) => (
             <AuthGate>
               <Chat conversationId={params.id!} />
+            </AuthGate>
+          )}
+        </Route>
+
+        <Route path="/workspace/:id">
+          {(params) => (
+            <AuthGate>
+              <Workspace workspaceId={params.id!} />
             </AuthGate>
           )}
         </Route>

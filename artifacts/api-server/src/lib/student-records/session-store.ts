@@ -26,6 +26,8 @@ import {
   defaultStudentContextBlock,
   type StudentContextBlock,
 } from "../student-context";
+import { clearWorkspacePlans } from "../course-planner/store";
+import { deletePreferences } from "../course-planner/preferences";
 import { summarizeCredits } from "./calculate";
 import {
   buildPersonalChunks,
@@ -98,8 +100,10 @@ export function sweepExpiredStudentRecords(now = Date.now()): number {
     }
   }
 
-  // Workspace 到期 → 連帶刪掉它持有的私人摘要。
+  // Workspace 到期 → 連帶刪掉它持有的私人摘要、課表方案與規劃偏好。
   for (const workspaceId of expireDueWorkspaces(now)) {
+    clearWorkspacePlans(workspaceId);
+    deletePreferences(workspaceId);
     if (confirmedByWorkspace.delete(workspaceId)) removed += 1;
   }
 
@@ -259,6 +263,8 @@ export function clearStudentRecords(sessionKey: string): void {
   if (!workspace) return;
 
   confirmedByWorkspace.delete(workspace.id);
+  clearWorkspacePlans(workspace.id);
+  deletePreferences(workspace.id);
   transitionWorkspace(workspace.id, "CANCELLED");
 }
 
@@ -269,11 +275,35 @@ export function clearStudentRecords(sessionKey: string): void {
  * 這裡只負責確保記憶體裡的摘要在同一個動作中一起消失。
  */
 export function clearWorkspaceRecord(workspaceId: string): boolean {
+  // 方案與偏好都是這份摘要的衍生物（方案會明確列出還缺哪些必修），
+  // 所以必須在同一個動作裡一起消失 —— 留下任何一個，
+  // 「清除私人資料」就只是部分成立。
+  clearWorkspacePlans(workspaceId);
+  deletePreferences(workspaceId);
   return confirmedByWorkspace.delete(workspaceId);
 }
 
 export function hasWorkspaceRecord(workspaceId: string): boolean {
   return confirmedByWorkspace.has(workspaceId);
+}
+
+/**
+ * 規劃器要用的已確認資料。
+ *
+ * 與 getStudentContextForWorkspace() 分開的理由：那一支的輸出是**給 LLM 的
+ * 文字**，依問題檢索後只給幾段；這一支的輸出是**給確定性程式的結構**，
+ * 需要完整的 profile 與 summary 才能算衝堂與學分。
+ *
+ * 兩支都檢查同一件事：Workspace 還活著、摘要還在、而且學生同意過。
+ * 回 null 時規劃器必須停下來並要求重新上傳，不得用預設值硬算。
+ */
+export function getWorkspaceAcademicData(
+  workspaceId: string,
+): { profile: StudentAcademicProfile; summary: CreditSummary } | null {
+  const entry = confirmedByWorkspace.get(workspaceId);
+  if (!entry) return null;
+  if (!entry.consent.summary) return null;
+  return { profile: entry.profile, summary: entry.summary };
 }
 
 /**

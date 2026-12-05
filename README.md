@@ -1,7 +1,8 @@
 # CampusFlow Agent
 
 元智大學電機工程學系乙組的校園行政查詢助理。回答畢業條件、選課規定、應洽窗口，
-並可在學生主動上傳並確認後，用他自己的修課摘要回答個人化的學分問題。
+並可在學生主動上傳並確認後，用他自己的修課摘要回答個人化的學分問題，
+以及排出可比較、可修改的下學期課表（Plan A／B／C）。
 
 目前狀態：**封閉試用準備中**（原為 napai 競賽專案）。待辦見 [封測待辦清單.md](封測待辦清單.md)。
 
@@ -114,6 +115,9 @@ node .tools\pnpm\bin\pnpm.cjs --filter @workspace/campus-agent run dev
 開 http://localhost:5173 。Vite 會把 `/api` proxy 到 `127.0.0.1:5000`，所以是同源請求，
 session cookie 才會正常帶上。
 
+選課規劃頁在 `/workspace/:id`，入口在「我的修課資料」確認之後出現 ——
+沒有已確認的摘要時那一頁只能顯示「請先上傳」，所以不放在工具列。
+
 **不要用 `pnpm --filter @workspace/api-server run dev`。** 那個 script 內部鏈了 `pnpm`，
 而 pnpm 不在 script 的 PATH 上，會失敗。所以後端固定分兩步手動跑。
 同樣的理由，`ingest` / `eval-rag` / `ingest-courses` 這些 script 也都要手動分兩步。
@@ -135,8 +139,10 @@ Get-NetTCPConnection -LocalPort 5000,5173 -State Listen |
 node .tools\pnpm\bin\pnpm.cjs --filter @workspace/api-server run test
 ```
 
-157 項單元測試，不呼叫任何 API。測試會把 `CAMPUSFLOW_DB_PATH` 覆寫為 `:memory:`
-（`src/lib/test-env.ts`，必須是測試檔的第一個 import），所以不會污染開發資料庫。
+292 項測試，不呼叫任何 API（含 14 項 HTTP 層測試，用 `app.listen(0)` 取隨機埠）。
+測試會把 `CAMPUSFLOW_DB_PATH` 覆寫為 `:memory:`、`LOG_LEVEL` 覆寫為 `silent`
+（`src/lib/test-env.ts`，必須是測試檔的第一個 import），所以不會污染開發資料庫，
+HTTP 測試的請求日誌也不會蓋掉測試結果。
 
 全部套件的 typecheck：
 
@@ -181,9 +187,12 @@ API 改動的流程是 **先改 `lib/api-spec/openapi.yaml`，再用 orval 重�
 | `lib/rag/retrieve.ts` | 檢索 + 門檻判定 |
 | `lib/rag/grounded-answer.ts` | 事實草稿與語氣編排分層，含引用與數字驗證 |
 | `lib/rag/ungrounded.ts` | 無依據回答的兩種標示 |
+| `lib/course-planner/validate.ts` | `validateCoursePlan()`：方案的單一出口，自動產生與手動修改都走它 |
 | `lib/agent-engine-live.ts` | 路線分派（ACTION / CAMPUS_RULE / GENERAL / SMALLTALK） |
 | `lib/student-records/` | PDF 解析、學分計算、個人檢索 |
 | `lib/agent-workspace/` | 私人資料的工作區與期限 |
+| `lib/course-catalog/` | 結構化開課目錄、時間代碼與衝堂判斷 |
+| `lib/course-planner/` | 確定性選課規劃器、方案驗證、受控 Agent 工具 |
 
 ---
 
@@ -201,13 +210,17 @@ API 改動的流程是 **先改 `lib/api-spec/openapi.yaml`，再用 orval 重�
 綁定登入 session，兩小時後過期；回答時只依問題取出相關片段送給 LLM。
 姓名、學號與數值成績不會進入提示詞。
 
+**課表方案與規劃偏好也只在記憶體**，跟著工作區一起清除。一份課表會明確列出
+學生還缺哪些必修，所以它和摘要一樣敏感 —— 代價是目前不支援多台 API 部署
+（理由見 [11_18Agent.md](11_18Agent.md) §21.1 第 2 項）。
+
 ---
 
 ## 設計文件
 
 | 文件 | 內容 |
 | --- | --- |
-| [11_18Agent.md](11_18Agent.md) | 個人化選課規劃的規格與實作紀錄（§19、§20 是已完成的部分） |
+| [11_18Agent.md](11_18Agent.md) | 個人化選課規劃的規格與實作紀錄（§19～§21 是已完成的部分） |
 | [封測待辦清單.md](封測待辦清單.md) | 封閉試用前的阻擋項與施作順序 |
 | [同學試用上線規劃.md](同學試用上線規劃.md) | 驗收條件（「做到什麼算過」） |
 | [個人化選課.md](個人化選課.md) | 私人資料處理的原則與分層 |

@@ -13,6 +13,8 @@ tags:
   - name: agent
   - name: student-records
   - name: agent-workspaces
+  - name: course-planner
+  - name: course-catalog
 paths:
   /healthz:
     get:
@@ -364,6 +366,306 @@ paths:
           description: Not found, not owned by this login session, or expired
         "409":
           description: Version conflict or illegal state transition
+  /agent-workspaces/{id}/preferences:
+    get:
+      operationId: getPlanningPreferences
+      tags: [course-planner]
+      description: >-
+        Planning conditions the student confirmed (target semester, declared
+        grade, credit target, blocked time slots). Not graduation data: it holds
+        no grades and no course history. 404 when nothing has been saved yet.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Saved planning preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanningPreferences"
+        "401":
+          description: Not signed in
+        "404":
+          description: Workspace not owned by this login session, or no preferences saved
+    put:
+      operationId: savePlanningPreferences
+      tags: [course-planner]
+      description: >-
+        Replaces the planning conditions. Input must already be structured:
+        turning free text into conditions happens one layer up, and the result
+        has to be shown to the student for confirmation before it reaches this
+        endpoint (11_18Agent.md section 8 forbids silently rewriting them).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanningPreferencesInput"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanningPreferences"
+        "400":
+          description: >-
+            Validation failed. The body names every rejected field, because a
+            loosely accepted grade or semester turns into wrong credit numbers
+            shown to the student.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanningPreferencesErrors"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not found, not owned by this login session, or expired
+        "409":
+          description: Version conflict
+  /agent-workspaces/{id}/plans/generate:
+    post:
+      operationId: generateCoursePlans
+      tags: [course-planner]
+      description: >-
+        Runs the deterministic planner. No model call: the timetable is computed
+        from graduation gaps, the structured catalog and the student's
+        conditions. Returns every plan that passed validation, plus the
+        candidate list and the reasons courses were left out.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CoursePlanGenerateInput"
+      responses:
+        "200":
+          description: Generated plans and the candidate pool behind them
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoursePlanSet"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not found, expired, or no confirmed record to plan from
+        "409":
+          description: Version conflict, or preferences have not been saved yet
+  /agent-workspaces/{id}/plans:
+    get:
+      operationId: listCoursePlans
+      tags: [course-planner]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Plans held for this workspace, newest version first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [plans]
+                properties:
+                  plans:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/StoredCoursePlan"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not found or not owned by this login session
+  /agent-workspaces/{id}/plans/{planId}:
+    get:
+      operationId: getCoursePlan
+      tags: [course-planner]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: planId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: One plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoredCoursePlan"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not found or not owned by this login session
+  /agent-workspaces/{id}/plans/{planId}/modify:
+    post:
+      operationId: modifyCoursePlan
+      tags: [course-planner]
+      description: >-
+        Re-validates a selection the student edited (removed, locked, or added a
+        course). Input carries only offeringId and locked; course name, credits,
+        class and meeting times are always re-read from the catalog, so a client
+        cannot inject a course that does not exist. Validation failures are
+        returned rather than corrected: which of two clashing courses to drop is
+        the student's call.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: planId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CoursePlanModifyInput"
+      responses:
+        "200":
+          description: >-
+            Re-validated plan as a new version. validation.passed can be false;
+            that is the expected way to report a clash back to the student.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoredCoursePlan"
+        "400":
+          description: Selection was empty or malformed
+        "401":
+          description: Not signed in
+        "404":
+          description: Not found, expired, or no confirmed record
+        "409":
+          description: Version conflict
+  /agent-workspaces/{id}/plans/{planId}/confirm:
+    post:
+      operationId: confirmCoursePlan
+      tags: [course-planner]
+      description: >-
+        Marks a plan as the one the student settled on. Refused when the plan
+        did not pass validation; the disabled state of the button in the UI is
+        display only, not authorisation. Confirming does not register any
+        courses with the university.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: planId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentWorkspaceCompleteInput"
+      responses:
+        "200":
+          description: Confirmed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoredCoursePlan"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not found or expired
+        "409":
+          description: Version conflict, or the plan has blocking warnings
+  /course-catalog/semesters:
+    get:
+      operationId: listCatalogSemesters
+      tags: [course-catalog]
+      description: >-
+        Semesters that have a structured catalog imported. The planning form
+        needs this: offering a semester with no catalog would produce an empty
+        timetable with no explanation of why.
+      responses:
+        "200":
+          description: Imported semesters, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [semesters]
+                properties:
+                  semesters:
+                    type: array
+                    items: { type: string }
+        "401":
+          description: Not signed in
+  /course-offerings:
+    get:
+      operationId: listCourseOfferings
+      tags: [course-catalog]
+      description: >-
+        Public course catalog for one semester. Mirrors the university's public
+        query page: meeting times stay as raw codes, there is no enrolment cap,
+        and credits are null when the official syllabus page did not give one.
+        No private data, but still requires sign-in.
+      parameters:
+        - name: semester
+          in: query
+          required: true
+          schema: { type: string }
+          description: e.g. 115-2
+        - name: grade
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 8 }
+      responses:
+        "200":
+          description: Offerings plus the freshness of the import
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseOfferingList"
+        "401":
+          description: Not signed in
+        "404":
+          description: No catalog imported for that semester
+  /course-offerings/{offeringId}:
+    get:
+      operationId: getCourseOffering
+      tags: [course-catalog]
+      parameters:
+        - name: offeringId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: One offering
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseOffering"
+        "401":
+          description: Not signed in
+        "404":
+          description: Unknown offering
   /agent/dashboard:
     get:
       operationId: getAgentDashboard
@@ -727,6 +1029,625 @@ components:
       required: [expectedVersion]
       properties:
         expectedVersion: { type: integer, minimum: 0 }
+    CareerGoal:
+      type: string
+      description: Development direction the student picked; see 11_18Agent.md section 8
+      enum:
+        [software, ai, communication, ic, embedded, graduate-school, undecided]
+    WorkloadPreference:
+      type: string
+      enum: [light, balanced, heavy]
+    PlanStrategy:
+      type: string
+      description: >-
+        Plan A / B / C. Strategies only change soft ordering and the credit
+        target; none of them relaxes a hard constraint.
+      enum: [graduation-first, career-balanced, lighter-load]
+    PlanStatus:
+      type: string
+      enum: [DRAFT, CONFIRMED, SUPERSEDED]
+    RequirementTag:
+      type: string
+      description: Why a course was recommended. Closed set so the UI can label it.
+      enum:
+        - UNTAKEN_REQUIRED
+        - AUDIT_FINDING
+        - RETAKE_FAILED
+        - RETAKE_WITHDRAWN
+        - DEPT_REQUIRED
+        - REQUIRED_ELECTIVE
+        - CATEGORY_GAP
+        - CAREER_MATCH
+        - PROGRAM_LABEL
+        - STUDENT_PREFERRED
+        - GRADE_MATCH
+    PlanWarningSeverity:
+      type: string
+      description: >-
+        blocking means the plan cannot be confirmed. The set of blocking codes
+        is defined server-side; the client must not infer it from the code name.
+      enum: [info, warning, blocking]
+    PlanWarningCode:
+      type: string
+      enum:
+        - SCHEDULE_CONFLICT
+        - ABOVE_MAX_CREDITS
+        - ALREADY_COMPLETED
+        - OFFERING_NOT_FOUND
+        - SEMESTER_MISMATCH
+        - UNAVAILABLE_SLOT
+        - AVOIDED_COURSE
+        - CREDITS_UNKNOWN
+        - PREREQUISITE_MISSING
+        - DUPLICATE_COURSE
+        - BELOW_MIN_CREDITS
+        - SCHEDULE_UNKNOWN
+        - SCHEDULE_UNPARSED
+        - RULES_UNAVAILABLE
+        - GRADE_MISMATCH
+        - RECONCILIATION_MISMATCH
+        - CATALOG_STALE
+        - IN_PROGRESS_COURSE
+        - CREDIT_LIMIT_SOURCE
+        - CATALOG_SCOPE
+        - MANUAL_CONFIRMATION
+    PlanningPreferencesInput:
+      type: object
+      required:
+        [targetSemester, currentGrade, workloadPreference, expectedVersion]
+      properties:
+        targetSemester:
+          type: string
+          description: e.g. 115-2
+        currentGrade:
+          type: integer
+          minimum: 1
+          maximum: 8
+          description: >-
+            The student's declared grade, never derived from the entry year. The
+            official announcement states grade must be confirmed from current
+            standing, because leave of absence, extended study and transfers all
+            break the arithmetic.
+        desiredCredits:
+          type: ["number", "null"]
+          description: Null means decide from workloadPreference instead
+        workloadPreference:
+          $ref: "#/components/schemas/WorkloadPreference"
+        careerGoals:
+          type: array
+          items:
+            $ref: "#/components/schemas/CareerGoal"
+        unavailableWeekdays:
+          type: array
+          items: { type: integer, minimum: 1, maximum: 7 }
+        unavailableSlots:
+          type: array
+          items: { type: string }
+          description: Raw three-digit time codes, matched the same way clashes are
+        preferredCourseCodes:
+          type: array
+          items: { type: string }
+        avoidedCourseCodes:
+          type: array
+          items: { type: string }
+        notes:
+          type: ["string", "null"]
+          description: Free text; never parsed into conditions by this endpoint
+        expectedVersion: { type: integer, minimum: 0 }
+    PlanningPreferences:
+      type: object
+      required:
+        [
+          workspaceId,
+          targetSemester,
+          currentGrade,
+          workloadPreference,
+          careerGoals,
+          unavailableWeekdays,
+          unavailableSlots,
+          preferredCourseCodes,
+          avoidedCourseCodes,
+          updatedAt,
+        ]
+      properties:
+        workspaceId: { type: string }
+        targetSemester: { type: string }
+        currentGrade: { type: integer }
+        desiredCredits: { type: ["number", "null"] }
+        workloadPreference:
+          $ref: "#/components/schemas/WorkloadPreference"
+        careerGoals:
+          type: array
+          items:
+            $ref: "#/components/schemas/CareerGoal"
+        unavailableWeekdays:
+          type: array
+          items: { type: integer }
+        unavailableSlots:
+          type: array
+          items: { type: string }
+        preferredCourseCodes:
+          type: array
+          items: { type: string }
+        avoidedCourseCodes:
+          type: array
+          items: { type: string }
+        notes: { type: ["string", "null"] }
+        updatedAt: { type: string }
+        suggestedGrade:
+          type: ["integer", "null"]
+          description: >-
+            Form default derived from the entry year. A suggestion only; the
+            stored value is always what the student declared.
+    PlanningPreferencesErrors:
+      type: object
+      required: [error, errors]
+      properties:
+        error: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }
+    PlannedMeeting:
+      type: object
+      required: [weekday, period, rawCode]
+      properties:
+        weekday:
+          type: integer
+          description: 1 = Monday. Derived from the time code; claims no clock time.
+        period: { type: integer }
+        rawCode:
+          type: string
+          description: >-
+            The site's original code. Clash detection compares this, not the
+            derived weekday and period, so it stays exact even though the
+            official period table is unconfirmed.
+    PlannedCourse:
+      type: object
+      required:
+        [
+          offeringId,
+          courseCode,
+          classCode,
+          courseName,
+          category,
+          instructor,
+          grade,
+          scheduleCodes,
+          meetings,
+          scheduleUnknown,
+          requirementTags,
+          reason,
+          warnings,
+          locked,
+          syllabusUrl,
+        ]
+      properties:
+        offeringId: { type: string }
+        courseCode: { type: string }
+        classCode: { type: string }
+        courseName: { type: string }
+        credits:
+          type: ["number", "null"]
+          description: Null when the official syllabus page gave none; never treated as 0
+        category: { type: string }
+        instructor: { type: string }
+        grade: { type: integer }
+        scheduleCodes:
+          type: array
+          items: { type: string }
+        meetings:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannedMeeting"
+        scheduleUnknown:
+          type: boolean
+          description: >-
+            No time code at all (graduation project, internship). Excluded from
+            clash detection, which has to be said rather than hidden.
+        requirementTags:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequirementTag"
+        reason:
+          type: string
+          description: >-
+            Written by the planner from its own tags, not generated by a model.
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanWarningCode"
+        locked: { type: boolean }
+        syllabusUrl: { type: string }
+    PlanWarning:
+      type: object
+      required: [code, severity, message, courseCodes]
+      properties:
+        code:
+          $ref: "#/components/schemas/PlanWarningCode"
+        severity:
+          $ref: "#/components/schemas/PlanWarningSeverity"
+        message: { type: string }
+        courseCodes:
+          type: array
+          items: { type: string }
+    PlanSource:
+      type: object
+      required: [id, title, effectiveYear]
+      properties:
+        id:
+          type: string
+          description: Same citation ids the chat answers use, so the two agree
+        title: { type: string }
+        effectiveYear: { type: string }
+        url: { type: ["string", "null"] }
+    CoursePlan:
+      type: object
+      required:
+        [
+          planId,
+          workspaceId,
+          version,
+          targetSemester,
+          label,
+          strategy,
+          totalCredits,
+          courses,
+          warnings,
+          missingData,
+          sources,
+          validation,
+          createdAt,
+        ]
+      properties:
+        planId: { type: string }
+        workspaceId: { type: string }
+        version: { type: integer }
+        targetSemester: { type: string }
+        label: { type: string }
+        strategy:
+          $ref: "#/components/schemas/PlanStrategy"
+        totalCredits: { type: number }
+        courses:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannedCourse"
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanWarning"
+        missingData:
+          type: array
+          items: { type: string }
+          description: >-
+            What the planner could not determine. An empty array would not mean
+            everything was verified, so it is never empty in practice.
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanSource"
+        validation:
+          type: object
+          required: [passed, checkedAt, rulesVersion]
+          properties:
+            passed:
+              type: boolean
+              description: True only when no blocking warning is present
+            checkedAt: { type: string }
+            rulesVersion:
+              type: string
+              description: >-
+                Catalog hash plus the source semester of the credit limits, so an
+                old plan can be told apart from one computed under new data.
+        createdAt: { type: string }
+    StoredCoursePlan:
+      type: object
+      required: [plan, status, createdAt]
+      properties:
+        plan:
+          $ref: "#/components/schemas/CoursePlan"
+        status:
+          $ref: "#/components/schemas/PlanStatus"
+        createdAt: { type: string }
+        confirmedAt: { type: ["string", "null"] }
+    CandidateCourse:
+      type: object
+      required:
+        [
+          offeringId,
+          courseCode,
+          classCode,
+          courseName,
+          category,
+          instructor,
+          grade,
+          scheduleCodes,
+          meetings,
+          scheduleUnknown,
+          unparsedScheduleCodes,
+          labels,
+          syllabusUrl,
+          requirementTags,
+          score,
+          scoreReasons,
+          blockedReasons,
+        ]
+      properties:
+        offeringId: { type: string }
+        courseCode: { type: string }
+        classCode: { type: string }
+        courseName: { type: string }
+        credits: { type: ["number", "null"] }
+        category: { type: string }
+        instructor: { type: string }
+        grade: { type: integer }
+        scheduleCodes:
+          type: array
+          items: { type: string }
+        meetings:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannedMeeting"
+        scheduleUnknown: { type: boolean }
+        unparsedScheduleCodes:
+          type: array
+          items: { type: string }
+        labels:
+          type: array
+          items: { type: string }
+        syllabusUrl: { type: string }
+        requirementTags:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequirementTag"
+        score:
+          type: number
+          description: Soft ordering only; it never decides whether a course is allowed
+        scoreReasons:
+          type: array
+          items: { type: string }
+        blockedReasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanWarningCode"
+          description: >-
+            Non-empty means the planner will not place it automatically. The
+            student can still add it, and the plan then carries the warning.
+    ExcludedCandidate:
+      type: object
+      required: [offeringId, courseCode, courseName, code, reason]
+      properties:
+        offeringId: { type: string }
+        courseCode: { type: string }
+        courseName: { type: string }
+        code:
+          type: string
+          enum:
+            [
+              ALREADY_COMPLETED,
+              IN_PROGRESS,
+              AVOIDED,
+              UNAVAILABLE_WEEKDAY,
+              UNAVAILABLE_SLOT,
+            ]
+        reason:
+          type: string
+          description: Answers "why was this course not recommended"
+    PlanCategoryGap:
+      type: object
+      required: [courseType, label, earned, required, remaining]
+      properties:
+        courseType: { type: string }
+        label: { type: string }
+        earned: { type: number }
+        required: { type: number }
+        remaining: { type: number }
+        note: { type: ["string", "null"] }
+    PlanCreditLimit:
+      type: object
+      required:
+        [
+          minCredits,
+          maxCredits,
+          overloadExtraCredits,
+          sourceSemester,
+          sourceDocumentId,
+        ]
+      properties:
+        minCredits: { type: number }
+        maxCredits: { type: number }
+        overloadExtraCredits:
+          type: number
+          description: >-
+            Requires qualification and approval. The server cannot see either,
+            so it is reported but never added to maxCredits.
+        sourceSemester: { type: string }
+        sourceDocumentId: { type: string }
+    CoursePlanGenerateInput:
+      type: object
+      required: [expectedVersion]
+      properties:
+        expectedVersion: { type: integer, minimum: 0 }
+        lockedOfferingIds:
+          type: array
+          items: { type: string }
+          description: Courses the student locked; re-planning must keep them
+    CoursePlanModifyInput:
+      type: object
+      required: [expectedVersion, selection]
+      properties:
+        expectedVersion: { type: integer, minimum: 0 }
+        label: { type: string }
+        strategy:
+          $ref: "#/components/schemas/PlanStrategy"
+        selection:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [offeringId]
+            properties:
+              offeringId: { type: string }
+              locked: { type: boolean }
+    CoursePlanSet:
+      type: object
+      required:
+        [
+          workspaceVersion,
+          planVersion,
+          plans,
+          candidates,
+          excluded,
+          categoryGaps,
+          creditTarget,
+          prerequisitesAvailable,
+          careerQuotaCredits,
+          rejected,
+        ]
+      properties:
+        workspaceVersion:
+          type: integer
+          description: Send this back as expectedVersion on the next write
+        planVersion: { type: integer }
+        plans:
+          type: array
+          items:
+            $ref: "#/components/schemas/StoredCoursePlan"
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/CandidateCourse"
+        excluded:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExcludedCandidate"
+        categoryGaps:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanCategoryGap"
+        creditLimit:
+          oneOf:
+            - $ref: "#/components/schemas/PlanCreditLimit"
+            - type: "null"
+        creditTarget:
+          type: object
+          required: [value, reason]
+          properties:
+            value: { type: number }
+            reason:
+              type: string
+              description: >-
+                Why this number. A clamped value is always explained, so the
+                student does not think their own entry was wrong.
+        prerequisitesAvailable:
+          type: boolean
+          description: >-
+            False means no reviewed prerequisite data exists, so every course is
+            marked as awaiting manual confirmation. It does not mean the courses
+            have no prerequisites.
+        careerQuotaCredits:
+          type: number
+          description: Credits Plan B reserves for the chosen direction; 0 when none picked
+        rejected:
+          type: array
+          description: >-
+            Plans dropped because validation failed. Normally empty; a non-empty
+            array means the selection and validation stages disagree, which is a
+            server bug rather than a student error.
+          items:
+            type: object
+            required: [strategy, label, blockingCodes]
+            properties:
+              strategy:
+                $ref: "#/components/schemas/PlanStrategy"
+              label: { type: string }
+              blockingCodes:
+                type: array
+                items: { type: string }
+    CourseOffering:
+      type: object
+      required:
+        [
+          id,
+          semester,
+          courseCode,
+          classCode,
+          courseName,
+          category,
+          grade,
+          scheduleCodes,
+          unparsedScheduleCodes,
+          labels,
+          instructor,
+          syllabusUrl,
+        ]
+      properties:
+        id: { type: string }
+        semester: { type: string }
+        courseCode: { type: string }
+        classCode: { type: string }
+        courseName: { type: string }
+        englishName: { type: string }
+        departmentAndGrade: { type: string }
+        grade: { type: integer }
+        category: { type: string }
+        credits: { type: ["number", "null"] }
+        teachingHours: { type: ["number", "null"] }
+        scheduleCodes:
+          type: array
+          items: { type: string }
+        unparsedScheduleCodes:
+          type: array
+          items: { type: string }
+        labels:
+          type: array
+          items: { type: string }
+        instructor: { type: string }
+        syllabusUrl: { type: string }
+    CourseCatalogStatus:
+      type: object
+      required:
+        [
+          semester,
+          fetchedAt,
+          importedAt,
+          offeringCount,
+          missingCreditCount,
+          ageDays,
+          stale,
+        ]
+      properties:
+        semester: { type: string }
+        fetchedAt: { type: string }
+        importedAt: { type: string }
+        sourceSha256: { type: string }
+        offeringCount: { type: integer }
+        missingCreditCount:
+          type: integer
+          description: >-
+            Offerings with no credit value. Above zero means total-credit
+            arithmetic cannot be guaranteed complete.
+        ageDays: { type: integer }
+        stale:
+          type: boolean
+          description: Past the freshness window; answers must say so
+    CourseOfferingList:
+      type: object
+      required: [semester, offerings]
+      properties:
+        semester: { type: string }
+        offerings:
+          type: array
+          items:
+            $ref: "#/components/schemas/CourseOffering"
+        status:
+          oneOf:
+            - $ref: "#/components/schemas/CourseCatalogStatus"
+            - type: "null"
     AgentRunInput:
       type: object
       required: [scenarioId, request, conversationId]

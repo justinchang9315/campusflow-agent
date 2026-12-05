@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetStudentRecordStatusQueryKey } from "@workspace/api-client-react";
 import { toast } from "sonner";
@@ -296,6 +297,26 @@ export function StudentRecordsDialog({ trigger }: { trigger?: ReactNode }) {
                   </p>
                 </div>
               </div>
+            </div>
+
+            {/*
+              進入專屬規劃頁的入口。
+              放在這裡而不是聊天頁的工具列，是因為它只有在摘要已確認之後
+              才有意義 —— 沒有摘要的規劃頁只能顯示「請先上傳」。
+            */}
+            <div className="rounded-xl border bg-card p-4">
+              <p className="text-sm font-medium">排這學期的課表</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                依你確認過的修課紀錄、畢業缺口與這個學期實際開課的課程，
+                由程式排出可比較、可修改的 Plan A／B／C。全程不呼叫語言模型，
+                也不會替你送出任何選課。
+              </p>
+              <Button asChild size="sm" className="mt-3">
+                <Link to={`/workspace/${status.workspaceId}`}>
+                  <Icons.calendar className="mr-1.5 h-3.5 w-3.5" />
+                  開始規劃選課
+                </Link>
+              </Button>
             </div>
 
             {status.summary.missingRequirements.length > 0 && (

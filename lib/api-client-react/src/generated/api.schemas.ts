@@ -261,6 +261,413 @@ export interface AgentWorkspaceCompleteInput {
   expectedVersion: number;
 }
 
+/**
+ * Development direction the student picked; see 11_18Agent.md section 8
+ */
+export type CareerGoal = typeof CareerGoal[keyof typeof CareerGoal];
+
+
+export const CareerGoal = {
+  software: 'software',
+  ai: 'ai',
+  communication: 'communication',
+  ic: 'ic',
+  embedded: 'embedded',
+  'graduate-school': 'graduate-school',
+  undecided: 'undecided',
+} as const;
+
+export type WorkloadPreference = typeof WorkloadPreference[keyof typeof WorkloadPreference];
+
+
+export const WorkloadPreference = {
+  light: 'light',
+  balanced: 'balanced',
+  heavy: 'heavy',
+} as const;
+
+/**
+ * Plan A / B / C. Strategies only change soft ordering and the credit target; none of them relaxes a hard constraint.
+ */
+export type PlanStrategy = typeof PlanStrategy[keyof typeof PlanStrategy];
+
+
+export const PlanStrategy = {
+  'graduation-first': 'graduation-first',
+  'career-balanced': 'career-balanced',
+  'lighter-load': 'lighter-load',
+} as const;
+
+export type PlanStatus = typeof PlanStatus[keyof typeof PlanStatus];
+
+
+export const PlanStatus = {
+  DRAFT: 'DRAFT',
+  CONFIRMED: 'CONFIRMED',
+  SUPERSEDED: 'SUPERSEDED',
+} as const;
+
+/**
+ * Why a course was recommended. Closed set so the UI can label it.
+ */
+export type RequirementTag = typeof RequirementTag[keyof typeof RequirementTag];
+
+
+export const RequirementTag = {
+  UNTAKEN_REQUIRED: 'UNTAKEN_REQUIRED',
+  AUDIT_FINDING: 'AUDIT_FINDING',
+  RETAKE_FAILED: 'RETAKE_FAILED',
+  RETAKE_WITHDRAWN: 'RETAKE_WITHDRAWN',
+  DEPT_REQUIRED: 'DEPT_REQUIRED',
+  REQUIRED_ELECTIVE: 'REQUIRED_ELECTIVE',
+  CATEGORY_GAP: 'CATEGORY_GAP',
+  CAREER_MATCH: 'CAREER_MATCH',
+  PROGRAM_LABEL: 'PROGRAM_LABEL',
+  STUDENT_PREFERRED: 'STUDENT_PREFERRED',
+  GRADE_MATCH: 'GRADE_MATCH',
+} as const;
+
+/**
+ * blocking means the plan cannot be confirmed. The set of blocking codes is defined server-side; the client must not infer it from the code name.
+ */
+export type PlanWarningSeverity = typeof PlanWarningSeverity[keyof typeof PlanWarningSeverity];
+
+
+export const PlanWarningSeverity = {
+  info: 'info',
+  warning: 'warning',
+  blocking: 'blocking',
+} as const;
+
+export type PlanWarningCode = typeof PlanWarningCode[keyof typeof PlanWarningCode];
+
+
+export const PlanWarningCode = {
+  SCHEDULE_CONFLICT: 'SCHEDULE_CONFLICT',
+  ABOVE_MAX_CREDITS: 'ABOVE_MAX_CREDITS',
+  ALREADY_COMPLETED: 'ALREADY_COMPLETED',
+  OFFERING_NOT_FOUND: 'OFFERING_NOT_FOUND',
+  SEMESTER_MISMATCH: 'SEMESTER_MISMATCH',
+  UNAVAILABLE_SLOT: 'UNAVAILABLE_SLOT',
+  AVOIDED_COURSE: 'AVOIDED_COURSE',
+  CREDITS_UNKNOWN: 'CREDITS_UNKNOWN',
+  PREREQUISITE_MISSING: 'PREREQUISITE_MISSING',
+  DUPLICATE_COURSE: 'DUPLICATE_COURSE',
+  BELOW_MIN_CREDITS: 'BELOW_MIN_CREDITS',
+  SCHEDULE_UNKNOWN: 'SCHEDULE_UNKNOWN',
+  SCHEDULE_UNPARSED: 'SCHEDULE_UNPARSED',
+  RULES_UNAVAILABLE: 'RULES_UNAVAILABLE',
+  GRADE_MISMATCH: 'GRADE_MISMATCH',
+  RECONCILIATION_MISMATCH: 'RECONCILIATION_MISMATCH',
+  CATALOG_STALE: 'CATALOG_STALE',
+  IN_PROGRESS_COURSE: 'IN_PROGRESS_COURSE',
+  CREDIT_LIMIT_SOURCE: 'CREDIT_LIMIT_SOURCE',
+  CATALOG_SCOPE: 'CATALOG_SCOPE',
+  MANUAL_CONFIRMATION: 'MANUAL_CONFIRMATION',
+} as const;
+
+export interface PlanningPreferencesInput {
+  /** e.g. 115-2 */
+  targetSemester: string;
+  /**
+     * The student's declared grade, never derived from the entry year. The official announcement states grade must be confirmed from current standing, because leave of absence, extended study and transfers all break the arithmetic.
+     * @minimum 1
+     * @maximum 8
+     */
+  currentGrade: number;
+  /**
+     * Null means decide from workloadPreference instead
+     * @nullable
+     */
+  desiredCredits?: number | null;
+  workloadPreference: WorkloadPreference;
+  careerGoals?: CareerGoal[];
+  /**
+     * @items.minimum 1
+     * @items.maximum 7
+     */
+  unavailableWeekdays?: number[];
+  /** Raw three-digit time codes, matched the same way clashes are */
+  unavailableSlots?: string[];
+  preferredCourseCodes?: string[];
+  avoidedCourseCodes?: string[];
+  /**
+     * Free text; never parsed into conditions by this endpoint
+     * @nullable
+     */
+  notes?: string | null;
+  /** @minimum 0 */
+  expectedVersion: number;
+}
+
+export interface PlanningPreferences {
+  workspaceId: string;
+  targetSemester: string;
+  currentGrade: number;
+  /** @nullable */
+  desiredCredits?: number | null;
+  workloadPreference: WorkloadPreference;
+  careerGoals: CareerGoal[];
+  unavailableWeekdays: number[];
+  unavailableSlots: string[];
+  preferredCourseCodes: string[];
+  avoidedCourseCodes: string[];
+  /** @nullable */
+  notes?: string | null;
+  updatedAt: string;
+  /**
+     * Form default derived from the entry year. A suggestion only; the stored value is always what the student declared.
+     * @nullable
+     */
+  suggestedGrade?: number | null;
+}
+
+export type PlanningPreferencesErrorsErrorsItem = {
+  field: string;
+  message: string;
+};
+
+export interface PlanningPreferencesErrors {
+  error: string;
+  errors: PlanningPreferencesErrorsErrorsItem[];
+}
+
+export interface PlannedMeeting {
+  /** 1 = Monday. Derived from the time code; claims no clock time. */
+  weekday: number;
+  period: number;
+  /** The site's original code. Clash detection compares this, not the derived weekday and period, so it stays exact even though the official period table is unconfirmed. */
+  rawCode: string;
+}
+
+export interface PlannedCourse {
+  offeringId: string;
+  courseCode: string;
+  classCode: string;
+  courseName: string;
+  /**
+     * Null when the official syllabus page gave none; never treated as 0
+     * @nullable
+     */
+  credits?: number | null;
+  category: string;
+  instructor: string;
+  grade: number;
+  scheduleCodes: string[];
+  meetings: PlannedMeeting[];
+  /** No time code at all (graduation project, internship). Excluded from clash detection, which has to be said rather than hidden. */
+  scheduleUnknown: boolean;
+  requirementTags: RequirementTag[];
+  /** Written by the planner from its own tags, not generated by a model. */
+  reason: string;
+  warnings: PlanWarningCode[];
+  locked: boolean;
+  syllabusUrl: string;
+}
+
+export interface PlanWarning {
+  code: PlanWarningCode;
+  severity: PlanWarningSeverity;
+  message: string;
+  courseCodes: string[];
+}
+
+export interface PlanSource {
+  /** Same citation ids the chat answers use, so the two agree */
+  id: string;
+  title: string;
+  effectiveYear: string;
+  /** @nullable */
+  url?: string | null;
+}
+
+export type CoursePlanValidation = {
+  /** True only when no blocking warning is present */
+  passed: boolean;
+  checkedAt: string;
+  /** Catalog hash plus the source semester of the credit limits, so an old plan can be told apart from one computed under new data. */
+  rulesVersion: string;
+};
+
+export interface CoursePlan {
+  planId: string;
+  workspaceId: string;
+  version: number;
+  targetSemester: string;
+  label: string;
+  strategy: PlanStrategy;
+  totalCredits: number;
+  courses: PlannedCourse[];
+  warnings: PlanWarning[];
+  /** What the planner could not determine. An empty array would not mean everything was verified, so it is never empty in practice. */
+  missingData: string[];
+  sources: PlanSource[];
+  validation: CoursePlanValidation;
+  createdAt: string;
+}
+
+export interface StoredCoursePlan {
+  plan: CoursePlan;
+  status: PlanStatus;
+  createdAt: string;
+  /** @nullable */
+  confirmedAt?: string | null;
+}
+
+export interface CandidateCourse {
+  offeringId: string;
+  courseCode: string;
+  classCode: string;
+  courseName: string;
+  /** @nullable */
+  credits?: number | null;
+  category: string;
+  instructor: string;
+  grade: number;
+  scheduleCodes: string[];
+  meetings: PlannedMeeting[];
+  scheduleUnknown: boolean;
+  unparsedScheduleCodes: string[];
+  labels: string[];
+  syllabusUrl: string;
+  requirementTags: RequirementTag[];
+  /** Soft ordering only; it never decides whether a course is allowed */
+  score: number;
+  scoreReasons: string[];
+  /** Non-empty means the planner will not place it automatically. The student can still add it, and the plan then carries the warning. */
+  blockedReasons: PlanWarningCode[];
+}
+
+export type ExcludedCandidateCode = typeof ExcludedCandidateCode[keyof typeof ExcludedCandidateCode];
+
+
+export const ExcludedCandidateCode = {
+  ALREADY_COMPLETED: 'ALREADY_COMPLETED',
+  IN_PROGRESS: 'IN_PROGRESS',
+  AVOIDED: 'AVOIDED',
+  UNAVAILABLE_WEEKDAY: 'UNAVAILABLE_WEEKDAY',
+  UNAVAILABLE_SLOT: 'UNAVAILABLE_SLOT',
+} as const;
+
+export interface ExcludedCandidate {
+  offeringId: string;
+  courseCode: string;
+  courseName: string;
+  code: ExcludedCandidateCode;
+  /** Answers "why was this course not recommended" */
+  reason: string;
+}
+
+export interface PlanCategoryGap {
+  courseType: string;
+  label: string;
+  earned: number;
+  required: number;
+  remaining: number;
+  /** @nullable */
+  note?: string | null;
+}
+
+export interface PlanCreditLimit {
+  minCredits: number;
+  maxCredits: number;
+  /** Requires qualification and approval. The server cannot see either, so it is reported but never added to maxCredits. */
+  overloadExtraCredits: number;
+  sourceSemester: string;
+  sourceDocumentId: string;
+}
+
+export interface CoursePlanGenerateInput {
+  /** @minimum 0 */
+  expectedVersion: number;
+  /** Courses the student locked; re-planning must keep them */
+  lockedOfferingIds?: string[];
+}
+
+export type CoursePlanModifyInputSelectionItem = {
+  offeringId: string;
+  locked?: boolean;
+};
+
+export interface CoursePlanModifyInput {
+  /** @minimum 0 */
+  expectedVersion: number;
+  label?: string;
+  strategy?: PlanStrategy;
+  /** @minItems 1 */
+  selection: CoursePlanModifyInputSelectionItem[];
+}
+
+export type CoursePlanSetCreditTarget = {
+  value: number;
+  /** Why this number. A clamped value is always explained, so the student does not think their own entry was wrong. */
+  reason: string;
+};
+
+export type CoursePlanSetRejectedItem = {
+  strategy: PlanStrategy;
+  label: string;
+  blockingCodes: string[];
+};
+
+export interface CoursePlanSet {
+  /** Send this back as expectedVersion on the next write */
+  workspaceVersion: number;
+  planVersion: number;
+  plans: StoredCoursePlan[];
+  candidates: CandidateCourse[];
+  excluded: ExcludedCandidate[];
+  categoryGaps: PlanCategoryGap[];
+  creditLimit?: PlanCreditLimit | null;
+  creditTarget: CoursePlanSetCreditTarget;
+  /** False means no reviewed prerequisite data exists, so every course is marked as awaiting manual confirmation. It does not mean the courses have no prerequisites. */
+  prerequisitesAvailable: boolean;
+  /** Credits Plan B reserves for the chosen direction; 0 when none picked */
+  careerQuotaCredits: number;
+  /** Plans dropped because validation failed. Normally empty; a non-empty array means the selection and validation stages disagree, which is a server bug rather than a student error. */
+  rejected: CoursePlanSetRejectedItem[];
+}
+
+export interface CourseOffering {
+  id: string;
+  semester: string;
+  courseCode: string;
+  classCode: string;
+  courseName: string;
+  englishName?: string;
+  departmentAndGrade?: string;
+  grade: number;
+  category: string;
+  /** @nullable */
+  credits?: number | null;
+  /** @nullable */
+  teachingHours?: number | null;
+  scheduleCodes: string[];
+  unparsedScheduleCodes: string[];
+  labels: string[];
+  instructor: string;
+  syllabusUrl: string;
+}
+
+export interface CourseCatalogStatus {
+  semester: string;
+  fetchedAt: string;
+  importedAt: string;
+  sourceSha256?: string;
+  offeringCount: number;
+  /** Offerings with no credit value. Above zero means total-credit arithmetic cannot be guaranteed complete. */
+  missingCreditCount: number;
+  ageDays: number;
+  /** Past the freshness window; answers must say so */
+  stale: boolean;
+}
+
+export interface CourseOfferingList {
+  semester: string;
+  offerings: CourseOffering[];
+  status?: CourseCatalogStatus | null;
+}
+
 export interface AgentRunInput {
   scenarioId: string;
   /** @minLength 1 */
@@ -468,4 +875,24 @@ export const ParseStudentRecordAllowExternalLlm = {
   true: 'true',
   false: 'false',
 } as const;
+
+export type ListCoursePlans200 = {
+  plans: StoredCoursePlan[];
+};
+
+export type ListCatalogSemesters200 = {
+  semesters: string[];
+};
+
+export type ListCourseOfferingsParams = {
+/**
+ * e.g. 115-2
+ */
+semester: string;
+/**
+ * @minimum 1
+ * @maximum 8
+ */
+grade?: number;
+};
 

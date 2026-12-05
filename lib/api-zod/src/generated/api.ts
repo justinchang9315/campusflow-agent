@@ -374,6 +374,565 @@ export const CompleteAgentWorkspaceResponse = zod.object({
 })
 
 
+/**
+ * Planning conditions the student confirmed (target semester, declared grade, credit target, blocked time slots). Not graduation data: it holds no grades and no course history. 404 when nothing has been saved yet.
+ */
+export const GetPlanningPreferencesParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const GetPlanningPreferencesResponse = zod.object({
+  "workspaceId": zod.string(),
+  "targetSemester": zod.string(),
+  "currentGrade": zod.number().int(),
+  "desiredCredits": zod.number().nullish(),
+  "workloadPreference": zod.enum(['light', 'balanced', 'heavy']),
+  "careerGoals": zod.array(zod.enum(['software', 'ai', 'communication', 'ic', 'embedded', 'graduate-school', 'undecided']).describe('Development direction the student picked; see 11_18Agent.md section 8')),
+  "unavailableWeekdays": zod.array(zod.number().int()),
+  "unavailableSlots": zod.array(zod.string()),
+  "preferredCourseCodes": zod.array(zod.string()),
+  "avoidedCourseCodes": zod.array(zod.string()),
+  "notes": zod.string().nullish(),
+  "updatedAt": zod.string(),
+  "suggestedGrade": zod.number().int().nullish().describe('Form default derived from the entry year. A suggestion only; the stored value is always what the student declared.')
+})
+
+
+/**
+ * Replaces the planning conditions. Input must already be structured: turning free text into conditions happens one layer up, and the result has to be shown to the student for confirmation before it reaches this endpoint (11_18Agent.md section 8 forbids silently rewriting them).
+ */
+export const SavePlanningPreferencesParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const savePlanningPreferencesBodyCurrentGradeMax = 8;
+
+export const savePlanningPreferencesBodyUnavailableWeekdaysItemMax = 7;
+
+export const savePlanningPreferencesBodyExpectedVersionMin = 0;
+
+
+
+export const SavePlanningPreferencesBody = zod.object({
+  "targetSemester": zod.string().describe('e.g. 115-2'),
+  "currentGrade": zod.number().int().min(1).max(savePlanningPreferencesBodyCurrentGradeMax).describe('The student\'s declared grade, never derived from the entry year. The official announcement states grade must be confirmed from current standing, because leave of absence, extended study and transfers all break the arithmetic.'),
+  "desiredCredits": zod.number().nullish().describe('Null means decide from workloadPreference instead'),
+  "workloadPreference": zod.enum(['light', 'balanced', 'heavy']),
+  "careerGoals": zod.array(zod.enum(['software', 'ai', 'communication', 'ic', 'embedded', 'graduate-school', 'undecided']).describe('Development direction the student picked; see 11_18Agent.md section 8')).optional(),
+  "unavailableWeekdays": zod.array(zod.number().int().min(1).max(savePlanningPreferencesBodyUnavailableWeekdaysItemMax)).optional(),
+  "unavailableSlots": zod.array(zod.string()).optional().describe('Raw three-digit time codes, matched the same way clashes are'),
+  "preferredCourseCodes": zod.array(zod.string()).optional(),
+  "avoidedCourseCodes": zod.array(zod.string()).optional(),
+  "notes": zod.string().nullish().describe('Free text; never parsed into conditions by this endpoint'),
+  "expectedVersion": zod.number().int().min(savePlanningPreferencesBodyExpectedVersionMin)
+})
+
+export const SavePlanningPreferencesResponse = zod.object({
+  "workspaceId": zod.string(),
+  "targetSemester": zod.string(),
+  "currentGrade": zod.number().int(),
+  "desiredCredits": zod.number().nullish(),
+  "workloadPreference": zod.enum(['light', 'balanced', 'heavy']),
+  "careerGoals": zod.array(zod.enum(['software', 'ai', 'communication', 'ic', 'embedded', 'graduate-school', 'undecided']).describe('Development direction the student picked; see 11_18Agent.md section 8')),
+  "unavailableWeekdays": zod.array(zod.number().int()),
+  "unavailableSlots": zod.array(zod.string()),
+  "preferredCourseCodes": zod.array(zod.string()),
+  "avoidedCourseCodes": zod.array(zod.string()),
+  "notes": zod.string().nullish(),
+  "updatedAt": zod.string(),
+  "suggestedGrade": zod.number().int().nullish().describe('Form default derived from the entry year. A suggestion only; the stored value is always what the student declared.')
+})
+
+
+/**
+ * Runs the deterministic planner. No model call: the timetable is computed from graduation gaps, the structured catalog and the student's conditions. Returns every plan that passed validation, plus the candidate list and the reasons courses were left out.
+ */
+export const GenerateCoursePlansParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const generateCoursePlansBodyExpectedVersionMin = 0;
+
+
+
+export const GenerateCoursePlansBody = zod.object({
+  "expectedVersion": zod.number().int().min(generateCoursePlansBodyExpectedVersionMin),
+  "lockedOfferingIds": zod.array(zod.string()).optional().describe('Courses the student locked; re-planning must keep them')
+})
+
+export const GenerateCoursePlansResponse = zod.object({
+  "workspaceVersion": zod.number().int().describe('Send this back as expectedVersion on the next write'),
+  "planVersion": zod.number().int(),
+  "plans": zod.array(zod.object({
+  "plan": zod.object({
+  "planId": zod.string(),
+  "workspaceId": zod.string(),
+  "version": zod.number().int(),
+  "targetSemester": zod.string(),
+  "label": zod.string(),
+  "strategy": zod.enum(['graduation-first', 'career-balanced', 'lighter-load']).describe('Plan A / B / C. Strategies only change soft ordering and the credit target; none of them relaxes a hard constraint.'),
+  "totalCredits": zod.number(),
+  "courses": zod.array(zod.object({
+  "offeringId": zod.string(),
+  "courseCode": zod.string(),
+  "classCode": zod.string(),
+  "courseName": zod.string(),
+  "credits": zod.number().nullish().describe('Null when the official syllabus page gave none; never treated as 0'),
+  "category": zod.string(),
+  "instructor": zod.string(),
+  "grade": zod.number().int(),
+  "scheduleCodes": zod.array(zod.string()),
+  "meetings": zod.array(zod.object({
+  "weekday": zod.number().int().describe('1 = Monday. Derived from the time code; claims no clock time.'),
+  "period": zod.number().int(),
+  "rawCode": zod.string().describe('The site\'s original code. Clash detection compares this, not the derived weekday and period, so it stays exact even though the official period table is unconfirmed.')
+})),
+  "scheduleUnknown": zod.boolean().describe('No time code at all (graduation project, internship). Excluded from clash detection, which has to be said rather than hidden.'),
+  "requirementTags": zod.array(zod.enum(['UNTAKEN_REQUIRED', 'AUDIT_FINDING', 'RETAKE_FAILED', 'RETAKE_WITHDRAWN', 'DEPT_REQUIRED', 'REQUIRED_ELECTIVE', 'CATEGORY_GAP', 'CAREER_MATCH', 'PROGRAM_LABEL', 'STUDENT_PREFERRED', 'GRADE_MATCH']).describe('Why a course was recommended. Closed set so the UI can label it.')),
+  "reason": zod.string().describe('Written by the planner from its own tags, not generated by a model.'),
+  "warnings": zod.array(zod.enum(['SCHEDULE_CONFLICT', 'ABOVE_MAX_CREDITS', 'ALREADY_COMPLETED', 'OFFERING_NOT_FOUND', 'SEMESTER_MISMATCH', 'UNAVAILABLE_SLOT', 'AVOIDED_COURSE', 'CREDITS_UNKNOWN', 'PREREQUISITE_MISSING', 'DUPLICATE_COURSE', 'BELOW_MIN_CREDITS', 'SCHEDULE_UNKNOWN', 'SCHEDULE_UNPARSED', 'RULES_UNAVAILABLE', 'GRADE_MISMATCH', 'RECONCILIATION_MISMATCH', 'CATALOG_STALE', 'IN_PROGRESS_COURSE', 'CREDIT_LIMIT_SOURCE', 'CATALOG_SCOPE', 'MANUAL_CONFIRMATION'])),
+  "locked": zod.boolean(),
+  "syllabusUrl": zod.string()
+})),
+  "warnings": zod.array(zod.object({
+  "code": zod.enum(['SCHEDULE_CONFLICT', 'ABOVE_MAX_CREDITS', 'ALREADY_COMPLETED', 'OFFERING_NOT_FOUND', 'SEMESTER_MISMATCH', 'UNAVAILABLE_SLOT', 'AVOIDED_COURSE', 'CREDITS_UNKNOWN', 'PREREQUISITE_MISSING', 'DUPLICATE_COURSE', 'BELOW_MIN_CREDITS', 'SCHEDULE_UNKNOWN', 'SCHEDULE_UNPARSED', 'RULES_UNAVAILABLE', 'GRADE_MISMATCH', 'RECONCILIATION_MISMATCH', 'CATALOG_STALE', 'IN_PROGRESS_COURSE', 'CREDIT_LIMIT_SOURCE', 'CATALOG_SCOPE', 'MANUAL_CONFIRMATION']),
+  "severity": zod.enum(['info', 'warning', 'blocking']).describe('blocking means the plan cannot be confirmed. The set of blocking codes is defined server-side; the client must not infer it from the code name.'),
+  "message": zod.string(),
+  "courseCodes": zod.array(zod.string())
+})),
+  "missingData": zod.array(zod.string()).describe('What the planner could not determine. An empty array would not mean everything was verified, so it is never empty in practice.'),
+  "sources": zod.array(zod.object({
+  "id": zod.string().describe('Same citation ids the chat answers use, so the two agree'),
+  "title": zod.string(),
+  "effectiveYear": zod.string(),
+  "url": zod.string().nullish()
+})),
+  "validation": zod.object({
+  "passed": zod.boolean().describe('True only when no blocking warning is present'),
+  "checkedAt": zod.string(),
+  "rulesVersion": zod.string().describe('Catalog hash plus the source semester of the credit limits, so an old plan can be told apart from one computed under new data.')
+}),
+  "createdAt": zod.string()
+}),
+  "status": zod.enum(['DRAFT', 'CONFIRMED', 'SUPERSEDED']),
+  "createdAt": zod.string(),
+  "confirmedAt": zod.string().nullish()
+})),
+  "candidates": zod.array(zod.object({
+  "offeringId": zod.string(),
+  "courseCode": zod.string(),
+  "classCode": zod.string(),
+  "courseName": zod.string(),
+  "credits": zod.number().nullish(),
+  "category": zod.string(),
+  "instructor": zod.string(),
+  "grade": zod.number().int(),
+  "scheduleCodes": zod.array(zod.string()),
+  "meetings": zod.array(zod.object({
+  "weekday": zod.number().int().describe('1 = Monday. Derived from the time code; claims no clock time.'),
+  "period": zod.number().int(),
+  "rawCode": zod.string().describe('The site\'s original code. Clash detection compares this, not the derived weekday and period, so it stays exact even though the official period table is unconfirmed.')
+})),
+  "scheduleUnknown": zod.boolean(),
+  "unparsedScheduleCodes": zod.array(zod.string()),
+  "labels": zod.array(zod.string()),
+  "syllabusUrl": zod.string(),
+  "requirementTags": zod.array(zod.enum(['UNTAKEN_REQUIRED', 'AUDIT_FINDING', 'RETAKE_FAILED', 'RETAKE_WITHDRAWN', 'DEPT_REQUIRED', 'REQUIRED_ELECTIVE', 'CATEGORY_GAP', 'CAREER_MATCH', 'PROGRAM_LABEL', 'STUDENT_PREFERRED', 'GRADE_MATCH']).describe('Why a course was recommended. Closed set so the UI can label it.')),
+  "score": zod.number().describe('Soft ordering only; it never decides whether a course is allowed'),
+  "scoreReasons": zod.array(zod.string()),
+  "blockedReasons": zod.array(zod.enum(['SCHEDULE_CONFLICT', 'ABOVE_MAX_CREDITS', 'ALREADY_COMPLETED', 'OFFERING_NOT_FOUND', 'SEMESTER_MISMATCH', 'UNAVAILABLE_SLOT', 'AVOIDED_COURSE', 'CREDITS_UNKNOWN', 'PREREQUISITE_MISSING', 'DUPLICATE_COURSE', 'BELOW_MIN_CREDITS', 'SCHEDULE_UNKNOWN', 'SCHEDULE_UNPARSED', 'RULES_UNAVAILABLE', 'GRADE_MISMATCH', 'RECONCILIATION_MISMATCH', 'CATALOG_STALE', 'IN_PROGRESS_COURSE', 'CREDIT_LIMIT_SOURCE', 'CATALOG_SCOPE', 'MANUAL_CONFIRMATION'])).describe('Non-empty means the planner will not place it automatically. The student can still add it, and the plan then carries the warning.')
+})),
+  "excluded": zod.array(zod.object({
+  "offeringId": zod.string(),
+  "courseCode": zod.string(),
+  "courseName": zod.string(),
+  "code": zod.enum(['ALREADY_COMPLETED', 'IN_PROGRESS', 'AVOIDED', 'UNAVAILABLE_WEEKDAY', 'UNAVAILABLE_SLOT']),
+  "reason": zod.string().describe('Answers "why was this course not recommended"')
+})),
+  "categoryGaps": zod.array(zod.object({
+  "courseType": zod.string(),
+  "label": zod.string(),
+  "earned": zod.number(),
+  "required": zod.number(),
+  "remaining": zod.number(),
+  "note": zod.string().nullish()
+})),
+  "creditLimit": zod.union([zod.object({
+  "minCredits": zod.number(),
+  "maxCredits": zod.number(),
+  "overloadExtraCredits": zod.number().describe('Requires qualification and approval. The server cannot see either, so it is reported but never added to maxCredits.'),
+  "sourceSemester": zod.string(),
+  "sourceDocumentId": zod.string()
+}),zod.null()]).optional(),
+  "creditTarget": zod.object({
+  "value": zod.number(),
+  "reason": zod.string().describe('Why this number. A clamped value is always explained, so the student does not think their own entry was wrong.')
+}),
+  "prerequisitesAvailable": zod.boolean().describe('False means no reviewed prerequisite data exists, so every course is marked as awaiting manual confirmation. It does not mean the courses have no prerequisites.'),
+  "careerQuotaCredits": zod.number().describe('Credits Plan B reserves for the chosen direction; 0 when none picked'),
+  "rejected": zod.array(zod.object({
+  "strategy": zod.enum(['graduation-first', 'career-balanced', 'lighter-load']).describe('Plan A / B / C. Strategies only change soft ordering and the credit target; none of them relaxes a hard constraint.'),
+  "label": zod.string(),
+  "blockingCodes": zod.array(zod.string())
+})).describe('Plans dropped because validation failed. Normally empty; a non-empty array means the selection and validation stages disagree, which is a server bug rather than a student error.')
+})
+
+
+export const ListCoursePlansParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const ListCoursePlansResponse = zod.object({
+  "plans": zod.array(zod.object({
+  "plan": zod.object({
+  "planId": zod.string(),
+  "workspaceId": zod.string(),
+  "version": zod.number().int(),
+  "targetSemester": zod.string(),
+  "label": zod.string(),
+  "strategy": zod.enum(['graduation-first', 'career-balanced', 'lighter-load']).describe('Plan A / B / C. Strategies only change soft ordering and the credit target; none of them relaxes a hard constraint.'),
+  "totalCredits": zod.number(),
+  "courses": zod.array(zod.object({
+  "offeringId": zod.string(),
+  "courseCode": zod.string(),
+  "classCode": zod.string(),
+  "courseName": zod.string(),
+  "credits": zod.number().nullish().describe('Null when the official syllabus page gave none; never treated as 0'),
+  "category": zod.string(),
+  "instructor": zod.string(),
+  "grade": zod.number().int(),
+  "scheduleCodes": zod.array(zod.string()),
+  "meetings": zod.array(zod.object({
+  "weekday": zod.number().int().describe('1 = Monday. Derived from the time code; claims no clock time.'),
+  "period": zod.number().int(),
+  "rawCode": zod.string().describe('The site\'s original code. Clash detection compares this, not the derived weekday and period, so it stays exact even though the official period table is unconfirmed.')
+})),
+  "scheduleUnknown": zod.boolean().describe('No time code at all (graduation project, internship). Excluded from clash detection, which has to be said rather than hidden.'),
+  "requirementTags": zod.array(zod.enum(['UNTAKEN_REQUIRED', 'AUDIT_FINDING', 'RETAKE_FAILED', 'RETAKE_WITHDRAWN', 'DEPT_REQUIRED', 'REQUIRED_ELECTIVE', 'CATEGORY_GAP', 'CAREER_MATCH', 'PROGRAM_LABEL', 'STUDENT_PREFERRED', 'GRADE_MATCH']).describe('Why a course was recommended. Closed set so the UI can label it.')),
+  "reason": zod.string().describe('Written by the planner from its own tags, not generated by a model.'),
+  "warnings": zod.array(zod.enum(['SCHEDULE_CONFLICT', 'ABOVE_MAX_CREDITS', 'ALREADY_COMPLETED', 'OFFERING_NOT_FOUND', 'SEMESTER_MISMATCH', 'UNAVAILABLE_SLOT', 'AVOIDED_COURSE', 'CREDITS_UNKNOWN', 'PREREQUISITE_MISSING', 'DUPLICATE_COURSE', 'BELOW_MIN_CREDITS', 'SCHEDULE_UNKNOWN', 'SCHEDULE_UNPARSED', 'RULES_UNAVAILABLE', 'GRADE_MISMATCH', 'RECONCILIATION_MISMATCH', 'CATALOG_STALE', 'IN_PROGRESS_COURSE', 'CREDIT_LIMIT_SOURCE', 'CATALOG_SCOPE', 'MANUAL_CONFIRMATION'])),
+  "locked": zod.boolean(),
+  "syllabusUrl": zod.string()
+})),
+  "warnings": zod.array(zod.object({
+  "code": zod.enum(['SCHEDULE_CONFLICT', 'ABOVE_MAX_CREDITS', 'ALREADY_COMPLETED', 'OFFERING_NOT_FOUND', 'SEMESTER_MISMATCH', 'UNAVAILABLE_SLOT', 'AVOIDED_COURSE', 'CREDITS_UNKNOWN', 'PREREQUISITE_MISSING', 'DUPLICATE_COURSE', 'BELOW_MIN_CREDITS', 'SCHEDULE_UNKNOWN', 'SCHEDULE_UNPARSED', 'RULES_UNAVAILABLE', 'GRADE_MISMATCH', 'RECONCILIATION_MISMATCH', 'CATALOG_STALE', 'IN_PROGRESS_COURSE', 'CREDIT_LIMIT_SOURCE', 'CATALOG_SCOPE', 'MANUAL_CONFIRMATION']),
+  "severity": zod.enum(['info', 'warning', 'blocking']).describe('blocking means the plan cannot be confirmed. The set of blocking codes is defined server-side; the client must not infer it from the code name.'),
+  "message": zod.string(),
+  "courseCodes": zod.array(zod.string())
+})),
+  "missingData": zod.array(zod.string()).describe('What the planner could not determine. An empty array would not mean everything was verified, so it is never empty in practice.'),
+  "sources": zod.array(zod.object({
+  "id": zod.string().describe('Same citation ids the chat answers use, so the two agree'),
+  "title": zod.string(),
+  "effectiveYear": zod.string(),
+  "url": zod.string().nullish()
+})),
+  "validation": zod.object({
+  "passed": zod.boolean().describe('True only when no blocking warning is present'),
+  "checkedAt": zod.string(),
+  "rulesVersion": zod.string().describe('Catalog hash plus the source semester of the credit limits, so an old plan can be told apart from one computed under new data.')
+}),
+  "createdAt": zod.string()
+}),
+  "status": zod.enum(['DRAFT', 'CONFIRMED', 'SUPERSEDED']),
+  "createdAt": zod.string(),
+  "confirmedAt": zod.string().nullish()
+}))
+})
+
+
+export const GetCoursePlanParams = zod.object({
+  "id": zod.coerce.string().uuid(),
+  "planId": zod.coerce.string().uuid()
+})
+
+export const GetCoursePlanResponse = zod.object({
+  "plan": zod.object({
+  "planId": zod.string(),
+  "workspaceId": zod.string(),
+  "version": zod.number().int(),
+  "targetSemester": zod.string(),
+  "label": zod.string(),
+  "strategy": zod.enum(['graduation-first', 'career-balanced', 'lighter-load']).describe('Plan A / B / C. Strategies only change soft ordering and the credit target; none of them relaxes a hard constraint.'),
+  "totalCredits": zod.number(),
+  "courses": zod.array(zod.object({
+  "offeringId": zod.string(),
+  "courseCode": zod.string(),
+  "classCode": zod.string(),
+  "courseName": zod.string(),
+  "credits": zod.number().nullish().describe('Null when the official syllabus page gave none; never treated as 0'),
+  "category": zod.string(),
+  "instructor": zod.string(),
+  "grade": zod.number().int(),
+  "scheduleCodes": zod.array(zod.string()),
+  "meetings": zod.array(zod.object({
+  "weekday": zod.number().int().describe('1 = Monday. Derived from the time code; claims no clock time.'),
+  "period": zod.number().int(),
+  "rawCode": zod.string().describe('The site\'s original code. Clash detection compares this, not the derived weekday and period, so it stays exact even though the official period table is unconfirmed.')
+})),
+  "scheduleUnknown": zod.boolean().describe('No time code at all (graduation project, internship). Excluded from clash detection, which has to be said rather than hidden.'),
+  "requirementTags": zod.array(zod.enum(['UNTAKEN_REQUIRED', 'AUDIT_FINDING', 'RETAKE_FAILED', 'RETAKE_WITHDRAWN', 'DEPT_REQUIRED', 'REQUIRED_ELECTIVE', 'CATEGORY_GAP', 'CAREER_MATCH', 'PROGRAM_LABEL', 'STUDENT_PREFERRED', 'GRADE_MATCH']).describe('Why a course was recommended. Closed set so the UI can label it.')),
+  "reason": zod.string().describe('Written by the planner from its own tags, not generated by a model.'),
+  "warnings": zod.array(zod.enum(['SCHEDULE_CONFLICT', 'ABOVE_MAX_CREDITS', 'ALREADY_COMPLETED', 'OFFERING_NOT_FOUND', 'SEMESTER_MISMATCH', 'UNAVAILABLE_SLOT', 'AVOIDED_COURSE', 'CREDITS_UNKNOWN', 'PREREQUISITE_MISSING', 'DUPLICATE_COURSE', 'BELOW_MIN_CREDITS', 'SCHEDULE_UNKNOWN', 'SCHEDULE_UNPARSED', 'RULES_UNAVAILABLE', 'GRADE_MISMATCH', 'RECONCILIATION_MISMATCH', 'CATALOG_STALE', 'IN_PROGRESS_COURSE', 'CREDIT_LIMIT_SOURCE', 'CATALOG_SCOPE', 'MANUAL_CONFIRMATION'])),
+  "locked": zod.boolean(),
+  "syllabusUrl": zod.string()
+})),
+  "warnings": zod.array(zod.object({
+  "code": zod.enum(['SCHEDULE_CONFLICT', 'ABOVE_MAX_CREDITS', 'ALREADY_COMPLETED', 'OFFERING_NOT_FOUND', 'SEMESTER_MISMATCH', 'UNAVAILABLE_SLOT', 'AVOIDED_COURSE', 'CREDITS_UNKNOWN', 'PREREQUISITE_MISSING', 'DUPLICATE_COURSE', 'BELOW_MIN_CREDITS', 'SCHEDULE_UNKNOWN', 'SCHEDULE_UNPARSED', 'RULES_UNAVAILABLE', 'GRADE_MISMATCH', 'RECONCILIATION_MISMATCH', 'CATALOG_STALE', 'IN_PROGRESS_COURSE', 'CREDIT_LIMIT_SOURCE', 'CATALOG_SCOPE', 'MANUAL_CONFIRMATION']),
+  "severity": zod.enum(['info', 'warning', 'blocking']).describe('blocking means the plan cannot be confirmed. The set of blocking codes is defined server-side; the client must not infer it from the code name.'),
+  "message": zod.string(),
+  "courseCodes": zod.array(zod.string())
+})),
+  "missingData": zod.array(zod.string()).describe('What the planner could not determine. An empty array would not mean everything was verified, so it is never empty in practice.'),
+  "sources": zod.array(zod.object({
+  "id": zod.string().describe('Same citation ids the chat answers use, so the two agree'),
+  "title": zod.string(),
+  "effectiveYear": zod.string(),
+  "url": zod.string().nullish()
+})),
+  "validation": zod.object({
+  "passed": zod.boolean().describe('True only when no blocking warning is present'),
+  "checkedAt": zod.string(),
+  "rulesVersion": zod.string().describe('Catalog hash plus the source semester of the credit limits, so an old plan can be told apart from one computed under new data.')
+}),
+  "createdAt": zod.string()
+}),
+  "status": zod.enum(['DRAFT', 'CONFIRMED', 'SUPERSEDED']),
+  "createdAt": zod.string(),
+  "confirmedAt": zod.string().nullish()
+})
+
+
+/**
+ * Re-validates a selection the student edited (removed, locked, or added a course). Input carries only offeringId and locked; course name, credits, class and meeting times are always re-read from the catalog, so a client cannot inject a course that does not exist. Validation failures are returned rather than corrected: which of two clashing courses to drop is the student's call.
+ */
+export const ModifyCoursePlanParams = zod.object({
+  "id": zod.coerce.string().uuid(),
+  "planId": zod.coerce.string().uuid()
+})
+
+export const modifyCoursePlanBodyExpectedVersionMin = 0;
+
+
+
+
+export const ModifyCoursePlanBody = zod.object({
+  "expectedVersion": zod.number().int().min(modifyCoursePlanBodyExpectedVersionMin),
+  "label": zod.string().optional(),
+  "strategy": zod.enum(['graduation-first', 'career-balanced', 'lighter-load']).optional().describe('Plan A / B / C. Strategies only change soft ordering and the credit target; none of them relaxes a hard constraint.'),
+  "selection": zod.array(zod.object({
+  "offeringId": zod.string(),
+  "locked": zod.boolean().optional()
+})).min(1)
+})
+
+export const ModifyCoursePlanResponse = zod.object({
+  "plan": zod.object({
+  "planId": zod.string(),
+  "workspaceId": zod.string(),
+  "version": zod.number().int(),
+  "targetSemester": zod.string(),
+  "label": zod.string(),
+  "strategy": zod.enum(['graduation-first', 'career-balanced', 'lighter-load']).describe('Plan A / B / C. Strategies only change soft ordering and the credit target; none of them relaxes a hard constraint.'),
+  "totalCredits": zod.number(),
+  "courses": zod.array(zod.object({
+  "offeringId": zod.string(),
+  "courseCode": zod.string(),
+  "classCode": zod.string(),
+  "courseName": zod.string(),
+  "credits": zod.number().nullish().describe('Null when the official syllabus page gave none; never treated as 0'),
+  "category": zod.string(),
+  "instructor": zod.string(),
+  "grade": zod.number().int(),
+  "scheduleCodes": zod.array(zod.string()),
+  "meetings": zod.array(zod.object({
+  "weekday": zod.number().int().describe('1 = Monday. Derived from the time code; claims no clock time.'),
+  "period": zod.number().int(),
+  "rawCode": zod.string().describe('The site\'s original code. Clash detection compares this, not the derived weekday and period, so it stays exact even though the official period table is unconfirmed.')
+})),
+  "scheduleUnknown": zod.boolean().describe('No time code at all (graduation project, internship). Excluded from clash detection, which has to be said rather than hidden.'),
+  "requirementTags": zod.array(zod.enum(['UNTAKEN_REQUIRED', 'AUDIT_FINDING', 'RETAKE_FAILED', 'RETAKE_WITHDRAWN', 'DEPT_REQUIRED', 'REQUIRED_ELECTIVE', 'CATEGORY_GAP', 'CAREER_MATCH', 'PROGRAM_LABEL', 'STUDENT_PREFERRED', 'GRADE_MATCH']).describe('Why a course was recommended. Closed set so the UI can label it.')),
+  "reason": zod.string().describe('Written by the planner from its own tags, not generated by a model.'),
+  "warnings": zod.array(zod.enum(['SCHEDULE_CONFLICT', 'ABOVE_MAX_CREDITS', 'ALREADY_COMPLETED', 'OFFERING_NOT_FOUND', 'SEMESTER_MISMATCH', 'UNAVAILABLE_SLOT', 'AVOIDED_COURSE', 'CREDITS_UNKNOWN', 'PREREQUISITE_MISSING', 'DUPLICATE_COURSE', 'BELOW_MIN_CREDITS', 'SCHEDULE_UNKNOWN', 'SCHEDULE_UNPARSED', 'RULES_UNAVAILABLE', 'GRADE_MISMATCH', 'RECONCILIATION_MISMATCH', 'CATALOG_STALE', 'IN_PROGRESS_COURSE', 'CREDIT_LIMIT_SOURCE', 'CATALOG_SCOPE', 'MANUAL_CONFIRMATION'])),
+  "locked": zod.boolean(),
+  "syllabusUrl": zod.string()
+})),
+  "warnings": zod.array(zod.object({
+  "code": zod.enum(['SCHEDULE_CONFLICT', 'ABOVE_MAX_CREDITS', 'ALREADY_COMPLETED', 'OFFERING_NOT_FOUND', 'SEMESTER_MISMATCH', 'UNAVAILABLE_SLOT', 'AVOIDED_COURSE', 'CREDITS_UNKNOWN', 'PREREQUISITE_MISSING', 'DUPLICATE_COURSE', 'BELOW_MIN_CREDITS', 'SCHEDULE_UNKNOWN', 'SCHEDULE_UNPARSED', 'RULES_UNAVAILABLE', 'GRADE_MISMATCH', 'RECONCILIATION_MISMATCH', 'CATALOG_STALE', 'IN_PROGRESS_COURSE', 'CREDIT_LIMIT_SOURCE', 'CATALOG_SCOPE', 'MANUAL_CONFIRMATION']),
+  "severity": zod.enum(['info', 'warning', 'blocking']).describe('blocking means the plan cannot be confirmed. The set of blocking codes is defined server-side; the client must not infer it from the code name.'),
+  "message": zod.string(),
+  "courseCodes": zod.array(zod.string())
+})),
+  "missingData": zod.array(zod.string()).describe('What the planner could not determine. An empty array would not mean everything was verified, so it is never empty in practice.'),
+  "sources": zod.array(zod.object({
+  "id": zod.string().describe('Same citation ids the chat answers use, so the two agree'),
+  "title": zod.string(),
+  "effectiveYear": zod.string(),
+  "url": zod.string().nullish()
+})),
+  "validation": zod.object({
+  "passed": zod.boolean().describe('True only when no blocking warning is present'),
+  "checkedAt": zod.string(),
+  "rulesVersion": zod.string().describe('Catalog hash plus the source semester of the credit limits, so an old plan can be told apart from one computed under new data.')
+}),
+  "createdAt": zod.string()
+}),
+  "status": zod.enum(['DRAFT', 'CONFIRMED', 'SUPERSEDED']),
+  "createdAt": zod.string(),
+  "confirmedAt": zod.string().nullish()
+})
+
+
+/**
+ * Marks a plan as the one the student settled on. Refused when the plan did not pass validation; the disabled state of the button in the UI is display only, not authorisation. Confirming does not register any courses with the university.
+ */
+export const ConfirmCoursePlanParams = zod.object({
+  "id": zod.coerce.string().uuid(),
+  "planId": zod.coerce.string().uuid()
+})
+
+export const confirmCoursePlanBodyExpectedVersionMin = 0;
+
+
+
+export const ConfirmCoursePlanBody = zod.object({
+  "expectedVersion": zod.number().int().min(confirmCoursePlanBodyExpectedVersionMin)
+})
+
+export const ConfirmCoursePlanResponse = zod.object({
+  "plan": zod.object({
+  "planId": zod.string(),
+  "workspaceId": zod.string(),
+  "version": zod.number().int(),
+  "targetSemester": zod.string(),
+  "label": zod.string(),
+  "strategy": zod.enum(['graduation-first', 'career-balanced', 'lighter-load']).describe('Plan A / B / C. Strategies only change soft ordering and the credit target; none of them relaxes a hard constraint.'),
+  "totalCredits": zod.number(),
+  "courses": zod.array(zod.object({
+  "offeringId": zod.string(),
+  "courseCode": zod.string(),
+  "classCode": zod.string(),
+  "courseName": zod.string(),
+  "credits": zod.number().nullish().describe('Null when the official syllabus page gave none; never treated as 0'),
+  "category": zod.string(),
+  "instructor": zod.string(),
+  "grade": zod.number().int(),
+  "scheduleCodes": zod.array(zod.string()),
+  "meetings": zod.array(zod.object({
+  "weekday": zod.number().int().describe('1 = Monday. Derived from the time code; claims no clock time.'),
+  "period": zod.number().int(),
+  "rawCode": zod.string().describe('The site\'s original code. Clash detection compares this, not the derived weekday and period, so it stays exact even though the official period table is unconfirmed.')
+})),
+  "scheduleUnknown": zod.boolean().describe('No time code at all (graduation project, internship). Excluded from clash detection, which has to be said rather than hidden.'),
+  "requirementTags": zod.array(zod.enum(['UNTAKEN_REQUIRED', 'AUDIT_FINDING', 'RETAKE_FAILED', 'RETAKE_WITHDRAWN', 'DEPT_REQUIRED', 'REQUIRED_ELECTIVE', 'CATEGORY_GAP', 'CAREER_MATCH', 'PROGRAM_LABEL', 'STUDENT_PREFERRED', 'GRADE_MATCH']).describe('Why a course was recommended. Closed set so the UI can label it.')),
+  "reason": zod.string().describe('Written by the planner from its own tags, not generated by a model.'),
+  "warnings": zod.array(zod.enum(['SCHEDULE_CONFLICT', 'ABOVE_MAX_CREDITS', 'ALREADY_COMPLETED', 'OFFERING_NOT_FOUND', 'SEMESTER_MISMATCH', 'UNAVAILABLE_SLOT', 'AVOIDED_COURSE', 'CREDITS_UNKNOWN', 'PREREQUISITE_MISSING', 'DUPLICATE_COURSE', 'BELOW_MIN_CREDITS', 'SCHEDULE_UNKNOWN', 'SCHEDULE_UNPARSED', 'RULES_UNAVAILABLE', 'GRADE_MISMATCH', 'RECONCILIATION_MISMATCH', 'CATALOG_STALE', 'IN_PROGRESS_COURSE', 'CREDIT_LIMIT_SOURCE', 'CATALOG_SCOPE', 'MANUAL_CONFIRMATION'])),
+  "locked": zod.boolean(),
+  "syllabusUrl": zod.string()
+})),
+  "warnings": zod.array(zod.object({
+  "code": zod.enum(['SCHEDULE_CONFLICT', 'ABOVE_MAX_CREDITS', 'ALREADY_COMPLETED', 'OFFERING_NOT_FOUND', 'SEMESTER_MISMATCH', 'UNAVAILABLE_SLOT', 'AVOIDED_COURSE', 'CREDITS_UNKNOWN', 'PREREQUISITE_MISSING', 'DUPLICATE_COURSE', 'BELOW_MIN_CREDITS', 'SCHEDULE_UNKNOWN', 'SCHEDULE_UNPARSED', 'RULES_UNAVAILABLE', 'GRADE_MISMATCH', 'RECONCILIATION_MISMATCH', 'CATALOG_STALE', 'IN_PROGRESS_COURSE', 'CREDIT_LIMIT_SOURCE', 'CATALOG_SCOPE', 'MANUAL_CONFIRMATION']),
+  "severity": zod.enum(['info', 'warning', 'blocking']).describe('blocking means the plan cannot be confirmed. The set of blocking codes is defined server-side; the client must not infer it from the code name.'),
+  "message": zod.string(),
+  "courseCodes": zod.array(zod.string())
+})),
+  "missingData": zod.array(zod.string()).describe('What the planner could not determine. An empty array would not mean everything was verified, so it is never empty in practice.'),
+  "sources": zod.array(zod.object({
+  "id": zod.string().describe('Same citation ids the chat answers use, so the two agree'),
+  "title": zod.string(),
+  "effectiveYear": zod.string(),
+  "url": zod.string().nullish()
+})),
+  "validation": zod.object({
+  "passed": zod.boolean().describe('True only when no blocking warning is present'),
+  "checkedAt": zod.string(),
+  "rulesVersion": zod.string().describe('Catalog hash plus the source semester of the credit limits, so an old plan can be told apart from one computed under new data.')
+}),
+  "createdAt": zod.string()
+}),
+  "status": zod.enum(['DRAFT', 'CONFIRMED', 'SUPERSEDED']),
+  "createdAt": zod.string(),
+  "confirmedAt": zod.string().nullish()
+})
+
+
+/**
+ * Semesters that have a structured catalog imported. The planning form needs this: offering a semester with no catalog would produce an empty timetable with no explanation of why.
+ */
+export const ListCatalogSemestersResponse = zod.object({
+  "semesters": zod.array(zod.string())
+})
+
+
+/**
+ * Public course catalog for one semester. Mirrors the university's public query page: meeting times stay as raw codes, there is no enrolment cap, and credits are null when the official syllabus page did not give one. No private data, but still requires sign-in.
+ */
+export const listCourseOfferingsQueryGradeMax = 8;
+
+
+
+export const ListCourseOfferingsQueryParams = zod.object({
+  "semester": zod.coerce.string().describe('e.g. 115-2'),
+  "grade": zod.coerce.number().int().min(1).max(listCourseOfferingsQueryGradeMax).optional()
+})
+
+export const ListCourseOfferingsResponse = zod.object({
+  "semester": zod.string(),
+  "offerings": zod.array(zod.object({
+  "id": zod.string(),
+  "semester": zod.string(),
+  "courseCode": zod.string(),
+  "classCode": zod.string(),
+  "courseName": zod.string(),
+  "englishName": zod.string().optional(),
+  "departmentAndGrade": zod.string().optional(),
+  "grade": zod.number().int(),
+  "category": zod.string(),
+  "credits": zod.number().nullish(),
+  "teachingHours": zod.number().nullish(),
+  "scheduleCodes": zod.array(zod.string()),
+  "unparsedScheduleCodes": zod.array(zod.string()),
+  "labels": zod.array(zod.string()),
+  "instructor": zod.string(),
+  "syllabusUrl": zod.string()
+})),
+  "status": zod.union([zod.object({
+  "semester": zod.string(),
+  "fetchedAt": zod.string(),
+  "importedAt": zod.string(),
+  "sourceSha256": zod.string().optional(),
+  "offeringCount": zod.number().int(),
+  "missingCreditCount": zod.number().int().describe('Offerings with no credit value. Above zero means total-credit arithmetic cannot be guaranteed complete.'),
+  "ageDays": zod.number().int(),
+  "stale": zod.boolean().describe('Past the freshness window; answers must say so')
+}),zod.null()]).optional()
+})
+
+
+export const GetCourseOfferingParams = zod.object({
+  "offeringId": zod.coerce.string()
+})
+
+export const GetCourseOfferingResponse = zod.object({
+  "id": zod.string(),
+  "semester": zod.string(),
+  "courseCode": zod.string(),
+  "classCode": zod.string(),
+  "courseName": zod.string(),
+  "englishName": zod.string().optional(),
+  "departmentAndGrade": zod.string().optional(),
+  "grade": zod.number().int(),
+  "category": zod.string(),
+  "credits": zod.number().nullish(),
+  "teachingHours": zod.number().nullish(),
+  "scheduleCodes": zod.array(zod.string()),
+  "unparsedScheduleCodes": zod.array(zod.string()),
+  "labels": zod.array(zod.string()),
+  "instructor": zod.string(),
+  "syllabusUrl": zod.string()
+})
+
+
 export const GetAgentDashboardResponse = zod.object({
   "needsCoverage": zod.number().describe('本原型覆蓋的問卷前三大需求占比（113/201 第一優先選擇）'),
   "concernCoverage": zod.number().describe('已實作功能所對應的首要疑慮占比（129/201）'),

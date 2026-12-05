@@ -20,10 +20,16 @@ import {
   createStudentRecordPreview,
   getStudentContextForSession,
   getStudentRecordStatus,
+  getWorkspaceAcademicData,
   hasWorkspaceRecord,
   sweepExpiredStudentRecords,
   type RecordConsent,
 } from "./session-store";
+import {
+  findPreferences,
+  savePreferences,
+} from "../course-planner/preferences";
+import { listPlans, savePlan } from "../course-planner/store";
 import { PERSONAL_CITATION_ID } from "../student-context";
 import type { CourseRecord, ParseResult } from "./types";
 
@@ -392,4 +398,144 @@ test("完成或取消工作區後，摘要立即失效", () => {
   assert.equal(getStudentRecordStatus(session).status, "empty");
 
   clearStudentRecords(session);
+});
+
+// ---------------------------------------------------------------------------
+// 課表方案與規劃偏好的清除（Phase 3）
+// ---------------------------------------------------------------------------
+
+/**
+ * 一份課表會明確列出這個學生還缺哪些必修、哪幾門課要重修。
+ * 那是私人修課資料的衍生物，敏感度和摘要本身一樣 ——
+ * 所以「清除私人資料」必須連它一起清，否則那句話只是部分成立。
+ */
+function seedPlanAndPreferences(workspaceId: string): void {
+  savePreferences(workspaceId, {
+    targetSemester: "115-2",
+    currentGrade: 2,
+    desiredCredits: 18,
+    workloadPreference: "balanced",
+    careerGoals: [],
+    unavailableWeekdays: [],
+    unavailableSlots: [],
+    preferredCourseCodes: [],
+    avoidedCourseCodes: [],
+    notes: null,
+  });
+  savePlan(workspaceId, {
+    planId: `plan-for-${workspaceId}`,
+    workspaceId,
+    version: 1,
+    targetSemester: "115-2",
+    label: "測試方案",
+    strategy: "graduation-first",
+    totalCredits: 18,
+    courses: [],
+    warnings: [],
+    missingData: [],
+    sources: [],
+    validation: {
+      passed: true,
+      checkedAt: new Date().toISOString(),
+      rulesVersion: "test",
+    },
+    createdAt: new Date().toISOString(),
+  });
+}
+
+test("規劃器讀得到已確認的結構化資料，沒有確認就讀不到", () => {
+  const session = freshSession();
+  const preview = createStudentRecordPreview(
+    session,
+    parseResult(),
+    FULL_CONSENT,
+  );
+
+  const confirmed = confirmStudentRecordPreview(
+    session,
+    preview.previewId,
+    USER_ID,
+  );
+  assert.ok(confirmed);
+
+  const data = getWorkspaceAcademicData(confirmed.workspaceId);
+  assert.ok(data, "規劃器需要完整的 profile 與 summary 才能算衝堂與學分");
+  assert.ok(data.summary.earnedCredits >= 0);
+  assert.equal(data.profile.confirmedAt !== null, true);
+
+  // 沒有這個工作區就沒有資料，不會回一組預設值讓規劃器硬算。
+  assert.equal(getWorkspaceAcademicData("ws-never-existed"), null);
+
+  clearStudentRecords(session);
+});
+
+test("清除工作區摘要時，課表方案與規劃偏好一起消失", () => {
+  const session = freshSession();
+  const preview = createStudentRecordPreview(
+    session,
+    parseResult(),
+    FULL_CONSENT,
+  );
+  const confirmed = confirmStudentRecordPreview(
+    session,
+    preview.previewId,
+    USER_ID,
+  );
+  assert.ok(confirmed);
+
+  seedPlanAndPreferences(confirmed.workspaceId);
+  assert.equal(listPlans(confirmed.workspaceId).length, 1);
+  assert.ok(findPreferences(confirmed.workspaceId));
+
+  clearWorkspaceRecord(confirmed.workspaceId);
+
+  assert.deepEqual(listPlans(confirmed.workspaceId), []);
+  assert.equal(findPreferences(confirmed.workspaceId), null);
+  assert.equal(getWorkspaceAcademicData(confirmed.workspaceId), null);
+
+  clearStudentRecords(session);
+});
+
+test("工作區過期的清掃也會刪掉課表方案與規劃偏好", () => {
+  const session = freshSession();
+  const preview = createStudentRecordPreview(
+    session,
+    parseResult(),
+    FULL_CONSENT,
+  );
+  const confirmed = confirmStudentRecordPreview(
+    session,
+    preview.previewId,
+    USER_ID,
+  );
+  assert.ok(confirmed);
+
+  seedPlanAndPreferences(confirmed.workspaceId);
+
+  // 往後三小時：超過兩小時的預設期限
+  sweepExpiredStudentRecords(Date.now() + 3 * 60 * 60 * 1000);
+
+  assert.deepEqual(listPlans(confirmed.workspaceId), []);
+  assert.equal(findPreferences(confirmed.workspaceId), null);
+});
+
+test("登出清除時，課表方案與規劃偏好也一起清掉", () => {
+  const session = freshSession();
+  const preview = createStudentRecordPreview(
+    session,
+    parseResult(),
+    FULL_CONSENT,
+  );
+  const confirmed = confirmStudentRecordPreview(
+    session,
+    preview.previewId,
+    USER_ID,
+  );
+  assert.ok(confirmed);
+
+  seedPlanAndPreferences(confirmed.workspaceId);
+  clearStudentRecords(session);
+
+  assert.deepEqual(listPlans(confirmed.workspaceId), []);
+  assert.equal(findPreferences(confirmed.workspaceId), null);
 });

@@ -9,3 +9,12 @@
  * 而且測試之間會互相汙染。`:memory:` 讓每個測試行程有自己乾淨的資料庫。
  */
 process.env["CAMPUSFLOW_DB_PATH"] ??= ":memory:";
+
+/**
+ * 測試輸出不要被 HTTP 請求日誌蓋掉。
+ *
+ * HTTP 層測試會把整個 app 掛起來，pino-http 於是把每一個請求都印出來，
+ * 一次跑完的輸出裡測試結果會被淹沒。日誌本身仍然在運作（錯誤處理器
+ * 依賴它），只是提高門檻。
+ */
+process.env["LOG_LEVEL"] ??= "silent";

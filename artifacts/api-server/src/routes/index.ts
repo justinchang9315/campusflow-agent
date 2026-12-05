@@ -4,6 +4,8 @@ import authRouter from "./auth";
 import conversationsRouter from "./conversations";
 import agentRouter from "./agent";
 import agentWorkspacesRouter from "./agent-workspaces";
+import coursePlannerRouter from "./course-planner";
+import courseOfferingsRouter from "./course-offerings";
 import studentRecordsRouter from "./student-records";
 import { attachUser } from "../middlewares/require-auth";
 
@@ -17,6 +19,8 @@ router.use(authRouter);
 router.use(conversationsRouter);
 router.use(agentRouter);
 router.use(agentWorkspacesRouter);
+router.use(coursePlannerRouter);
+router.use(courseOfferingsRouter);
 router.use(studentRecordsRouter);
 
 export default router;

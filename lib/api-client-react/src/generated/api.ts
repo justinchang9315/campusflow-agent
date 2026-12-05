@@ -30,10 +30,22 @@ import type {
   AuthUser,
   Conversation,
   ConversationInput,
+  CourseOffering,
+  CourseOfferingList,
+  CoursePlanGenerateInput,
+  CoursePlanModifyInput,
+  CoursePlanSet,
   HealthStatus,
+  ListCatalogSemesters200,
+  ListCourseOfferingsParams,
+  ListCoursePlans200,
   LoginInput,
   ParseStudentRecordParams,
+  PlanningPreferences,
+  PlanningPreferencesErrors,
+  PlanningPreferencesInput,
   RegisterInput,
+  StoredCoursePlan,
   StudentRecordConfirmInput,
   StudentRecordPreview,
   StudentRecordStatus
@@ -1430,6 +1442,801 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getCompleteAgentWorkspaceMutationOptions(options));
     }
+
+export const getGetPlanningPreferencesUrl = (id: string,) => {
+
+
+
+
+  return `/api/agent-workspaces/${id}/preferences`
+}
+
+/**
+ * Planning conditions the student confirmed (target semester, declared grade, credit target, blocked time slots). Not graduation data: it holds no grades and no course history. 404 when nothing has been saved yet.
+ */
+export const getPlanningPreferences = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<PlanningPreferences> => {
+
+  return customFetch<PlanningPreferences>(getGetPlanningPreferencesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPlanningPreferencesQueryKey = (id: string,) => {
+    return [
+    `/api/agent-workspaces/${id}/preferences`
+    ] as const;
+    }
+
+
+export const getGetPlanningPreferencesQueryOptions = <TData = Awaited<ReturnType<typeof getPlanningPreferences>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPlanningPreferences>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPlanningPreferencesQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPlanningPreferences>>> = ({ signal }) => getPlanningPreferences(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPlanningPreferences>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPlanningPreferencesQueryResult = NonNullable<Awaited<ReturnType<typeof getPlanningPreferences>>>
+export type GetPlanningPreferencesQueryError = ErrorType<void>
+
+
+
+export function useGetPlanningPreferences<TData = Awaited<ReturnType<typeof getPlanningPreferences>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPlanningPreferences>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPlanningPreferencesQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSavePlanningPreferencesUrl = (id: string,) => {
+
+
+
+
+  return `/api/agent-workspaces/${id}/preferences`
+}
+
+/**
+ * Replaces the planning conditions. Input must already be structured: turning free text into conditions happens one layer up, and the result has to be shown to the student for confirmation before it reaches this endpoint (11_18Agent.md section 8 forbids silently rewriting them).
+ */
+export const savePlanningPreferences = async (id: string,
+    planningPreferencesInput: PlanningPreferencesInput, options?: Parameters<typeof customFetch>[1]): Promise<PlanningPreferences> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PlanningPreferences>(getSavePlanningPreferencesUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(planningPreferencesInput)
+  }
+);}
+
+
+
+
+
+export const getSavePlanningPreferencesMutationKey = () => ['savePlanningPreferences'] as const;
+
+export const getSavePlanningPreferencesMutationOptions = <TError = ErrorType<PlanningPreferencesErrors | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePlanningPreferences>>, TError,SavePlanningPreferencesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof savePlanningPreferences>>, TError,SavePlanningPreferencesMutationVariables, TContext> => {
+
+const mutationKey = getSavePlanningPreferencesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof savePlanningPreferences>>, SavePlanningPreferencesMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  savePlanningPreferences(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SavePlanningPreferencesMutationResult = NonNullable<Awaited<ReturnType<typeof savePlanningPreferences>>>
+    export type SavePlanningPreferencesMutationBody = BodyType<PlanningPreferencesInput>
+    export type SavePlanningPreferencesMutationError = ErrorType<PlanningPreferencesErrors | void>
+    export type SavePlanningPreferencesMutationVariables = {id: string;data: BodyType<PlanningPreferencesInput>}
+
+    export const useSavePlanningPreferences = <TError = ErrorType<PlanningPreferencesErrors | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePlanningPreferences>>, TError,SavePlanningPreferencesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof savePlanningPreferences>>,
+        TError,
+        SavePlanningPreferencesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSavePlanningPreferencesMutationOptions(options));
+    }
+
+export const getGenerateCoursePlansUrl = (id: string,) => {
+
+
+
+
+  return `/api/agent-workspaces/${id}/plans/generate`
+}
+
+/**
+ * Runs the deterministic planner. No model call: the timetable is computed from graduation gaps, the structured catalog and the student's conditions. Returns every plan that passed validation, plus the candidate list and the reasons courses were left out.
+ */
+export const generateCoursePlans = async (id: string,
+    coursePlanGenerateInput: CoursePlanGenerateInput, options?: Parameters<typeof customFetch>[1]): Promise<CoursePlanSet> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CoursePlanSet>(getGenerateCoursePlansUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(coursePlanGenerateInput)
+  }
+);}
+
+
+
+
+
+export const getGenerateCoursePlansMutationKey = () => ['generateCoursePlans'] as const;
+
+export const getGenerateCoursePlansMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateCoursePlans>>, TError,GenerateCoursePlansMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateCoursePlans>>, TError,GenerateCoursePlansMutationVariables, TContext> => {
+
+const mutationKey = getGenerateCoursePlansMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateCoursePlans>>, GenerateCoursePlansMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  generateCoursePlans(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateCoursePlansMutationResult = NonNullable<Awaited<ReturnType<typeof generateCoursePlans>>>
+    export type GenerateCoursePlansMutationBody = BodyType<CoursePlanGenerateInput>
+    export type GenerateCoursePlansMutationError = ErrorType<void>
+    export type GenerateCoursePlansMutationVariables = {id: string;data: BodyType<CoursePlanGenerateInput>}
+
+    export const useGenerateCoursePlans = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateCoursePlans>>, TError,GenerateCoursePlansMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof generateCoursePlans>>,
+        TError,
+        GenerateCoursePlansMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGenerateCoursePlansMutationOptions(options));
+    }
+
+export const getListCoursePlansUrl = (id: string,) => {
+
+
+
+
+  return `/api/agent-workspaces/${id}/plans`
+}
+
+export const listCoursePlans = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<ListCoursePlans200> => {
+
+  return customFetch<ListCoursePlans200>(getListCoursePlansUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCoursePlansQueryKey = (id: string,) => {
+    return [
+    `/api/agent-workspaces/${id}/plans`
+    ] as const;
+    }
+
+
+export const getListCoursePlansQueryOptions = <TData = Awaited<ReturnType<typeof listCoursePlans>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCoursePlans>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCoursePlansQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCoursePlans>>> = ({ signal }) => listCoursePlans(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCoursePlans>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCoursePlansQueryResult = NonNullable<Awaited<ReturnType<typeof listCoursePlans>>>
+export type ListCoursePlansQueryError = ErrorType<void>
+
+
+
+export function useListCoursePlans<TData = Awaited<ReturnType<typeof listCoursePlans>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCoursePlans>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCoursePlansQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetCoursePlanUrl = (id: string,
+    planId: string,) => {
+
+
+
+
+  return `/api/agent-workspaces/${id}/plans/${planId}`
+}
+
+export const getCoursePlan = async (id: string,
+    planId: string, options?: Parameters<typeof customFetch>[1]): Promise<StoredCoursePlan> => {
+
+  return customFetch<StoredCoursePlan>(getGetCoursePlanUrl(id,planId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCoursePlanQueryKey = (id: string,
+    planId: string,) => {
+    return [
+    `/api/agent-workspaces/${id}/plans/${planId}`
+    ] as const;
+    }
+
+
+export const getGetCoursePlanQueryOptions = <TData = Awaited<ReturnType<typeof getCoursePlan>>, TError = ErrorType<void>>(id: string,
+    planId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCoursePlan>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCoursePlanQueryKey(id,planId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCoursePlan>>> = ({ signal }) => getCoursePlan(id,planId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && planId !== null && planId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCoursePlan>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCoursePlanQueryResult = NonNullable<Awaited<ReturnType<typeof getCoursePlan>>>
+export type GetCoursePlanQueryError = ErrorType<void>
+
+
+
+export function useGetCoursePlan<TData = Awaited<ReturnType<typeof getCoursePlan>>, TError = ErrorType<void>>(
+ id: string,
+    planId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCoursePlan>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCoursePlanQueryOptions(id,planId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getModifyCoursePlanUrl = (id: string,
+    planId: string,) => {
+
+
+
+
+  return `/api/agent-workspaces/${id}/plans/${planId}/modify`
+}
+
+/**
+ * Re-validates a selection the student edited (removed, locked, or added a course). Input carries only offeringId and locked; course name, credits, class and meeting times are always re-read from the catalog, so a client cannot inject a course that does not exist. Validation failures are returned rather than corrected: which of two clashing courses to drop is the student's call.
+ */
+export const modifyCoursePlan = async (id: string,
+    planId: string,
+    coursePlanModifyInput: CoursePlanModifyInput, options?: Parameters<typeof customFetch>[1]): Promise<StoredCoursePlan> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<StoredCoursePlan>(getModifyCoursePlanUrl(id,planId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(coursePlanModifyInput)
+  }
+);}
+
+
+
+
+
+export const getModifyCoursePlanMutationKey = () => ['modifyCoursePlan'] as const;
+
+export const getModifyCoursePlanMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof modifyCoursePlan>>, TError,ModifyCoursePlanMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof modifyCoursePlan>>, TError,ModifyCoursePlanMutationVariables, TContext> => {
+
+const mutationKey = getModifyCoursePlanMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof modifyCoursePlan>>, ModifyCoursePlanMutationVariables> = (props) => {
+          const {id,planId,data} = props ?? {};
+
+          return  modifyCoursePlan(id,planId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ModifyCoursePlanMutationResult = NonNullable<Awaited<ReturnType<typeof modifyCoursePlan>>>
+    export type ModifyCoursePlanMutationBody = BodyType<CoursePlanModifyInput>
+    export type ModifyCoursePlanMutationError = ErrorType<void>
+    export type ModifyCoursePlanMutationVariables = {id: string;planId: string;data: BodyType<CoursePlanModifyInput>}
+
+    export const useModifyCoursePlan = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof modifyCoursePlan>>, TError,ModifyCoursePlanMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof modifyCoursePlan>>,
+        TError,
+        ModifyCoursePlanMutationVariables,
+        TContext
+      > => {
+      return useMutation(getModifyCoursePlanMutationOptions(options));
+    }
+
+export const getConfirmCoursePlanUrl = (id: string,
+    planId: string,) => {
+
+
+
+
+  return `/api/agent-workspaces/${id}/plans/${planId}/confirm`
+}
+
+/**
+ * Marks a plan as the one the student settled on. Refused when the plan did not pass validation; the disabled state of the button in the UI is display only, not authorisation. Confirming does not register any courses with the university.
+ */
+export const confirmCoursePlan = async (id: string,
+    planId: string,
+    agentWorkspaceCompleteInput: AgentWorkspaceCompleteInput, options?: Parameters<typeof customFetch>[1]): Promise<StoredCoursePlan> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<StoredCoursePlan>(getConfirmCoursePlanUrl(id,planId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentWorkspaceCompleteInput)
+  }
+);}
+
+
+
+
+
+export const getConfirmCoursePlanMutationKey = () => ['confirmCoursePlan'] as const;
+
+export const getConfirmCoursePlanMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmCoursePlan>>, TError,ConfirmCoursePlanMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmCoursePlan>>, TError,ConfirmCoursePlanMutationVariables, TContext> => {
+
+const mutationKey = getConfirmCoursePlanMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmCoursePlan>>, ConfirmCoursePlanMutationVariables> = (props) => {
+          const {id,planId,data} = props ?? {};
+
+          return  confirmCoursePlan(id,planId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmCoursePlanMutationResult = NonNullable<Awaited<ReturnType<typeof confirmCoursePlan>>>
+    export type ConfirmCoursePlanMutationBody = BodyType<AgentWorkspaceCompleteInput>
+    export type ConfirmCoursePlanMutationError = ErrorType<void>
+    export type ConfirmCoursePlanMutationVariables = {id: string;planId: string;data: BodyType<AgentWorkspaceCompleteInput>}
+
+    export const useConfirmCoursePlan = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmCoursePlan>>, TError,ConfirmCoursePlanMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof confirmCoursePlan>>,
+        TError,
+        ConfirmCoursePlanMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmCoursePlanMutationOptions(options));
+    }
+
+export const getListCatalogSemestersUrl = () => {
+
+
+
+
+  return `/api/course-catalog/semesters`
+}
+
+/**
+ * Semesters that have a structured catalog imported. The planning form needs this: offering a semester with no catalog would produce an empty timetable with no explanation of why.
+ */
+export const listCatalogSemesters = async ( options?: Parameters<typeof customFetch>[1]): Promise<ListCatalogSemesters200> => {
+
+  return customFetch<ListCatalogSemesters200>(getListCatalogSemestersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCatalogSemestersQueryKey = () => {
+    return [
+    `/api/course-catalog/semesters`
+    ] as const;
+    }
+
+
+export const getListCatalogSemestersQueryOptions = <TData = Awaited<ReturnType<typeof listCatalogSemesters>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCatalogSemesters>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCatalogSemestersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCatalogSemesters>>> = ({ signal }) => listCatalogSemesters({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCatalogSemesters>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCatalogSemestersQueryResult = NonNullable<Awaited<ReturnType<typeof listCatalogSemesters>>>
+export type ListCatalogSemestersQueryError = ErrorType<void>
+
+
+
+export function useListCatalogSemesters<TData = Awaited<ReturnType<typeof listCatalogSemesters>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCatalogSemesters>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCatalogSemestersQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListCourseOfferingsUrl = (params: ListCourseOfferingsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/course-offerings?${stringifiedParams}` : `/api/course-offerings`
+}
+
+/**
+ * Public course catalog for one semester. Mirrors the university's public query page: meeting times stay as raw codes, there is no enrolment cap, and credits are null when the official syllabus page did not give one. No private data, but still requires sign-in.
+ */
+export const listCourseOfferings = async (params: ListCourseOfferingsParams, options?: Parameters<typeof customFetch>[1]): Promise<CourseOfferingList> => {
+
+  return customFetch<CourseOfferingList>(getListCourseOfferingsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCourseOfferingsQueryKey = (params?: ListCourseOfferingsParams,) => {
+    return [
+    `/api/course-offerings`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListCourseOfferingsQueryOptions = <TData = Awaited<ReturnType<typeof listCourseOfferings>>, TError = ErrorType<void>>(params: ListCourseOfferingsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCourseOfferings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCourseOfferingsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCourseOfferings>>> = ({ signal }) => listCourseOfferings(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCourseOfferings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCourseOfferingsQueryResult = NonNullable<Awaited<ReturnType<typeof listCourseOfferings>>>
+export type ListCourseOfferingsQueryError = ErrorType<void>
+
+
+
+export function useListCourseOfferings<TData = Awaited<ReturnType<typeof listCourseOfferings>>, TError = ErrorType<void>>(
+ params: ListCourseOfferingsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCourseOfferings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCourseOfferingsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetCourseOfferingUrl = (offeringId: string,) => {
+
+
+
+
+  return `/api/course-offerings/${offeringId}`
+}
+
+export const getCourseOffering = async (offeringId: string, options?: Parameters<typeof customFetch>[1]): Promise<CourseOffering> => {
+
+  return customFetch<CourseOffering>(getGetCourseOfferingUrl(offeringId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCourseOfferingQueryKey = (offeringId: string,) => {
+    return [
+    `/api/course-offerings/${offeringId}`
+    ] as const;
+    }
+
+
+export const getGetCourseOfferingQueryOptions = <TData = Awaited<ReturnType<typeof getCourseOffering>>, TError = ErrorType<void>>(offeringId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCourseOffering>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCourseOfferingQueryKey(offeringId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCourseOffering>>> = ({ signal }) => getCourseOffering(offeringId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: offeringId !== null && offeringId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCourseOffering>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCourseOfferingQueryResult = NonNullable<Awaited<ReturnType<typeof getCourseOffering>>>
+export type GetCourseOfferingQueryError = ErrorType<void>
+
+
+
+export function useGetCourseOffering<TData = Awaited<ReturnType<typeof getCourseOffering>>, TError = ErrorType<void>>(
+ offeringId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCourseOffering>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCourseOfferingQueryOptions(offeringId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetAgentDashboardUrl = () => {
 
