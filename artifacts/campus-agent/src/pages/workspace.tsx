@@ -17,6 +17,7 @@ import {
   PlanMissingData,
   PlanSourceList,
   PlanWarningList,
+  PreferenceConflictList,
 } from "@/components/planner/plan-warnings";
 import {
   RequirementTagBadges,
@@ -246,6 +247,12 @@ export default function Workspace({ workspaceId }: { workspaceId: string }) {
       </div>
 
       <WorkspaceTimer className="mb-4" />
+
+      {planSet && planSet.preferenceConflicts.length > 0 ? (
+        <div className="mb-4">
+          <PreferenceConflictList conflicts={planSet.preferenceConflicts} />
+        </div>
+      ) : null}
 
       {plans.length === 0 ? (
         <div className="rounded-lg border bg-card p-6 text-center">

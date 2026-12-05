@@ -257,10 +257,29 @@ export type CandidateInput = {
   };
 };
 
+/**
+ * 學生自己兩個條件撞在一起的地方。
+ *
+ * 例：他把 EEB221 電機專題列為「一定要修」，同時把星期五整天排除 ——
+ * 而那門課只開在星期五。這不是系統判斷錯誤，是他的兩個指示矛盾。
+ *
+ * 為什麼要單獨列出來而不是放進 excluded 就好：excluded 在介面上是一個
+ * 折疊的「為什麼沒有推薦某些課」清單。一門**學生親口說一定要修**的課
+ * 默默消失在那裡面，正是 §8 禁止的「系統靜默修改規劃條件」。
+ * 所以它要被推到學生面前，而且由他決定放棄哪一邊。
+ */
+export type PreferenceConflict = {
+  courseCode: string;
+  courseName: string;
+  reason: string;
+};
+
 export type CandidateResult = {
   candidates: CandidateCourse[];
   /** 被排除的課與理由。UI 用它回答「為什麼沒有推薦某門課」。 */
   excluded: ExcludedCandidate[];
+  /** 學生自己的條件互相矛盾之處，需要他決定，系統不替他選。 */
+  preferenceConflicts: PreferenceConflict[];
   categoryGaps: CategoryGap[];
 };
 
@@ -480,5 +499,21 @@ export function generateCandidates(input: CandidateInput): CandidateResult {
       a.classCode.localeCompare(b.classCode),
   );
 
-  return { candidates, excluded, categoryGaps: gaps };
+  // 學生指定必選、卻被他自己其他條件排除掉的課。
+  const preferenceConflicts: PreferenceConflict[] = excluded
+    .filter(
+      (item) =>
+        preferred.has(item.courseCode.toUpperCase()) &&
+        (item.code === "UNAVAILABLE_WEEKDAY" ||
+          item.code === "UNAVAILABLE_SLOT" ||
+          item.code === "ALREADY_COMPLETED" ||
+          item.code === "IN_PROGRESS"),
+    )
+    .map((item) => ({
+      courseCode: item.courseCode,
+      courseName: item.courseName,
+      reason: `你把這門課列為一定要修，但${item.reason}`,
+    }));
+
+  return { candidates, excluded, preferenceConflicts, categoryGaps: gaps };
 }

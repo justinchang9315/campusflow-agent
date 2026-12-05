@@ -286,6 +286,7 @@ router.post("/agent-workspaces/:id/plans/generate", (req, res) => {
     })),
     candidates: result.candidates,
     excluded: result.excluded,
+    preferenceConflicts: result.preferenceConflicts,
     categoryGaps: result.categoryGaps,
     creditLimit: result.creditLimit,
     creditTarget: result.creditTarget,

@@ -71,6 +71,7 @@ export * from './planStrategy';
 export * from './planWarning';
 export * from './planWarningCode';
 export * from './planWarningSeverity';
+export * from './preferenceConflict';
 export * from './registerInput';
 export * from './requirementTag';
 export * from './storedCoursePlan';

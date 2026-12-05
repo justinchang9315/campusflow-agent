@@ -75,6 +75,12 @@ export type GeneratePlansResult = {
   /** 目標總學分與它是怎麼決定的。 */
   creditTarget: { value: number; reason: string };
   prerequisitesAvailable: boolean;
+  /**
+   * 學生自己兩個條件互相矛盾的地方（例如指定必選的課排在他排除的星期）。
+   *
+   * 系統不替他裁決哪一邊才是真意，所以這些不是警告而是待他決定的衝突。
+   */
+  preferenceConflicts: CandidateResult["preferenceConflicts"];
   /** Plan B 保留給發展方向的學分。0 代表學生沒有選方向。 */
   careerQuotaCredits: number;
   /** 產生後因為驗證沒過而被丟掉的方案。空陣列是正常情況。 */
@@ -175,6 +181,20 @@ const CAREER_QUOTA_RATIO = 1 / 3;
 /** 同一天已經有課時，再加一門課在同一天的小幅加分（減少到校天數）。 */
 const SAME_DAY_BONUS = 3;
 
+/**
+ * 策略分數。
+ *
+ * **Plan C 刻意不改排序，只改目標學分。**
+ *
+ * 原本的寫法是把分數除以學分（「負荷低的時候每一學分都要值得」），
+ * 用真實的 115-2 目錄一跑就看出那是錯的：一門 1 學分的實驗課拿到
+ * 36/1＝36，而一門需要重修的 3 學分必修只有 76/3≈25，於是 Plan C
+ * 把學生沒通過的必修丟掉、換成三門實驗課。
+ *
+ * 「較低負荷」的意思是**少修幾門**，不是**換一套優先順序**。
+ * 優先順序一樣、目標學分較低，自然就會是 Plan A 的前幾門 ——
+ * 那正是學生要的：「我這學期想輕一點，但該補的還是要補。」
+ */
 function strategyScore(
   candidate: CandidateCourse,
   strategy: PlanStrategy,
@@ -183,11 +203,6 @@ function strategyScore(
   let score = candidate.score;
   for (const tag of candidate.requirementTags) {
     score += bonus[tag] ?? 0;
-  }
-  if (strategy === "lighter-load") {
-    // 負荷低的時候每一學分都要值得：改用每學分分數排序。
-    const credits = candidate.credits ?? 1;
-    return credits > 0 ? score / credits : score;
   }
   return score;
 }
@@ -476,6 +491,7 @@ export function generateCoursePlans(
     creditLimit,
     creditTarget,
     prerequisitesAvailable: rulesAvailable,
+    preferenceConflicts: candidateResult.preferenceConflicts,
     careerQuotaCredits: hasCareerDirection
       ? Math.round(creditTarget.value * CAREER_QUOTA_RATIO)
       : 0,

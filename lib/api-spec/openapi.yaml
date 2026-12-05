@@ -1437,6 +1437,20 @@ components:
         reason:
           type: string
           description: Answers "why was this course not recommended"
+    PreferenceConflict:
+      type: object
+      required: [courseCode, courseName, reason]
+      description: >-
+        Two of the student's own conditions contradicting each other, for
+        example a course they marked as required that only runs on a weekday
+        they blocked out. Reported rather than resolved: deciding which
+        instruction to give up is theirs, and a course they said was
+        mandatory must not vanish quietly into the "why not recommended"
+        list.
+      properties:
+        courseCode: { type: string }
+        courseName: { type: string }
+        reason: { type: string }
     PlanCategoryGap:
       type: object
       required: [courseType, label, earned, required, remaining]
@@ -1502,6 +1516,7 @@ components:
           plans,
           candidates,
           excluded,
+          preferenceConflicts,
           categoryGaps,
           creditTarget,
           prerequisitesAvailable,
@@ -1525,6 +1540,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ExcludedCandidate"
+        preferenceConflicts:
+          type: array
+          items:
+            $ref: "#/components/schemas/PreferenceConflict"
         categoryGaps:
           type: array
           items:

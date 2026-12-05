@@ -558,6 +558,15 @@ export interface ExcludedCandidate {
   reason: string;
 }
 
+/**
+ * Two of the student's own conditions contradicting each other, for example a course they marked as required that only runs on a weekday they blocked out. Reported rather than resolved: deciding which instruction to give up is theirs, and a course they said was mandatory must not vanish quietly into the "why not recommended" list.
+ */
+export interface PreferenceConflict {
+  courseCode: string;
+  courseName: string;
+  reason: string;
+}
+
 export interface PlanCategoryGap {
   courseType: string;
   label: string;
@@ -617,6 +626,7 @@ export interface CoursePlanSet {
   plans: StoredCoursePlan[];
   candidates: CandidateCourse[];
   excluded: ExcludedCandidate[];
+  preferenceConflicts: PreferenceConflict[];
   categoryGaps: PlanCategoryGap[];
   creditLimit?: PlanCreditLimit | null;
   creditTarget: CoursePlanSetCreditTarget;

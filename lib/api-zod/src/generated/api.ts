@@ -549,6 +549,11 @@ export const GenerateCoursePlansResponse = zod.object({
   "code": zod.enum(['ALREADY_COMPLETED', 'IN_PROGRESS', 'AVOIDED', 'UNAVAILABLE_WEEKDAY', 'UNAVAILABLE_SLOT']),
   "reason": zod.string().describe('Answers "why was this course not recommended"')
 })),
+  "preferenceConflicts": zod.array(zod.object({
+  "courseCode": zod.string(),
+  "courseName": zod.string(),
+  "reason": zod.string()
+}).describe('Two of the student\'s own conditions contradicting each other, for example a course they marked as required that only runs on a weekday they blocked out. Reported rather than resolved: deciding which instruction to give up is theirs, and a course they said was mandatory must not vanish quietly into the "why not recommended" list.')),
   "categoryGaps": zod.array(zod.object({
   "courseType": zod.string(),
   "label": zod.string(),

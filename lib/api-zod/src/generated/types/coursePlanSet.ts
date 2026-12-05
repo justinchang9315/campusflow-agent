@@ -11,6 +11,7 @@ import type { CoursePlanSetRejectedItem } from './coursePlanSetRejectedItem';
 import type { ExcludedCandidate } from './excludedCandidate';
 import type { PlanCategoryGap } from './planCategoryGap';
 import type { PlanCreditLimit } from './planCreditLimit';
+import type { PreferenceConflict } from './preferenceConflict';
 import type { StoredCoursePlan } from './storedCoursePlan';
 
 export interface CoursePlanSet {
@@ -20,6 +21,7 @@ export interface CoursePlanSet {
   plans: StoredCoursePlan[];
   candidates: CandidateCourse[];
   excluded: ExcludedCandidate[];
+  preferenceConflicts: PreferenceConflict[];
   categoryGaps: PlanCategoryGap[];
   creditLimit?: PlanCreditLimit | null;
   creditTarget: CoursePlanSetCreditTarget;

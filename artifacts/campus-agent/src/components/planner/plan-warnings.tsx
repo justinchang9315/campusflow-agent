@@ -2,6 +2,7 @@ import type {
   PlanSource,
   PlanWarning,
   PlanWarningSeverity,
+  PreferenceConflict,
 } from "@workspace/api-client-react";
 import { Icons } from "@/components/icons";
 import { cn } from "@/lib/utils";
@@ -146,6 +147,47 @@ export function PlanSourceList({ sources }: { sources: PlanSource[] }) {
       </ul>
       <p className="mt-2 text-[11px] text-muted-foreground">
         knowledge 是依官方公開資料做的非官方整理，不是校方正式答覆。
+      </p>
+    </div>
+  );
+}
+
+/**
+ * 學生自己兩個條件撞在一起的地方。
+ *
+ * 刻意放在最上面、用最強的顏色，而且**不收合**。這一區的典型內容是
+ * 「你說 EEB221 一定要修，但它只開在你排除的星期五」—— 一門他親口說
+ * 一定要修的課如果只出現在折疊的「為什麼沒推薦」清單裡，那就是系統
+ * 替他做了選擇（§8 禁止的靜默修改規劃條件）。
+ *
+ * 也刻意不提供「要不要幫你自動放寬」的按鈕：放棄哪一邊是他的決定。
+ */
+export function PreferenceConflictList({
+  conflicts,
+}: {
+  conflicts: PreferenceConflict[];
+}) {
+  if (conflicts.length === 0) return null;
+
+  return (
+    <div className="rounded-lg border-2 border-amber-400 bg-amber-50 p-3 dark:border-amber-700 dark:bg-amber-950">
+      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
+        <Icons.shieldQuestion className="h-4 w-4" />
+        你的條件有 {conflicts.length} 處互相矛盾，需要你決定
+      </p>
+      <ul className="flex flex-col gap-1.5 text-xs text-amber-900 dark:text-amber-200">
+        {conflicts.map((conflict) => (
+          <li key={conflict.courseCode}>
+            <span className="font-medium">
+              {conflict.courseCode} {conflict.courseName}
+            </span>
+            <span className="block">{conflict.reason}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-[11px] text-amber-800 dark:text-amber-300">
+        系統沒有替你二選一。要排進這門課請到「調整條件」放寬對應的時段限制，
+        或者把它從「一定要修」拿掉。
       </p>
     </div>
   );

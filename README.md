@@ -139,7 +139,8 @@ Get-NetTCPConnection -LocalPort 5000,5173 -State Listen |
 node .tools\pnpm\bin\pnpm.cjs --filter @workspace/api-server run test
 ```
 
-292 項測試，不呼叫任何 API（含 14 項 HTTP 層測試，用 `app.listen(0)` 取隨機埠）。
+306 項測試，不呼叫任何 API（含 14 項 HTTP 層測試，用 `app.listen(0)` 取隨機埠，
+以及 11 項用 repo 裡真實 115-2 開課目錄跑的規劃器回歸測試）。
 測試會把 `CAMPUSFLOW_DB_PATH` 覆寫為 `:memory:`、`LOG_LEVEL` 覆寫為 `silent`
 （`src/lib/test-env.ts`，必須是測試檔的第一個 import），所以不會污染開發資料庫，
 HTTP 測試的請求日誌也不會蓋掉測試結果。

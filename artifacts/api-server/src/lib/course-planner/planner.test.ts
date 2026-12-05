@@ -340,6 +340,87 @@ test("Plan C 的總學分不會高於其他方案", () => {
   }
 });
 
+test("Plan C 不會為了湊低學分而丟掉急迫的課", () => {
+  // 原本 lighter-load 用「分數 ÷ 學分」排序，結果一門 1 學分的課
+  // 會壓過一門需要重修的 3 學分必修 —— 真實目錄一跑就露出來
+  // （見 real-catalog.test.ts）。「較低負荷」是少修幾門，
+  // 不是換一套優先順序。
+  //
+  // 課程總學分要明顯多於 Plan A 的目標（21），否則三個策略會全部排到
+  // 同一組課而被去重，Plan C 就根本不存在。
+  let slot = 0;
+  const nextCode = () => {
+    const weekday = (slot % 5) + 1;
+    const period = Math.floor(slot / 5) + 2;
+    slot += 1;
+    return `${weekday}${String(period).padStart(2, "0")}`;
+  };
+
+  const urgent = offering({
+    courseCode: "TST500",
+    courseName: "需要重修的必修",
+    category: "系必修",
+    credits: 3,
+    scheduleCodes: [nextCode()],
+  });
+  const smallFillers = Array.from({ length: 10 }, (_, index) =>
+    offering({
+      courseCode: `TST6${String(10 + index)}`,
+      courseName: `一學分小課 ${index}`,
+      credits: 1,
+      scheduleCodes: [nextCode()],
+    }),
+  );
+  const bigFillers = Array.from({ length: 6 }, (_, index) =>
+    offering({
+      courseCode: `TST7${String(10 + index)}`,
+      courseName: `三學分選修 ${index}`,
+      credits: 3,
+      scheduleCodes: [nextCode()],
+    }),
+  );
+
+  const student = profile([
+    course({ courseCode: "TST500", status: "failed", grade: 30 }),
+  ]);
+  const { result } = plan([urgent, ...smallFillers, ...bigFillers], student);
+
+  const planC = result.plans.find((item) => item.strategy === "lighter-load");
+  const planA = result.plans.find((item) => item.strategy === "graduation-first");
+  assert.ok(planA, "應該有 Plan A");
+  assert.ok(planC, "應該有 Plan C（總學分足夠時它必須與 Plan A 不同）");
+  assert.ok(
+    planC.totalCredits < planA.totalCredits,
+    `Plan C（${planC.totalCredits}）應該比 Plan A（${planA.totalCredits}）輕`,
+  );
+  assert.ok(
+    planC.courses.some((planned) => planned.courseCode === "TST500"),
+    "Plan C 不該為了每學分分數而丟掉需要重修的必修",
+  );
+});
+
+test("學生指定的課被自己的時段設定排除時，回報成條件衝突而不是悄悄消失", () => {
+  const { result } = plan(
+    [
+      offering({ courseCode: "TST700", scheduleCodes: ["503", "504"] }),
+      ...spread(8),
+    ],
+    profile(),
+    { preferredCourseCodes: ["TST700"], unavailableWeekdays: [5] },
+  );
+
+  assert.equal(result.preferenceConflicts.length, 1);
+  assert.equal(result.preferenceConflicts[0]!.courseCode, "TST700");
+  assert.match(result.preferenceConflicts[0]!.reason, /一定要修/);
+});
+
+test("沒有矛盾時 preferenceConflicts 是空的", () => {
+  const { result } = plan(spread(8), profile(), {
+    preferredCourseCodes: ["TST210"],
+  });
+  assert.deepEqual(result.preferenceConflicts, []);
+});
+
 test("兩個策略排出同一組課時只留一份，不給學生兩個一模一樣的方案", () => {
   // 只有三門課時三個策略必然選到同一組。
   const { result } = plan(spread(3));
