@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AgentDelivery } from './agentDelivery';
+import type { AgentVisualAction } from './agentVisualAction';
 import type { AgentVisualKind } from './agentVisualKind';
 import type { AgentVisualMetric } from './agentVisualMetric';
 import type { AgentVisualSource } from './agentVisualSource';
@@ -22,6 +23,8 @@ export interface AgentVisual {
   steps?: AgentVisualStep[];
   metrics?: AgentVisualMetric[];
   bullets?: string[];
+  /** Next-step links chosen by the server. href is never produced by the model: these buttons navigate the user, so letting a model pick the destination would hand navigation to generated text. Clients must render only values starting with "/" or "#". */
+  actions?: AgentVisualAction[];
   sources?: AgentVisualSource[];
   delivery?: AgentDelivery | null;
 }

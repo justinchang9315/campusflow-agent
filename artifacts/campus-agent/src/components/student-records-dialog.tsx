@@ -92,10 +92,31 @@ async function apiError(response: Response): Promise<string> {
   }
 }
 
-export function StudentRecordsDialog({ trigger }: { trigger?: ReactNode }) {
+/**
+ * `open`／`onOpenChange` 讓外部也能打開這個對話框。
+ *
+ * 需要它的理由：Agent 的回答會附一顆「上傳修課資料」按鈕
+ * （`visual.actions` 的 `#student-records`）。使用者讀完回答就該能直接按，
+ * 不必自己找到右上角那個「我的修課資料」—— 那正是原本要靠一份
+ * 五步驟說明才走得通的地方。
+ */
+export function StudentRecordsDialog({
+  trigger,
+  open: controlledOpen,
+  onOpenChange,
+}: {
+  trigger?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = (next: boolean) => {
+    setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
   const [status, setStatus] = useState<RecordStatus>({ status: "empty" });
   const [preview, setPreview] = useState<Preview | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -201,7 +222,10 @@ export function StudentRecordsDialog({ trigger }: { trigger?: ReactNode }) {
       setPreview(null);
       setFile(null);
       syncRecordStatus();
-      toast.success("修課資料已確認，現在可以詢問個人化選課問題");
+      toast.success("修課資料已確認", {
+        description:
+          "現在可以直接說「幫我排下學期的課表」，或按下面的「開始規劃選課」。",
+      });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "確認失敗");
     } finally {
@@ -256,7 +280,8 @@ export function StudentRecordsDialog({ trigger }: { trigger?: ReactNode }) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
+{controlledOpen === undefined ? (
+              <DialogTrigger asChild>
         {trigger ?? (
           <Button
             variant="outline"
@@ -268,6 +293,7 @@ export function StudentRecordsDialog({ trigger }: { trigger?: ReactNode }) {
           </Button>
         )}
       </DialogTrigger>
+      ) : null}
       <DialogContent className="max-w-4xl">
         <DialogHeader>
           <DialogTitle>我的修課資料</DialogTitle>

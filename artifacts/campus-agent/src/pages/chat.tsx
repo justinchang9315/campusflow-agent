@@ -28,6 +28,11 @@ import {
 } from "@/components/mascot";
 import { WorkspacePanel } from "@/components/workspace-panel";
 import { StudentRecordsDialog } from "@/components/student-records-dialog";
+import {
+  PlanActions,
+  PlannerEntryButton,
+} from "@/components/planner/plan-actions";
+import { useAgentWorkspace } from "@/hooks/use-agent-workspace";
 import { SystemGuideDialog } from "@/components/system-guide-dialog";
 import { WorkspaceTimer } from "@/components/workspace-timer";
 import { cn } from "@/lib/utils";
@@ -227,6 +232,14 @@ export default function Chat({ conversationId }: { conversationId: string }) {
 
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [recordsOpen, setRecordsOpen] = useState(false);
+
+  // 排課入口需要知道「現在有沒有已確認的摘要」。這個 hook 已經在
+  // WorkspaceTimer 用了，資料來自同一組查詢，不會多打請求。
+  const { workspace: plannerWorkspace, live: plannerLive } = useAgentWorkspace();
+  const plannerWorkspaceId = plannerLive
+    ? (plannerWorkspace?.workspaceId ?? null)
+    : null;
   const [input, setInput] = useState("");
   const [selectedAreaId, setSelectedAreaId] = useState<string | null>(null);
   const [pendingRequest, setPendingRequest] = useState<string | null>(null);
@@ -357,7 +370,24 @@ export default function Chat({ conversationId }: { conversationId: string }) {
         <div className="flex items-center gap-2">
           <WorkspaceTimer />
           <SystemGuideDialog />
-          <StudentRecordsDialog />
+          <PlannerEntryButton
+            workspaceId={plannerWorkspaceId}
+            onOpenStudentRecords={() => setRecordsOpen(true)}
+          />
+          <StudentRecordsDialog
+            open={recordsOpen}
+            onOpenChange={setRecordsOpen}
+            trigger={null}
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 gap-1.5 px-2 text-xs"
+            onClick={() => setRecordsOpen(true)}
+          >
+            <Icons.fileUp className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">我的修課資料</span>
+          </Button>
 
           {selectedRun && !panelOpen && (
             <Button
@@ -477,6 +507,17 @@ export default function Chat({ conversationId }: { conversationId: string }) {
                             {run.outcome}
                           </p>
                         )}
+
+                        {/*
+                          下一步按鈕放在回答正下方，不只放在右邊的工作區 ——
+                          工作區在手機上是蓋住整個畫面的，預設也不展開，
+                          放在那裡等於還是要使用者自己找。
+                        */}
+                        <PlanActions
+                          actions={run.visual?.actions}
+                          onOpenStudentRecords={() => setRecordsOpen(true)}
+                          className="mt-3"
+                        />
 
                         {/* 工具列 */}
                         <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-2.5">

@@ -11,7 +11,8 @@
  *   2. 問候快捷   純樣式比對，省掉一次 API 呼叫
  *   3. 意圖分類   一次 LLM 呼叫，決定走哪條路（不決定呼叫哪個工具）
  *   4. 依路線分派
- *        ACTION       → 既有情境處理器，走它原本的風險分級與確認閘
+ *        ACTION          → 既有情境處理器，走它原本的風險分級與確認閘
+ *        COURSE_PLANNING → 確定性規劃器。回答完全由程式產生，不呼叫模型
  *        CAMPUS_RULE  → RAG 檢索。命中就給有引用的答案；查不到不再只轉人工，
  *                       改成仍然回答但標示「未經 RAG 確認」（state=UNVERIFIED）
  *        GENERAL      → 模型直接回答，標示「無規章依據」（state=UNGROUNDED）
@@ -36,7 +37,11 @@ import {
   type AgentVisual,
 } from "./agent-engine";
 import { config } from "./config";
-import { classifyIntent, type IntentResult } from "./intent";
+import {
+  classifyIntent,
+  inferCoursePlanningRequest,
+  type IntentResult,
+} from "./intent";
 import { logger } from "./logger";
 import { retrieveAndAnswer } from "./rag/retrieve";
 import {
@@ -45,6 +50,10 @@ import {
 } from "./rag/ungrounded";
 import type { ConversationTurn } from "./conversation-context";
 import type { StudentContextBlock } from "./student-context";
+import {
+  renderPlanningReply,
+  type PlanningSnapshot,
+} from "./course-planner/conversation";
 
 /** 使用者輸入一律當資料。真正的防線是模型根本沒有工具可呼叫。 */
 const INJECTION_PATTERNS = [
@@ -98,6 +107,14 @@ export async function createRunLive(input: {
   history?: ConversationTurn[];
   /** 已確認的私人修課摘要；沒有上傳資料時為一般的未知學生背景。 */
   studentContext?: StudentContextBlock;
+  /**
+   * 取得目前的選課規劃狀態。
+   *
+   * 傳 thunk 而不是現成的值：解析它會查資料庫，而且在條件齊備時會真的
+   * 跑一次規劃器。那個成本與副作用只應該發生在排課路線上，不是每一則
+   * 訊息都付。測試可以傳一個假的 thunk，不需要資料庫。
+   */
+  planning?: () => PlanningSnapshot;
 }): Promise<AgentRun> {
   const risk = riskForScenario(input.scenarioId);
   const injected = input.injection ?? null;
@@ -187,7 +204,34 @@ export async function createRunLive(input: {
     classified: false,
   };
 
-  if (config.intentClassifier) {
+  /**
+   * 明確的排課請求走可重現規則，**而且擋在 INTENT_CLASSIFIER 旗標外面**。
+   *
+   * 這個位置是刻意的。`classifyIntent()` 裡面也有同一個比對，但那一整段
+   * 被 `INTENT_CLASSIFIER=false` 關掉時就不會執行 —— 排課請求於是退回
+   * 相似度門檻、走 RAG，然後模型照自己的認知回答「我無法生成課表」。
+   * 那正是這條路線要修掉的失敗，不該因為一個省成本的旗標而復活。
+   *
+   * 與問候快捷同一層：純樣式比對，不花任何呼叫。
+   */
+  const planningRequested = inferCoursePlanningRequest(input.request);
+  if (planningRequested) {
+    intent = {
+      lane: "COURSE_PLANNING",
+      action: null,
+      reason: "明確請求排出課表或代為選課",
+      classified: true,
+    };
+    trace.push(
+      event(
+        "planner",
+        "意圖分類 · COURSE_PLANNING",
+        "樣式比對命中排課請求，未呼叫分類器。",
+      ),
+    );
+  }
+
+  if (!planningRequested && config.intentClassifier) {
     intent = await classifyIntent(input.request, history);
     trace.push(
       event(
@@ -242,6 +286,52 @@ export async function createRunLive(input: {
       ],
     };
     return saveRun(run, input.userId);
+  }
+
+  // --- 關卡 4b2：排課請求 → 確定性規劃器，不呼叫模型 --------------------
+  //
+  // 這條路存在的理由是一個很具體的失敗：學生問「幫我預排下學期的課表」，
+  // 原本會被歸成 CAMPUS_RULE 丟去 RAG，模型只看到學分數字，於是照自己的
+  // 認知回答「我無法生成課表」—— 而系統其實做得到。
+  //
+  // 回答由程式組出來：要講的是「你在哪一步、下一步按哪裡、已經排出什麼」，
+  // 那全是系統自己的狀態，讓模型改寫只會引入它猜錯的風險。
+  if (intent.lane === "COURSE_PLANNING") {
+    if (!input.planning) {
+      trace.push(
+        event(
+          "guard",
+          "規劃狀態不可用",
+          "這個執行路徑沒有提供規劃狀態，改走規章查詢。",
+          "warning",
+        ),
+      );
+    } else {
+      const snapshot = input.planning();
+      const reply = renderPlanningReply(snapshot);
+
+      trace.push(
+        event(
+          "tool",
+          `course_planner · ${snapshot.stage}`,
+          snapshot.stage === "READY"
+            ? `${snapshot.generatedNow ? "已產生" : "沿用既有的"} ${snapshot.plans.length} 個方案；` +
+              "學分、衝堂與上下限皆由程式判定。"
+            : "規劃流程尚未就緒，已說明下一步。",
+        ),
+        event(
+          "guard",
+          "未呼叫語言模型",
+          "排課結果與回答皆由確定性程式產生，不消耗 API 額度。",
+        ),
+      );
+
+      run.state = reply.state;
+      run.outcome = reply.outcome;
+      run.answer = reply.answer;
+      run.visual = reply.visual;
+      return saveRun(run, input.userId);
+    }
   }
 
   // --- 關卡 4c：一般知識 → 模型直接回答，全程標示無依據 -----------------

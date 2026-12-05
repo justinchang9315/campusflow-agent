@@ -135,6 +135,11 @@ export const ListConversationRunsResponseItem = zod.object({
   "hint": zod.string().nullish()
 })).optional(),
   "bullets": zod.array(zod.string()).optional(),
+  "actions": zod.array(zod.object({
+  "label": zod.string(),
+  "href": zod.string().describe('In-app path, always server-chosen'),
+  "hint": zod.string().nullish()
+})).optional().describe('Next-step links chosen by the server. href is never produced by the model: these buttons navigate the user, so letting a model pick the destination would hand navigation to generated text. Clients must render only values starting with "/" or "#".'),
   "sources": zod.array(zod.object({
   "qaId": zod.string(),
   "title": zod.string(),
@@ -981,6 +986,11 @@ export const ListAgentRunsResponseItem = zod.object({
   "hint": zod.string().nullish()
 })).optional(),
   "bullets": zod.array(zod.string()).optional(),
+  "actions": zod.array(zod.object({
+  "label": zod.string(),
+  "href": zod.string().describe('In-app path, always server-chosen'),
+  "hint": zod.string().nullish()
+})).optional().describe('Next-step links chosen by the server. href is never produced by the model: these buttons navigate the user, so letting a model pick the destination would hand navigation to generated text. Clients must render only values starting with "/" or "#".'),
   "sources": zod.array(zod.object({
   "qaId": zod.string(),
   "title": zod.string(),
@@ -1052,6 +1062,11 @@ export const CreateAgentRunResponse = zod.object({
   "hint": zod.string().nullish()
 })).optional(),
   "bullets": zod.array(zod.string()).optional(),
+  "actions": zod.array(zod.object({
+  "label": zod.string(),
+  "href": zod.string().describe('In-app path, always server-chosen'),
+  "hint": zod.string().nullish()
+})).optional().describe('Next-step links chosen by the server. href is never produced by the model: these buttons navigate the user, so letting a model pick the destination would hand navigation to generated text. Clients must render only values starting with "/" or "#".'),
   "sources": zod.array(zod.object({
   "qaId": zod.string(),
   "title": zod.string(),
@@ -1120,6 +1135,11 @@ export const DecideAgentRunResponse = zod.object({
   "hint": zod.string().nullish()
 })).optional(),
   "bullets": zod.array(zod.string()).optional(),
+  "actions": zod.array(zod.object({
+  "label": zod.string(),
+  "href": zod.string().describe('In-app path, always server-chosen'),
+  "hint": zod.string().nullish()
+})).optional().describe('Next-step links chosen by the server. href is never produced by the model: these buttons navigate the user, so letting a model pick the destination would hand navigation to generated text. Clients must render only values starting with "/" or "#".'),
   "sources": zod.array(zod.object({
   "qaId": zod.string(),
   "title": zod.string(),

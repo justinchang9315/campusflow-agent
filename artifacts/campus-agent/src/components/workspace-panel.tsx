@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Icons } from '@/components/icons';
 import { FlowDiagram } from '@/components/flow-diagram';
 import { DeliveryTracker } from '@/components/delivery-tracker';
+import { PlanActions } from '@/components/planner/plan-actions';
 import { cn } from '@/lib/utils';
 
 /**
@@ -224,6 +225,10 @@ export function WorkspacePanel({
                   </li>
                 ))}
               </ul>
+            )}
+
+            {visual.actions && visual.actions.length > 0 && (
+              <PlanActions actions={visual.actions} />
             )}
 
             {visual.sources && visual.sources.length > 0 && (

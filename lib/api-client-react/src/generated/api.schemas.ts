@@ -748,6 +748,14 @@ export interface AgentVisualMetric {
   hint?: string | null;
 }
 
+export interface AgentVisualAction {
+  label: string;
+  /** In-app path, always server-chosen */
+  href: string;
+  /** @nullable */
+  hint?: string | null;
+}
+
 export interface AgentVisualSource {
   qaId: string;
   title: string;
@@ -816,6 +824,8 @@ export interface AgentVisual {
   steps?: AgentVisualStep[];
   metrics?: AgentVisualMetric[];
   bullets?: string[];
+  /** Next-step links chosen by the server. href is never produced by the model: these buttons navigate the user, so letting a model pick the destination would hand navigation to generated text. Clients must render only values starting with "/" or "#". */
+  actions?: AgentVisualAction[];
   sources?: AgentVisualSource[];
   delivery?: AgentDelivery | null;
 }

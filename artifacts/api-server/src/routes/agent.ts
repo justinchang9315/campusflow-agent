@@ -27,6 +27,7 @@ import {
 } from "../lib/conversations";
 import { requireAuth } from "../middlewares/require-auth";
 import { getStudentContextForSession } from "../lib/student-records/session-store";
+import { buildPlanningSnapshot } from "../lib/course-planner/conversation";
 
 const router: IRouter = Router();
 
@@ -97,6 +98,9 @@ router.post("/agent/runs", async (req, res) => {
           req.sessionToken!,
           input.request,
         ),
+        // thunk：只有走到排課路線時才會解析。它會查資料庫，而且在條件
+        // 齊備時會真的跑一次規劃器 —— 那個成本不該由每一則訊息負擔。
+        planning: () => buildPlanningSnapshot(req.sessionToken!),
       })
     : executionMode === "mock"
       ? createRun(input)

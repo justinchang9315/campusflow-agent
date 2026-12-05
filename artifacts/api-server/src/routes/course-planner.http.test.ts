@@ -670,3 +670,113 @@ test("單筆班別查得到，不存在的回 404 且不洩漏內部資訊", asy
   assert.equal(missing.status, 404);
   assert.ok(!/node:internal|[A-Z]:\//.test(missing.text));
 });
+
+// ---------------------------------------------------------------------------
+// 對話整合：排課請求走確定性路線
+// ---------------------------------------------------------------------------
+
+/**
+ * 這幾項直接驗 2026-12-06 那個失敗有沒有被修掉：學生問
+ * 「根據我的修課紀錄幫我預排下學期的課表然後生成圖片給我」，
+ * 系統回答「我無法生成課表或圖片」。
+ *
+ * **這條路不會呼叫語言模型**（樣式比對命中後整段回答由程式組出來），
+ * 所以這些測試不花 API 額度 —— trace 裡的「未呼叫語言模型」就是證據。
+ */
+const PLANNING_REQUEST =
+  "根據我的修課紀錄幫我預排下學期的課表然後生成圖片給我";
+
+async function askPlanning(cookie: string, request = PLANNING_REQUEST) {
+  const conversation = await call("POST", "/conversations", {
+    cookie,
+    body: { title: "排課測試" },
+  });
+  assert.equal(conversation.status, 201, conversation.text);
+
+  const run = await call("POST", "/agent/runs", {
+    cookie,
+    body: {
+      scenarioId: "free-text",
+      request,
+      conversationId: conversation.body["id"],
+    },
+  });
+  assert.equal(run.status, 201, run.text);
+  return run.body as {
+    state: string;
+    answer: string;
+    outcome: string;
+    visual: {
+      kind: string;
+      actions?: Array<{ label: string; href: string }>;
+      metrics?: Array<{ value: number }>;
+    } | null;
+    trace: Array<{ title: string; detail: string }>;
+  };
+}
+
+test("排課請求不再回「我無法生成課表」，而且不呼叫語言模型", async () => {
+  const { cookie } = await signIn();
+  const run = await askPlanning(cookie);
+
+  assert.ok(!/我無法(生成|產生|提供)?課表/.test(run.answer), run.answer);
+  assert.ok(run.answer.includes("可以"));
+  // 證據：這一則回答沒有花任何 API 額度。
+  assert.ok(
+    run.trace.some((item) => item.title === "未呼叫語言模型"),
+    "trace 應該記下沒有呼叫模型",
+  );
+  assert.ok(
+    run.trace.some((item) => item.title.startsWith("course_planner ·")),
+    "trace 應該記下走了規劃器路線",
+  );
+});
+
+test("沒有修課紀錄時，回答附一顆開啟上傳對話框的按鈕", async () => {
+  const { cookie } = await signIn();
+  const run = await askPlanning(cookie);
+
+  const actions = run.visual?.actions ?? [];
+  assert.equal(actions.length, 1);
+  assert.equal(actions[0]!.href, "#student-records");
+  assert.ok(actions[0]!.label.length > 0);
+  assert.ok(run.answer.includes("圖片"), "要說明為什麼不是圖片");
+});
+
+test("條件齊備時，一句話就排出課表並附進規劃頁的連結", async () => {
+  importCatalog(catalogFile(spread(10)));
+  const prepared = await prepareWorkspace();
+
+  const run = await askPlanning(prepared.cookie);
+
+  assert.equal(run.state, "ANSWERED");
+  assert.equal(run.visual?.kind, "metrics");
+  assert.ok((run.visual?.metrics ?? []).length > 0, "要列出每個方案的學分");
+  assert.ok(run.answer.includes("Plan A"));
+  assert.ok(
+    run.answer.includes("通識") && run.answer.includes("先修"),
+    "兩個範圍限制必須隨結果一起講",
+  );
+
+  const actions = run.visual?.actions ?? [];
+  assert.equal(actions.length, 1);
+  assert.equal(actions[0]!.href, `/workspace/${prepared.workspaceId}`);
+
+  // 真的排進去了：規劃頁的清單打開就看得到同一份。
+  const plans = await call(
+    "GET",
+    `/agent-workspaces/${prepared.workspaceId}/plans`,
+    { cookie: prepared.cookie },
+  );
+  assert.equal(plans.status, 200);
+  assert.ok((plans.body["plans"] as unknown[]).length > 0);
+});
+
+test("規章問題不會被排課路線攔走", async () => {
+  // 「下學期可以修幾學分」問的是規定，答案必須走 RAG 而不是排課。
+  // 這一題會呼叫語言模型，所以不在這裡發出 —— 改為直接驗樣式比對，
+  // 避免測試花 API 額度。
+  const { inferCoursePlanningRequest } = await import("../lib/intent");
+  assert.equal(inferCoursePlanningRequest("下學期可以修幾學分"), false);
+  assert.equal(inferCoursePlanningRequest("課程滿了，要怎麼加簽"), false);
+});

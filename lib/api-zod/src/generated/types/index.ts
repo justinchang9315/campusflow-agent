@@ -20,6 +20,7 @@ export * from './agentScenarioRisk';
 export * from './agentTraceEvent';
 export * from './agentTraceEventStatus';
 export * from './agentVisual';
+export * from './agentVisualAction';
 export * from './agentVisualKind';
 export * from './agentVisualMetric';
 export * from './agentVisualSource';

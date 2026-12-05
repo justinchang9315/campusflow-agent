@@ -1716,6 +1716,16 @@ components:
           type: ["string", "null"]
         hint:
           type: ["string", "null"]
+    AgentVisualAction:
+      type: object
+      required: [label, href]
+      properties:
+        label: { type: string }
+        href:
+          type: string
+          description: In-app path, always server-chosen
+        hint:
+          type: ["string", "null"]
     AgentVisualSource:
       type: object
       required: [qaId, title]
@@ -1778,6 +1788,15 @@ components:
           type: array
           items:
             type: string
+        actions:
+          type: array
+          description: >-
+            Next-step links chosen by the server. href is never produced by the
+            model: these buttons navigate the user, so letting a model pick the
+            destination would hand navigation to generated text. Clients must
+            render only values starting with "/" or "#".
+          items:
+            $ref: "#/components/schemas/AgentVisualAction"
         sources:
           type: array
           items:

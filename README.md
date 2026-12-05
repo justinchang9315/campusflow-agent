@@ -115,8 +115,9 @@ node .tools\pnpm\bin\pnpm.cjs --filter @workspace/campus-agent run dev
 開 http://localhost:5173 。Vite 會把 `/api` proxy 到 `127.0.0.1:5000`，所以是同源請求，
 session cookie 才會正常帶上。
 
-選課規劃頁在 `/workspace/:id`，入口在「我的修課資料」確認之後出現 ——
-沒有已確認的摘要時那一頁只能顯示「請先上傳」，所以不放在工具列。
+選課規劃頁在 `/workspace/:id`。三個入口：標題列的「排課表」、
+「我的修課資料」確認後出現的「開始規劃選課」，以及在對話裡直接說
+「幫我排下學期的課表」—— 那條路線由程式回答，不花 API 額度。
 
 **不要用 `pnpm --filter @workspace/api-server run dev`。** 那個 script 內部鏈了 `pnpm`，
 而 pnpm 不在 script 的 PATH 上，會失敗。所以後端固定分兩步手動跑。
@@ -139,7 +140,7 @@ Get-NetTCPConnection -LocalPort 5000,5173 -State Listen |
 node .tools\pnpm\bin\pnpm.cjs --filter @workspace/api-server run test
 ```
 
-306 項測試，不呼叫任何 API（含 14 項 HTTP 層測試，用 `app.listen(0)` 取隨機埠，
+325 項測試，不呼叫任何 API（含 18 項 HTTP 層測試，用 `app.listen(0)` 取隨機埠，
 以及 11 項用 repo 裡真實 115-2 開課目錄跑的規劃器回歸測試）。
 測試會把 `CAMPUSFLOW_DB_PATH` 覆寫為 `:memory:`、`LOG_LEVEL` 覆寫為 `silent`
 （`src/lib/test-env.ts`，必須是測試檔的第一個 import），所以不會污染開發資料庫，
@@ -194,6 +195,7 @@ API 改動的流程是 **先改 `lib/api-spec/openapi.yaml`，再用 orval 重�
 | `lib/agent-workspace/` | 私人資料的工作區與期限 |
 | `lib/course-catalog/` | 結構化開課目錄、時間代碼與衝堂判斷 |
 | `lib/course-planner/` | 確定性選課規劃器、方案驗證、受控 Agent 工具 |
+| `lib/course-planner/conversation.ts` | 排課請求的對話路線（回答由程式產生，不呼叫模型） |
 
 ---
 

@@ -28,7 +28,12 @@ import {
   type RegisteredAction,
 } from "./action-intent-policy";
 
-export type IntentLane = "SMALLTALK" | "ACTION" | "CAMPUS_RULE" | "GENERAL";
+export type IntentLane =
+  | "SMALLTALK"
+  | "ACTION"
+  | "COURSE_PLANNING"
+  | "CAMPUS_RULE"
+  | "GENERAL";
 
 export type IntentResult = {
   lane: IntentLane;
@@ -42,9 +47,46 @@ export type IntentResult = {
 const LANES = new Set<IntentLane>([
   "SMALLTALK",
   "ACTION",
+  "COURSE_PLANNING",
   "CAMPUS_RULE",
   "GENERAL",
 ]);
+
+/**
+ * 明確的排課請求。
+ *
+ * 與 inferExplicitAction() 同樣的定位：先走可重現的規則，命中就不花
+ * 一次分類呼叫，也不會因為模型當天的判斷而忽好忽壞。
+ *
+ * 這個比對刻意**窄**（高精確度、低召回）。沒命中的說法交給分類器，
+ * 所以漏掉只是多一次 API 呼叫；但誤判會把「下學期可以修幾學分」這種
+ * 真正的規章問題帶離 RAG，那是實際的損失。
+ *
+ * 排除清單的理由：加簽、加退選、停修、抵免都是**流程**問題，答案在規章裡，
+ * 不是排一張課表能回答的 —— 而它們的句子裡經常同時出現「課」與「選」。
+ */
+const PLANNING_EXCLUSIONS = [
+  /加簽/,
+  /加退選/,
+  /退選/,
+  /停修/,
+  /抵免/,
+  /衝堂了?怎麼(辦|處理)/,
+];
+
+const PLANNING_PATTERNS = [
+  // 動詞在前、受詞在後，距離近。「幫我預排下學期的課表」命中這一條。
+  /(預排|排出|排好|排一?下|幫我排|幫我選|安排|規劃|配出|湊出)[^。！？!?]{0,12}(課表|課程表|課程|的?課|學分)/,
+  // 受詞在前、動詞在後。「課表幫我排一下」「課表可以產生嗎」。
+  /(課表|課程表)[^。！？!?]{0,10}(排|安排|規劃|產生|生成|做出來)/,
+  /幫我選課/,
+  /(課表|課程表)(怎麼|如何)(排|安排|規劃)/,
+];
+
+export function inferCoursePlanningRequest(text: string): boolean {
+  if (PLANNING_EXCLUSIONS.some((pattern) => pattern.test(text))) return false;
+  return PLANNING_PATTERNS.some((pattern) => pattern.test(text));
+}
 
 const SYSTEM_PROMPT = `你是一個請求分類器。把使用者的請求分到下列四類之一，只輸出 JSON。
 
@@ -65,6 +107,18 @@ ACTION 的必要邊界：
 - 使用者因沒時間、住院或不在校而請求代跑加簽流程，視為加簽單代送，選 "robot-dispatch"。
 - 只問「加簽流程怎麼辦／有哪些步驟」而沒有請系統代為執行，仍是 CAMPUS_RULE。
 - 無法確定具體動作時選 CAMPUS_RULE、action=null，不得猜測高風險動作。
+
+COURSE_PLANNING — 要求「排出一份課表」或「幫我選課」，也就是要一個排課結果。
+  例：幫我排下學期的課／預排課表／幫我選課／安排下學期的課程／我的課表怎麼排
+  判準：他要的是一張課表，不是一條規定。
+
+COURSE_PLANNING 與 CAMPUS_RULE 的分界：
+  「下學期可以修幾學分」           → CAMPUS_RULE（問的是規定的上下限）
+  「幫我排下學期 18 學分的課」      → COURSE_PLANNING（要一張課表）
+  「選課什麼時候開始」             → CAMPUS_RULE
+  「課程滿了要怎麼加簽」           → CAMPUS_RULE（問的是流程）
+  「我還差哪些必修」               → CAMPUS_RULE（問的是缺口，不是課表）
+  「依我的紀錄幫我排剩下要修的課」   → COURSE_PLANNING
 
 CAMPUS_RULE — 詢問特定學校的規定、流程、期限、學分、承辦單位或服務時間。
   判準：要回答得正確，必須查該校的規章或公告。
@@ -116,6 +170,17 @@ export async function classifyIntent(
   request: string,
   history: ConversationTurn[] = [],
 ): Promise<IntentResult> {
+  // 明確的排課請求走可重現規則。放在動作判斷之前沒有風險：排課不屬於
+  // 動作路線的任何情境，兩者的樣式也不重疊。
+  if (inferCoursePlanningRequest(request)) {
+    return {
+      lane: "COURSE_PLANNING",
+      action: null,
+      reason: "明確請求排出課表或代為選課",
+      classified: true,
+    };
+  }
+
   // 對產品已有明確定義的動作先走可重現規則，避免模型把相似的
   // L2 情境互相混淆，也省下一次不必要的分類呼叫。
   const explicitAction = inferExplicitAction(request);
