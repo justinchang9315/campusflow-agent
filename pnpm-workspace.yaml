@@ -16,7 +16,7 @@
 # passed (e.g. an urgent security bugfix), you can add it to the
 # `minimumReleaseAgeExclude` allowlist below. Only consider doing this for
 # packages released by trusted organizations with an impeccable security
-# posture (e.g. Replit packsges, react from Meta, typescript from Microsoft). Even then,
+# posture (e.g. react from Meta, typescript from Microsoft). Even then,
 # remove the exclusion once the 1-day window has passed.
 #
 # Example:
@@ -27,12 +27,11 @@
 # ============================================================================
 minimumReleaseAge: 1440
 
-minimumReleaseAgeExclude:
-  # Exclude @replit scoped packages from the minimum release age check.
-  # These are published by Replit and trusted — the supply-chain attack vector
-  # this setting guards against does not apply to our own packages.
-  - '@replit/*'
-  - stripe-replit-sync
+# 2026-12-10：minimumReleaseAgeExclude 已清空。
+# 原本只有 @replit/* 與 stripe-replit-sync 在裡面，而那個理由是
+# 「這些是 Replit 自己發布的套件」—— 專案已不再部署於 Replit，
+# 相依也移除了，所以現在沒有任何套件需要跳過一天的等待期。
+# 要再加例外時請一併寫下理由與預計移除的時間。
 
 packages:
   - artifacts/*
@@ -41,9 +40,6 @@ packages:
   - scripts
 
 catalog:
-  '@replit/vite-plugin-cartographer': ^0.5.21
-  '@replit/vite-plugin-dev-banner': ^0.1.1
-  '@replit/vite-plugin-runtime-error-modal': ^0.0.6
   '@tailwindcss/vite': ^4.1.14
   '@tanstack/react-query': ^5.90.21
   '@types/node': ^25.3.3
@@ -75,7 +71,16 @@ onlyBuiltDependencies:
   - unrs-resolver
 
 overrides:
-  # replit uses linux-x64 only, we can exclude all other platforms
+  # 排除用不到的平台原生二進位檔，讓 install 小一點。
+  #
+  # 這段原本的註解寫「replit uses linux-x64 only」，但清單實際上同時放行
+  # linux-x64 與 win32-x64（win32-x64 不在排除清單裡），所以在 Windows 上
+  # 一直是正常的。2026-12-10 與 Replit 脫鉤後保留這段，理由改成單純的
+  # 體積考量。
+  #
+  # ⚠️ 要在 macOS 或 ARM 機器上開發的話，得先把對應的 darwin／arm64
+  # 項目從這份清單移除再重新 install，否則 esbuild 與 rollup 會找不到
+  # 自己的原生二進位檔。
   "esbuild>@esbuild/darwin-arm64": "-"
   "esbuild>@esbuild/darwin-x64": "-"
   "esbuild>@esbuild/freebsd-arm64": "-"

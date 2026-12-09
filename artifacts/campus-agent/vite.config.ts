@@ -3,8 +3,6 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
-import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
-
 const rawPort = process.env.PORT ?? '5173';
 
 const port = Number(rawPort);
@@ -18,24 +16,11 @@ const apiOrigin = process.env.API_ORIGIN ?? 'http://127.0.0.1:5000';
 
 export default defineConfig({
   base: basePath,
-  plugins: [
-    react(),
-    tailwindcss(),
-    runtimeErrorOverlay(),
-    ...(process.env.NODE_ENV !== 'production' &&
-    process.env.REPL_ID !== undefined
-      ? [
-          await import('@replit/vite-plugin-cartographer').then((m) =>
-            m.cartographer({
-              root: path.resolve(import.meta.dirname, '..'),
-            }),
-          ),
-          await import('@replit/vite-plugin-dev-banner').then((m) =>
-            m.devBanner(),
-          ),
-        ]
-      : []),
-  ],
+  // Vite 內建的 overlay 處理編譯與 HMR 錯誤；runtime 錯誤由
+  // src/lib/dev-error-reporter.ts 顯示（只在開發環境載入）。
+  // 2026-12-10 移除三個 @replit plugin：專案不再部署於 Replit，
+  // 其中兩個本來也只在 REPL_ID 存在時才生效。
+  plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, 'src'),
