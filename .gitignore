@@ -21,6 +21,20 @@ knowledge.zip
 拍攝腳本.md
 簡報評估與修改建議.md
 
+# 開發紀錄與舊的平台說明：留在本機，不進版控。
+#
+# 11_17.md     單日的開發紀錄，結論已寫進 封測待辦清單.md 第 0 節。
+# replit.md    README.md 之前的專案說明。它的「Run & Operate」已經過時
+#              （例如叫人用 `pnpm --filter @workspace/api-server run dev`，
+#              而那個 script 內部鏈了 pnpm，實際上跑不起來），留著只會
+#              讓 clone 下來的人照一份錯的指令走。
+#
+# 仍然在版控裡的 11_18Agent.md、個人化選課.md、同學試用上線規劃.md 與
+# 封測待辦清單.md 不屬於這一類：程式註解大量引用它們的節號，而且
+# 它們是目前仍在用的規格、驗收條件與待辦。
+11_17.md
+replit.md
+
 # TypeScript 增量編譯快取
 *.tsbuildinfo
 
