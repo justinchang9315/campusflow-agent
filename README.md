@@ -73,6 +73,7 @@ Copy-Item .env.example .env
 | `AGENT_MODE` | 情境按鈕用的。`mock` = 固定測試資料，不花 API 額度 |
 | `RAG_MIN_SCORE` | 決定回答標示為「有依據」還是「未經 RAG 確認」。**目前沒有 eval 證據**，見 `封測待辦清單.md` §5.1 |
 | `SEED_DEMO_USERS` | 共用或正式環境必須維持 `false` |
+| — | **註冊的帳號／密碼格式限制目前為了測試而放寬**，開放給同學前要還原，見 `封測待辦清單.md` §1 |
 | `CAMPUSFLOW_DB_PATH` | 留空用 `.data/campus-agent.sqlite`。上線必須指向持久化磁碟 |
 
 ## 建立知識庫索引
@@ -140,7 +141,7 @@ Get-NetTCPConnection -LocalPort 5000,5173 -State Listen |
 node .tools\pnpm\bin\pnpm.cjs --filter @workspace/api-server run test
 ```
 
-325 項測試，不呼叫任何 API（含 18 項 HTTP 層測試，用 `app.listen(0)` 取隨機埠，
+334 項測試，不呼叫任何 API（含 27 項 HTTP 層測試，用 `app.listen(0)` 取隨機埠，
 以及 11 項用 repo 裡真實 115-2 開課目錄跑的規劃器回歸測試）。
 測試會把 `CAMPUSFLOW_DB_PATH` 覆寫為 `:memory:`、`LOG_LEVEL` 覆寫為 `silent`
 （`src/lib/test-env.ts`，必須是測試檔的第一個 import），所以不會污染開發資料庫，

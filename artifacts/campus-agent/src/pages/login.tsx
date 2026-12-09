@@ -50,11 +50,10 @@ export default function Login() {
       return;
     }
 
-    if (password.length < 8) {
-      toast.error('密碼至少 8 個字');
-      return;
-    }
-
+    // 帳號與密碼的格式限制在 2026-12-10 為了方便測試而移除
+    // （見 api-server 的 routes/auth.ts）。這裡刻意不留一套前端專屬的
+    // 規則：前後端各有一套檢查遲早會分歧，而分歧那一刻使用者會看到
+    // 「前端說可以、送出卻失敗」的欄位。
     register.mutate(
       {
         data: {
@@ -70,7 +69,7 @@ export default function Login() {
           toast.error(
             status === 409
               ? '此帳號已被使用'
-              : '註冊失敗：帳號需 3-32 字（英數、_ . -），密碼至少 8 字',
+              : '註冊失敗，請確認帳號與密碼都有填（帳號 64 字內，密碼 200 字內）',
           );
         },
       },
@@ -140,9 +139,6 @@ export default function Login() {
             <div className="flex flex-col gap-1.5">
               <label htmlFor="password" className="text-xs font-medium">
                 密碼
-                {mode === 'register' && (
-                  <span className="ml-1 text-muted-foreground">（至少 8 字）</span>
-                )}
               </label>
               <Input
                 id="password"

@@ -106,12 +106,25 @@ export class UsernameTakenError extends Error {
   }
 }
 
+export class InvalidUsernameError extends Error {
+  constructor() {
+    super("帳號不能是空字串");
+    this.name = "InvalidUsernameError";
+  }
+}
+
 export async function createUser(input: {
   username: string;
   password: string;
   displayName?: string | null;
 }): Promise<AuthUser> {
   const username = input.username.trim();
+
+  // 格式限制在 2026-12-10 為了測試而放寬（見 routes/auth.ts 的註解），
+  // 但「不是空字串」這一條不能放寬：username_fold 的唯一性靠它，
+  // 而且這一層不應該假設呼叫端已經檢查過。
+  if (!username) throw new InvalidUsernameError();
+
   const existing = database
     .prepare("SELECT id FROM users WHERE username_fold = ?")
     .get(fold(username));

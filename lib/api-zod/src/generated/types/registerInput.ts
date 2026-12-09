@@ -6,20 +6,23 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * Format rules are deliberately relaxed for the current testing phase: no character set restriction on the username, and no minimum password length. Restore them before opening registration to a wider group; see the closed-pilot checklist, section 1.
+ * The two maxima stay. They are not what gets in the way of testing: an unbounded password makes scrypt a cheap way to burn server CPU, and an unbounded username lands in a UNIQUE indexed column. Neither has anything to do with convenience.
+ */
 export interface RegisterInput {
   /**
-     * @minLength 3
-     * @maxLength 32
-     * @pattern ^[A-Za-z0-9_.-]+$
+     * @minLength 1
+     * @maxLength 64
      */
   username: string;
   /**
-     * @minLength 8
+     * @minLength 1
      * @maxLength 200
      */
   password: string;
   /**
-     * @maxLength 40
+     * @maxLength 64
      * @nullable
      */
   displayName?: string | null;
