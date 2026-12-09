@@ -35,6 +35,17 @@ knowledge.zip
 11_17.md
 replit.md
 
+# Replit 平台的部署設定：已不在 Replit 上跑（2026-12-10 確認）。
+#
+# 這三個 artifact.toml 沒有被任何程式或建置腳本引用，裡面的 port
+# （8080 / 23580 / 8081）與實際使用的 5000 / 5173 不符，啟動指令也是
+# 那組內部鏈了 pnpm、實際跑不起來的 `pnpm --filter ... run dev`。
+# 封測的部署形態是單一 Node 行程 + TLS 反向代理（見 封測待辦清單.md 第 3 節）。
+#
+# 檔案留在本機而不是刪掉：裡面的 `id` 是平台配發的識別碼，拿掉之後
+# 無法自己補回來。萬一日後要回 Replit，從本機複製回去就行。
+.replit-artifact/
+
 # TypeScript 增量編譯快取
 *.tsbuildinfo
 
