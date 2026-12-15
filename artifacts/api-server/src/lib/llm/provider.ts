@@ -1,14 +1,9 @@
-/**
- * OpenAI / Gemini 的統一介面。刻意只用 Node 內建 fetch，不裝任何 SDK：
- *   - 不必等 pnpm-workspace.yaml 的 minimumReleaseAge（1 天）
- *   - 不增加供應鏈風險
- *   - 兩家 API 都只是 HTTPS JSON，SDK 沒有帶來實質好處
- *
- * 換 provider 只要改 .env 的 LLM_PROVIDER / EMBEDDING_PROVIDER。
- */
-import { config } from "../config";
+/** Ollama、OpenAI 和 Gemini 共用的聊天與向量介面。 */
+import { config, type ProviderName } from "../config";
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
+
+type ChatFormat = "object" | "integer-array";
 
 export type EmbeddingResult = {
   vectors: number[][];
@@ -53,6 +48,35 @@ async function postJson<T>(url: string, body: unknown, headers: Record<string, s
   throw new Error(`LLM request failed after ${MAX_ATTEMPTS} attempts: ${lastError}`);
 }
 
+async function postOllama<T>(endpoint: "/api/chat" | "/api/embed", body: unknown): Promise<T> {
+  const signal = AbortSignal.timeout(config.ollama.timeoutMs);
+  try {
+    const response = await fetch(`${config.ollama.baseUrl}${endpoint}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      redirect: "error",
+      signal,
+    });
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
+      throw new Error(
+        `Ollama ${endpoint} 回傳 HTTP ${response.status}。` +
+        (response.status === 404 ? " 請檢查 Ollama 版本並確認已下載設定的模型。" : ""),
+      );
+    }
+    return await response.json() as T;
+  } catch (error) {
+    if (signal.aborted) {
+      throw new Error(`Ollama ${endpoint} 超過 ${config.ollama.timeoutMs / 1000} 秒。`);
+    }
+    if (error instanceof TypeError || error instanceof SyntaxError) {
+      throw new Error(`無法取得 Ollama ${endpoint} 的有效回應，請檢查容器與 SSH 轉送。`);
+    }
+    throw error;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Embeddings
 // ---------------------------------------------------------------------------
@@ -86,6 +110,26 @@ async function embedGemini(texts: string[], taskType: string): Promise<Embedding
   return { vectors, model, provider: "gemini", dimensions: vectors[0]?.length ?? 0 };
 }
 
+async function embedOllama(texts: string[]): Promise<EmbeddingResult> {
+  const model = config.ollama.embeddingModel;
+  const data = await postOllama<{ embeddings?: unknown } | null>("/api/embed", {
+    model,
+    input: texts,
+    truncate: false,
+  });
+  const vectors = data?.embeddings;
+  if (!Array.isArray(vectors) || vectors.length !== texts.length) {
+    throw new Error("Ollama 回傳的向量數量與請求不符。");
+  }
+  const dimensions = Array.isArray(vectors[0]) ? vectors[0].length : 0;
+  if (!dimensions || vectors.some((vector) => !Array.isArray(vector) ||
+    vector.length !== dimensions || !vector.every(Number.isFinite) ||
+    !vector.some((value) => value !== 0))) {
+    throw new Error("Ollama 回傳了無效或維度不一致的向量。");
+  }
+  return { vectors, model, provider: "ollama", dimensions };
+}
+
 /**
  * 建索引時用 RETRIEVAL_DOCUMENT，查詢時用 RETRIEVAL_QUERY。
  * Gemini 的非對稱 embedding 會因此明顯更準；OpenAI 沒有這個概念，參數會被忽略。
@@ -93,12 +137,14 @@ async function embedGemini(texts: string[], taskType: string): Promise<Embedding
 export async function embed(
   texts: string[],
   kind: "document" | "query" = "document",
+  provider: ProviderName = config.embeddingProvider,
 ): Promise<EmbeddingResult> {
   if (texts.length === 0) {
-    return { vectors: [], model: "", provider: config.embeddingProvider, dimensions: 0 };
+    return { vectors: [], model: "", provider, dimensions: 0 };
   }
 
-  return config.embeddingProvider === "gemini"
+  if (provider === "ollama") return embedOllama(texts);
+  return provider === "gemini"
     ? embedGemini(texts, kind === "query" ? "RETRIEVAL_QUERY" : "RETRIEVAL_DOCUMENT")
     : embedOpenAI(texts);
 }
@@ -135,8 +181,38 @@ async function chatGemini(messages: ChatMessage[], temperature: number): Promise
   return data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
 }
 
-export async function chat(messages: ChatMessage[], temperature = 0): Promise<string> {
-  return config.llmProvider === "gemini"
+async function chatOllama(
+  messages: ChatMessage[],
+  temperature: number,
+  format: ChatFormat | undefined,
+): Promise<string> {
+  const data = await postOllama<{ message?: { content?: unknown } } | null>("/api/chat", {
+    model: config.ollama.chatModel,
+    messages,
+    stream: false,
+    think: false,
+    options: { temperature, num_ctx: config.ollama.contextLength },
+    format: format === "object"
+      ? "json"
+      : format === "integer-array"
+        ? { type: "array", items: { type: "integer" } }
+        : undefined,
+  });
+  const content = data?.message?.content;
+  if (typeof content !== "string" || !content.trim()) {
+    throw new Error("Ollama 未回傳可用的文字內容。");
+  }
+  return content;
+}
+
+export async function chat(
+  messages: ChatMessage[],
+  temperature = 0,
+  format?: ChatFormat,
+  provider: ProviderName = config.llmProvider,
+): Promise<string> {
+  if (provider === "ollama") return chatOllama(messages, temperature, format);
+  return provider === "gemini"
     ? chatGemini(messages, temperature)
     : chatOpenAI(messages, temperature);
 }

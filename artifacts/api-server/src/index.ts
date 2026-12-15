@@ -2,8 +2,10 @@
 import { assertLiveConfig, config } from "./lib/config";
 import app from "./app";
 import { logger } from "./lib/logger";
+import { requiresLiveProvider } from "./lib/agent-mode";
 import { pruneExpiredSessions, seedDemoUsers } from "./lib/auth";
 import { expireAllActiveWorkspaces } from "./lib/agent-workspace/repository";
+import { listEmbeddingIndexes, requireEmbeddingIndex } from "./lib/rag/store";
 
 assertLiveConfig();
 
@@ -26,6 +28,39 @@ if (config.seedDemoUsers) {
   }
 }
 
+/**
+ * 索引是用哪個向量模型建的，要在啟動時就講清楚。
+ *
+ * 換 EMBEDDING_PROVIDER 之後忘記重建索引的話，RAG 的每一次查詢都會丟錯，
+ * 但學生看到的只是「知識庫查詢沒有完成」—— 真正的原因（索引是 A 模型、
+ * 查詢設定是 B 模型）埋在請求層的日誌裡，要翻很久才找得到。
+ *
+ * 這裡只警告不中止：帳號、工作區與選課規劃不需要向量索引，
+ * 沒有理由因為索引沒建好就讓整個後端起不來。
+ */
+function describeKnowledgeIndexes(): string {
+  const indexes = listEmbeddingIndexes();
+  const provider = config.embeddingProvider;
+
+  try {
+    requireEmbeddingIndex({ provider, model: config[provider].embeddingModel });
+  } catch (error) {
+    if (requiresLiveProvider(config.agentMode, config.freeTextMode)) {
+      logger.warn(
+        { err: error },
+        "Default EMBEDDING_PROVIDER has no index; students must pick another model until ingest runs",
+      );
+    }
+  }
+
+  if (indexes.length === 0) return "（無）";
+  return indexes
+    .map((index) => `${index.provider}/${index.model} ${index.chunks}段`)
+    .join("、");
+}
+
+const knowledgeIndexes = describeKnowledgeIndexes();
+
 const rawPort = process.env["PORT"] ?? "5000";
 
 const port = Number(rawPort);
@@ -47,6 +82,9 @@ app.listen(port, (err) => {
       freeTextMode: config.freeTextMode,
       answerStyle: config.answerStyle,
       llmProvider: config.llmProvider,
+      embeddingProvider: config.embeddingProvider,
+      // 多份索引可以並存，學生各自選模型，所以全部列出來
+      knowledgeIndexes,
       schoolConnector: config.school.connectorMode,
       prunedSessions,
       expiredWorkspaces,

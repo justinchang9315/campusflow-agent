@@ -7,7 +7,7 @@
  * 失敗重規劃的機制移到「承辦人不在」—— 那是實際洽詢經驗中最大的明確困難（13.3%）。
  */
 import { randomUUID } from "node:crypto";
-import { config } from "./config";
+import { config, type ProviderName } from "./config";
 import { database } from "./sqlite";
 
 type Risk = "L0" | "L1" | "L2";
@@ -89,6 +89,8 @@ export type AgentRun = {
   outcome: string;
   risk: Risk;
   createdAt: string;
+  /** 這則回答實際用了哪一家的模型。mock／離線路線與舊紀錄為 null。 */
+  modelProvider?: ProviderName | null;
   answer?: string | null;
   visual?: AgentVisual | null;
   trace: Array<{
@@ -161,6 +163,33 @@ database.exec(`
     payload TEXT NOT NULL
   )
 `);
+
+/**
+ * agent_runs 原本只有 (id, created_at, payload)，後來補上歸屬與模型欄位。
+ *
+ * 這幾個 ALTER 必須跟建表放在同一個模組：它們曾經住在 conversations.ts，
+ * 結果任何「只 import agent-engine、沒 import conversations」的程式碼
+ * （例如單元測試）拿到的是少三欄的表，saveRun 會丟 SQL logic error。
+ */
+function addColumnIfMissing(column: string, definition: string): void {
+  const columns = database.prepare("PRAGMA table_info(agent_runs)").all() as Array<{
+    name: string;
+  }>;
+
+  if (!columns.some((item) => item.name === column)) {
+    database.exec(`ALTER TABLE agent_runs ADD COLUMN ${column} ${definition}`);
+  }
+}
+
+addColumnIfMissing("conversation_id", "TEXT");
+addColumnIfMissing("user_id", "TEXT");
+// 哪一家的模型回答的。獨立成一欄而不是只留在 payload JSON 裡，因為付費
+// 模型的額度要按使用者與時間查，那是 SQL 該做的事。舊紀錄為 NULL。
+addColumnIfMissing("model_provider", "TEXT");
+
+database.exec(
+  "CREATE INDEX IF NOT EXISTS idx_runs_conversation ON agent_runs(conversation_id, created_at)",
+);
 
 export const event = (
   kind: string,
@@ -970,8 +999,9 @@ export function createRun(input: {
 export function saveRun(run: AgentRun, userId: string): AgentRun {
   database
     .prepare(
-      `INSERT INTO agent_runs (id, created_at, payload, conversation_id, user_id)
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO agent_runs
+         (id, created_at, payload, conversation_id, user_id, model_provider)
+       VALUES (?, ?, ?, ?, ?, ?)`,
     )
     .run(
       run.id,
@@ -979,8 +1009,29 @@ export function saveRun(run: AgentRun, userId: string): AgentRun {
       JSON.stringify(run),
       run.conversationId,
       userId,
+      run.modelProvider ?? null,
     );
   return run;
+}
+
+/**
+ * 這位使用者在過去 N 小時內用付費模型跑了幾次。
+ *
+ * 用滾動時間窗而不是「今天」：沒有時區邊界要處理，也不會在午夜突然清零，
+ * 讓人在 23:59 與 00:01 之間把兩天的額度一次用掉。
+ */
+export function countRecentPaidRuns(userId: string, hours = 24): number {
+  const since = new Date(Date.now() - hours * 3_600_000).toISOString();
+  const row = database
+    .prepare(
+      `SELECT COUNT(*) AS n FROM agent_runs
+       WHERE user_id = ?
+         AND created_at >= ?
+         AND model_provider IS NOT NULL
+         AND model_provider <> 'ollama'`,
+    )
+    .get(userId, since) as { n: number } | undefined;
+  return row?.n ?? 0;
 }
 
 export function listRuns(): AgentRun[] {

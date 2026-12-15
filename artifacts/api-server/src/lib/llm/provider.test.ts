@@ -1,0 +1,254 @@
+import "../test-env";
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+// 型別匯入會被完全擦掉，不會在設定環境變數之前就載入模組
+import type { ChatMessage } from "./provider";
+
+const ollamaUrl = "http://127.0.0.1:11434";
+Object.assign(process.env, {
+  AGENT_MODE: "live",
+  FREE_TEXT_MODE: "live",
+  LLM_PROVIDER: "ollama",
+  EMBEDDING_PROVIDER: "ollama",
+  OPENAI_API_KEY: "",
+  GEMINI_API_KEY: "",
+  OLLAMA_BASE_URL: ollamaUrl,
+  OLLAMA_CHAT_MODEL: "qwen3:8b",
+  OLLAMA_EMBEDDING_MODEL: "bge-m3",
+  RERANK: "true",
+  RAG_MIN_SCORE: "0.43",
+  // 下限值。逾時路徑要真的等到 AbortSignal 觸發才測得到。
+  OLLAMA_TIMEOUT_MS: "1000",
+});
+
+const { assertLiveConfig, assertProviderConfig } = await import("../config");
+const { chat, embed } = await import("./provider");
+const { classifyIntent } = await import("../intent");
+const { retrieveAndAnswer } = await import("../rag/retrieve");
+const { listEmbeddingIndexes, replaceIndex, requireEmbeddingIndex, search } =
+  await import("../rag/store");
+
+const question = "畢業要修幾學分？";
+const chunks = [
+  { id: "TEST#1", docId: "TEST", title: "畢業學分", source: "", effectiveYear: "114", text: "畢業須修滿 128 學分。" },
+  { id: "TEST#2", docId: "TEST", title: "通識門檻", source: "", effectiveYear: "114", text: "通識的採計方式依規定。" },
+];
+const model = { provider: "ollama", model: "bge-m3" };
+const ask: ChatMessage[] = [{ role: "user", content: "嗨" }];
+
+/**
+ * 這一個必須排在最前面：後面的測試會寫進索引，之後就再也測不到空索引。
+ * 換向量模型之後、重建索引之前就是這個狀態，所以它必須是明確的指示，
+ * 不是「查不到資料」。
+ */
+test("空索引要求重建，而不是回答不出來", () => {
+  assert.throws(() => requireEmbeddingIndex(model), /沒有任何索引/);
+  assert.throws(() => search([1, 0], 1, model), /沒有任何索引/);
+  assert.throws(() => replaceIndex([], model), /沒有可匯入/);
+});
+
+test("無付費金鑰可用 Ollama 進行分類、建索引、重排與附來源回答", async (t) => {
+  assert.doesNotThrow(assertLiveConfig);
+  const calls: string[] = [];
+  const answer = "畢業須修滿 128 學分。";
+  const draft = {
+    directAnswer: { text: answer, citationIds: ["TEST#1"] },
+    keyPoints: [],
+    caveats: [],
+    followUpQuestion: null,
+  };
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    assert.equal(init.method, "POST");
+    assert.equal(new Headers(init.headers).has("authorization"), false);
+    const body = JSON.parse(String(init.body));
+    if (url === `${ollamaUrl}/api/embed`) {
+      assert.equal(body.model, model.model);
+      assert.equal(body.truncate, false);
+      calls.push("embed");
+      return Response.json({
+        embeddings: body.input.map((text: string) => text.includes("通識") ? [0, 1] : [1, 0]),
+      });
+    }
+    assert.equal(url, `${ollamaUrl}/api/chat`);
+    assert.equal(body.model, "qwen3:8b");
+    assert.equal(body.stream, false);
+    assert.equal(body.think, false);
+    const lastMessage: string = body.messages.at(-1).content;
+    if (lastMessage.includes("<current_input>")) {
+      assert.equal(body.format, "json");
+      calls.push("intent");
+      return Response.json({ message: { content: '{"lane":"CAMPUS_RULE","reason":"畢業規章"}' } });
+    }
+    if (lastMessage.includes("<candidates>")) {
+      assert.deepEqual(body.format, { type: "array", items: { type: "integer" } });
+      calls.push("rerank");
+      return Response.json({ message: { content: "[0, 1]" } });
+    }
+    if (lastMessage.includes("<evidence>")) {
+      assert.equal(body.format, "json");
+      calls.push("draft");
+      return Response.json({ message: { content: JSON.stringify(draft) } });
+    }
+    assert.equal(body.format, undefined);
+    calls.push("answer");
+    return Response.json({ message: { content: `${answer} [TEST#1]` } });
+  });
+
+  const embedding = await embed(chunks.map(({ text }) => text));
+  replaceIndex(chunks.map((chunk, i) => ({ ...chunk, embedding: embedding.vectors[i]! })), embedding);
+  assert.equal((await classifyIntent(question)).lane, "CAMPUS_RULE");
+  const result = await retrieveAndAnswer(question);
+  assert.equal(result.status, "OK");
+  if (result.status === "OK") assert.match(result.answer, /128 學分。 \[TEST#1\]/);
+  assert.deepEqual(calls, ["embed", "intent", "embed", "rerank", "draft", "answer"]);
+});
+
+test("Ollama 回傳的向量筆數或維度異常會中止", async (t) => {
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => Response.json({ embeddings: [[1, 0]] }));
+  await assert.rejects(embed(["第一筆", "第二筆"]), /向量數量/);
+  fetchMock.mock.mockImplementation(async () => Response.json({ embeddings: [[1, 0], [1]] }));
+  await assert.rejects(embed(["第一筆", "第二筆"]), /維度不一致/);
+});
+
+test("索引拒絕不同供應商、模型或維度，重建提交失敗保留舊索引", () => {
+  const original = { ...chunks[0]!, embedding: [1, 0] };
+  replaceIndex([original], model);
+  assert.throws(() => requireEmbeddingIndex({ provider: "openai", model: model.model }), /尚未建立/);
+  assert.throws(() => requireEmbeddingIndex({ ...model, model: "another" }), /尚未建立/);
+  assert.throws(() => search([1], 1, model), /維度/);
+
+  assert.throws(() => replaceIndex([original, original], { ...model, model: "another" }), /UNIQUE/);
+  assert.equal(search([1, 0], 1, model)[0]?.id, original.id);
+});
+
+test("三家的索引並存，重建一份不會動到另外兩份", () => {
+  const chunk = { ...chunks[0]!, embedding: [1, 0] };
+  const openai = { provider: "openai", model: "text-embedding-3-small" };
+  const gemini = { provider: "gemini", model: "gemini-embedding-001" };
+
+  // 同一個段落 id 在三份索引裡各有一份向量，維度各自不同
+  replaceIndex([chunk], model);
+  replaceIndex([{ ...chunk, embedding: [0, 1, 0] }], openai);
+  replaceIndex([{ ...chunk, embedding: [1, 1, 0, 0] }], gemini);
+
+  assert.deepEqual(
+    listEmbeddingIndexes().map((index) => `${index.provider}/${index.model} ${index.dimensions}維 ${index.chunks}段`),
+    [
+      "gemini/gemini-embedding-001 4維 1段",
+      "ollama/bge-m3 2維 1段",
+      "openai/text-embedding-3-small 3維 1段",
+    ],
+  );
+
+  // 重建 ollama 那一份：另外兩份原封不動
+  replaceIndex([{ ...chunk, embedding: [2, 0] }, { ...chunks[1]!, embedding: [0, 2] }], model);
+  assert.deepEqual(
+    listEmbeddingIndexes().map((index) => `${index.provider} ${index.chunks}`),
+    ["gemini 1", "ollama 2", "openai 1"],
+  );
+
+  // 查詢只看自己那一份；拿 2 維的向量去查 3 維的索引要被擋下來
+  assert.equal(search([1, 0], 5, model).length, 2);
+  assert.equal(search([0, 1, 0], 5, openai).length, 1);
+  assert.throws(() => search([1, 0], 5, openai), /維度/);
+});
+
+test("服務不通時的訊息指向真正的原因，而且不重試", async (t) => {
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => {
+    throw new TypeError("fetch failed");
+  });
+  // SSH 轉送沒開或容器沒跑時就是這條路徑，訊息是使用者唯一的線索
+  await assert.rejects(embed(["題目"]), /請檢查容器與 SSH 轉送/);
+  assert.equal(fetchMock.mock.callCount(), 1);
+
+  // 轉送指到別的服務：HTTP 200 但不是 JSON
+  fetchMock.mock.mockImplementation(async () => new Response("<html>hi</html>", {
+    headers: { "content-type": "text/html" },
+  }));
+  await assert.rejects(embed(["題目"]), /請檢查容器與 SSH 轉送/);
+});
+
+test("HTTP 錯誤不重試，404 另外提示模型沒下載", async (t) => {
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => new Response("", { status: 404 }));
+  await assert.rejects(embed(["題目"]), /HTTP 404[\s\S]*已下載設定的模型/);
+  assert.equal(fetchMock.mock.callCount(), 1);
+
+  // 自架服務的 500 多半是模型載不起來或記憶體不夠，重試只是延後報錯
+  fetchMock.mock.mockImplementation(async () => new Response("", { status: 500 }));
+  await assert.rejects(chat(ask), (error: Error) => {
+    assert.match(error.message, /HTTP 500/);
+    assert.doesNotMatch(error.message, /已下載/);
+    return true;
+  });
+  assert.equal(fetchMock.mock.callCount(), 2);
+});
+
+test("沒有回應會在設定的秒數內中止，不會一直掛著", async (t) => {
+  t.mock.method(globalThis, "fetch", (_url: string, init: RequestInit) =>
+    new Promise((_resolve, reject) => {
+      init.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+    }));
+  await assert.rejects(chat(ask), /超過 1 秒/);
+});
+
+test("回了空話或非字串內容會中止，不會把空字串當答案", async (t) => {
+  const fetchMock = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ message: { content: "   " } }));
+  await assert.rejects(chat(ask), /未回傳可用的文字內容/);
+  fetchMock.mock.mockImplementation(async () => Response.json({ message: {} }));
+  await assert.rejects(chat(ask), /未回傳可用的文字內容/);
+});
+
+test("回了全零或非數值的向量會中止", async (t) => {
+  // 全零向量的 cosine 相似度是 NaN，混進索引會讓檢索靜靜地壞掉
+  const fetchMock = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ embeddings: [[0, 0]] }));
+  await assert.rejects(embed(["題目"]), /無效或維度不一致/);
+
+  // JSON 沒有 NaN，實際收到的會是 null
+  fetchMock.mock.mockImplementation(async () => Response.json({ embeddings: [[Number.NaN, 1]] }));
+  await assert.rejects(embed(["題目"]), /無效或維度不一致/);
+
+  fetchMock.mock.mockImplementation(async () => Response.json({}));
+  await assert.rejects(embed(["題目"]), /向量數量/);
+});
+
+test("沒有文字就不呼叫服務", async (t) => {
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => {
+    throw new Error("不該被呼叫");
+  });
+  assert.deepEqual(await embed([]), { vectors: [], model: "", provider: "ollama", dimensions: 0 });
+  assert.equal(fetchMock.mock.callCount(), 0);
+});
+
+test("選付費供應商卻沒有金鑰會在啟動時擋下來，ollama 不需要金鑰", () => {
+  assert.throws(() => assertProviderConfig("openai"), /OPENAI_API_KEY/);
+  assert.throws(() => assertProviderConfig("gemini"), /GEMINI_API_KEY/);
+  assert.doesNotThrow(() => assertProviderConfig("ollama"));
+});
+
+test("OLLAMA_BASE_URL 必須是服務根網址", async () => {
+  const cases: Array<[string, boolean]> = [
+    ["http://127.0.0.1:11434", true],
+    ["http://127.0.0.1:11434/", true],            // 設定會去掉尾斜線
+    ["https://gpu.example.org:31234", true],
+    ["http://user:pw@127.0.0.1:11434", false],    // 帳密會被寫進錯誤訊息與日誌
+    ["http://127.0.0.1:11434/v1", false],         // OpenAI 相容路徑不是原生 API
+    ["http://127.0.0.1:11434/?model=x", false],
+    ["file:///etc/passwd", false],
+    ["127.0.0.1:11434", false],                   // 少了 scheme
+  ];
+
+  for (const [index, [baseUrl, valid]] of cases.entries()) {
+    process.env.OLLAMA_BASE_URL = baseUrl;
+    // config 在 import 當下就讀完環境變數，所以每一個案例都要新的 query string
+    const fresh = await import(`../config?base-url-${index}`);
+    assert.equal(fresh.config.ollama.baseUrl, baseUrl.replace(/\/+$/, ""), baseUrl);
+    if (valid) assert.doesNotThrow(() => fresh.assertProviderConfig("ollama"), baseUrl);
+    else assert.throws(() => fresh.assertProviderConfig("ollama"), /OLLAMA_BASE_URL/, baseUrl);
+  }
+
+  process.env.OLLAMA_BASE_URL = ollamaUrl;
+});

@@ -5,6 +5,7 @@ import {
   getGetAgentDashboardQueryKey,
   getListConversationRunsQueryKey,
   getListConversationsQueryKey,
+  getListModelProvidersQueryKey,
   useCreateAgentRun,
   useDecideAgentRun,
   useGetAgentDashboard,
@@ -16,6 +17,7 @@ import {
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { ModelPickerBar, useModelPicker } from "@/components/model-picker";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -210,6 +212,19 @@ function StateBadge({ state }: { state: string }) {
 // 主頁面
 // ---------------------------------------------------------------------------
 
+/**
+ * 伺服器對「選的模型不能用」與「付費額度用完」回的是可以直接顯示的句子。
+ * 用一句泛用的「請求失敗」蓋掉它，等於把唯一有用的資訊丟掉。
+ */
+function serverMessage(error: unknown, fallback: string): string {
+  const data = (error as { data?: unknown } | null)?.data;
+  const message =
+    data && typeof data === "object"
+      ? (data as { error?: unknown }).error
+      : null;
+  return typeof message === "string" && message.trim() ? message : fallback;
+}
+
 export default function Chat({ conversationId }: { conversationId: string }) {
   const [, navigate] = useLocation();
   const queryClient = useQueryClient();
@@ -229,6 +244,7 @@ export default function Chat({ conversationId }: { conversationId: string }) {
 
   const createRun = useCreateAgentRun();
   const decideRun = useDecideAgentRun();
+  const modelPicker = useModelPicker();
 
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -275,13 +291,23 @@ export default function Chat({ conversationId }: { conversationId: string }) {
     });
     queryClient.invalidateQueries({ queryKey: getGetAgentDashboardQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListConversationsQueryKey() });
+    // 付費模型的剩餘次數會因為這一次提問而變動
+    queryClient.invalidateQueries({ queryKey: getListModelProvidersQueryKey() });
   };
 
   const submit = (scenarioId: string, request: string) => {
     setPendingRequest(request);
 
     createRun.mutate(
-      { data: { scenarioId, request, conversationId } },
+      {
+        data: {
+          scenarioId,
+          request,
+          conversationId,
+          // null = 讓伺服器用預設；選了就一定用那一家，不會被悄悄換掉
+          modelProvider: modelPicker.provider,
+        },
+      },
       {
         onSuccess: (run) => {
           setPendingRequest(null);
@@ -292,9 +318,14 @@ export default function Chat({ conversationId }: { conversationId: string }) {
             setPanelOpen(true);
           }
         },
-        onError: () => {
+        onError: (error) => {
           setPendingRequest(null);
-          toast.error("請求失敗，請確認 API 伺服器是否運行中");
+          // 模型不可用（409）與額度用完（429）都在這裡；伺服器的句子比
+          // 「請求失敗」有用得多，而且會告訴同學下一步可以做什麼
+          toast.error(
+            serverMessage(error, "請求失敗，請確認 API 伺服器是否運行中"),
+          );
+          refresh();
         },
       },
     );
@@ -628,6 +659,11 @@ export default function Chat({ conversationId }: { conversationId: string }) {
                 panelOpen ? "max-w-2xl" : "max-w-3xl",
               )}
             >
+              <ModelPickerBar
+                picker={modelPicker}
+                disabled={createRun.isPending}
+              />
+
               {/* 服務領域只切換輸入提示，不會送出預設使用者敘述 */}
               {messages.length > 0 && (
                 <div className="mb-2 flex flex-wrap gap-1.5">

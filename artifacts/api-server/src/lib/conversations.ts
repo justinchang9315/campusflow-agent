@@ -31,25 +31,8 @@ database.exec(`
   CREATE INDEX IF NOT EXISTS idx_conversations_user ON conversations(user_id, updated_at DESC);
 `);
 
-/** agent_runs 原本只有 (id, created_at, payload)，補上歸屬欄位。 */
-function addColumnIfMissing(column: string, definition: string): void {
-  const columns = database
-    .prepare("PRAGMA table_info(agent_runs)")
-    .all() as Array<{
-    name: string;
-  }>;
-
-  if (!columns.some((item) => item.name === column)) {
-    database.exec(`ALTER TABLE agent_runs ADD COLUMN ${column} ${definition}`);
-  }
-}
-
-addColumnIfMissing("conversation_id", "TEXT");
-addColumnIfMissing("user_id", "TEXT");
-
-database.exec(
-  "CREATE INDEX IF NOT EXISTS idx_runs_conversation ON agent_runs(conversation_id, created_at)",
-);
+// agent_runs 的欄位與索引由 agent-engine.ts 建立 —— 建表的模組自己管欄位，
+// 否則只 import 其中一邊的程式碼會拿到少欄位的表。
 
 // ---------------------------------------------------------------------------
 

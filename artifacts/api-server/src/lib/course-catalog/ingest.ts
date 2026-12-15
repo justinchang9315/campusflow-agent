@@ -1,7 +1,7 @@
 /**
  * 把 course-catalog/<學期>.json 匯入 SQLite 的 CLI。
  *
- *   pnpm --filter @workspace/api-server run ingest-courses -- 115-2
+ *   在 artifacts/api-server 下：node ./build.mjs 之後 node ./dist/ingest-courses.mjs 115-2
  *
  * 與 RAG 的 ingest 分開：那一支把知識文件切塊並建向量，這一支只搬結構化
  * 資料，不呼叫任何模型、不花任何 API 額度。

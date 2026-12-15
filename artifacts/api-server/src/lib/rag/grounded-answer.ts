@@ -5,6 +5,7 @@ import {
   formatConversationHistory,
 } from "../conversation-context";
 import { chat, type ChatMessage } from "../llm/provider";
+import { resolveSelection, type ModelSelection } from "../llm/selection";
 import { logger } from "../logger";
 import type { StudentContextBlock } from "../student-context";
 import {
@@ -74,7 +75,10 @@ export async function generateGroundedAnswer(input: {
   history: ConversationTurn[];
   studentContext: StudentContextBlock;
   evidence: Evidence[];
+  /** 這一則請求要用哪一家的模型；省略時沿用環境變數。 */
+  selection?: ModelSelection;
 }): Promise<string> {
+  const selection = input.selection ?? resolveSelection();
   const personalIds = input.studentContext.personalCitations.map(
     (citation) => citation.id,
   );
@@ -107,7 +111,7 @@ export async function generateGroundedAnswer(input: {
     },
   ];
 
-  const rawDraft = await chat(factMessages, 0);
+  const rawDraft = await chat(factMessages, 0, "object", selection.chat);
   const parsed = parseGroundedDraft(rawDraft, allowedIds);
   if (!parsed.draft) throw new Error(`事實草稿驗證失敗：${parsed.error}`);
 
@@ -130,7 +134,12 @@ export async function generateGroundedAnswer(input: {
   ];
 
   const composed = (
-    await chat(styleMessages, config.answerStyle === "natural" ? 0.35 : 0)
+    await chat(
+      styleMessages,
+      config.answerStyle === "natural" ? 0.35 : 0,
+      undefined,
+      selection.chat,
+    )
   ).trim();
   const compositionCheck = validateComposedAnswer(
     composed,

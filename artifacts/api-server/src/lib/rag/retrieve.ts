@@ -9,12 +9,17 @@ import type { ConversationTurn } from "../conversation-context";
 import { buildRetrievalQuestion } from "../conversation-context";
 import { embed } from "../llm/provider";
 import {
+  embeddingIndexOf,
+  resolveSelection,
+  type ModelSelection,
+} from "../llm/selection";
+import {
   defaultStudentContextBlock,
   type StudentContextBlock,
 } from "../student-context";
 import { generateGroundedAnswer } from "./grounded-answer";
 import { rerank } from "./rerank";
-import { indexFingerprint, search } from "./store";
+import { requireEmbeddingIndex, search } from "./store";
 
 export type Citation = {
   qaId: string;
@@ -47,22 +52,13 @@ export async function retrieveAndAnswer(
   question: string,
   history: ConversationTurn[] = [],
   studentContext: StudentContextBlock = defaultStudentContextBlock(),
+  selection: ModelSelection = resolveSelection(),
 ): Promise<RetrievalResult> {
-  const fingerprint = indexFingerprint();
-  if (!fingerprint) {
-    throw new Error(
-      "知識庫是空的。請先執行 pnpm --filter @workspace/api-server run ingest",
-    );
-  }
-  if (fingerprint.provider !== config.embeddingProvider) {
-    throw new Error(
-      `索引是用 ${fingerprint.provider}/${fingerprint.model} 建的，但目前 EMBEDDING_PROVIDER=${config.embeddingProvider}。` +
-        `請改回原本的 provider，或重新執行 ingest 重建索引。`,
-    );
-  }
+  // 先擋掉「選的模型還沒建索引」：這比查出一堆無意義的相似度好得多
+  requireEmbeddingIndex(embeddingIndexOf(selection));
 
   const retrievalQuestion = buildRetrievalQuestion(question, history);
-  const { vectors } = await embed([retrievalQuestion], "query");
+  const query = await embed([retrievalQuestion], "query", selection.embedding);
 
   // 開重排時先取較多候選；門檻仍用向量分數最大值判定（召回），
   // 重排只負責決定哪幾段進 evidence（精度）。
@@ -70,7 +66,7 @@ export async function retrieveAndAnswer(
     ? Math.max(config.rag.topK, config.rag.rerankCandidates)
     : config.rag.topK;
 
-  const candidates = search(vectors[0]!, candidateCount);
+  const candidates = search(query.vectors[0]!, candidateCount, query);
   const topScore = candidates[0]?.score ?? 0;
 
   if (topScore < config.rag.minScore) {
@@ -78,13 +74,14 @@ export async function retrieveAndAnswer(
   }
 
   const hits = config.rag.rerank
-    ? (await rerank(retrievalQuestion, candidates, config.rag.topK)).chunks
+    ? (await rerank(retrievalQuestion, candidates, config.rag.topK, selection)).chunks
     : candidates.slice(0, config.rag.topK);
 
   const answer = await generateGroundedAnswer({
     question,
     history,
     studentContext,
+    selection,
     evidence: hits.map((hit) => ({
       id: hit.id,
       effectiveYear: hit.effectiveYear,

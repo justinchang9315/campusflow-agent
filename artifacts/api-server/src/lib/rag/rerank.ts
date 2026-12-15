@@ -18,6 +18,7 @@
  * 失敗時原樣退回向量排序，不會讓檢索中斷。
  */
 import { chat, type ChatMessage } from "../llm/provider";
+import { resolveSelection, type ModelSelection } from "../llm/selection";
 import { logger } from "../logger";
 import type { ScoredChunk } from "./store";
 
@@ -58,6 +59,7 @@ export async function rerank(
   question: string,
   candidates: ScoredChunk[],
   topK: number,
+  selection: ModelSelection = resolveSelection(),
 ): Promise<RerankOutcome> {
   if (candidates.length <= 1) {
     return { chunks: candidates.slice(0, topK), reranked: false, note: "候選不足，未重排" };
@@ -80,7 +82,7 @@ export async function rerank(
 
   let raw: string;
   try {
-    raw = await chat(messages, 0);
+    raw = await chat(messages, 0, "integer-array", selection.chat);
   } catch (error) {
     logger.warn({ err: error }, "Rerank call failed; keeping vector order");
     return { chunks: candidates.slice(0, topK), reranked: false, note: "重排呼叫失敗，保留向量排序" };

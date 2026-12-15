@@ -45,6 +45,12 @@ import {
 import { logger } from "./logger";
 import { retrieveAndAnswer } from "./rag/retrieve";
 import {
+  describeSelection,
+  resolveSelection,
+  type ModelSelection,
+} from "./llm/selection";
+import type { ProviderName } from "./config";
+import {
   answerWithoutGrounding,
   type UngroundedMode,
 } from "./rag/ungrounded";
@@ -115,10 +121,18 @@ export async function createRunLive(input: {
    * 訊息都付。測試可以傳一個假的 thunk，不需要資料庫。
    */
   planning?: () => PlanningSnapshot;
+  /**
+   * 學生這一則訊息選的模型供應商；null／省略時沿用環境變數。
+   *
+   * 整則請求只認這一個值：分類、重排、草稿、潤稿與檢索都用它，所以
+   * 同一則回答不會一半來自某家模型、另一半來自另一家。
+   */
+  modelProvider?: ProviderName | null;
 }): Promise<AgentRun> {
   const risk = riskForScenario(input.scenarioId);
   const injected = input.injection ?? null;
   const history = input.history ?? [];
+  const selection = resolveSelection(input.modelProvider);
 
   const trace: AgentRun["trace"] = [
     event(
@@ -137,6 +151,9 @@ export async function createRunLive(input: {
     outcome: "",
     risk,
     createdAt: new Date().toISOString(),
+    // 記實際用到的那一家，不是使用者要求的那一家 —— 沒有選的時候
+    // 落在伺服器預設上，而那也是真的花了錢的那一家
+    modelProvider: selection.chat,
     answer: null,
     visual: null,
     trace,
@@ -232,7 +249,7 @@ export async function createRunLive(input: {
   }
 
   if (!planningRequested && config.intentClassifier) {
-    intent = await classifyIntent(input.request, history);
+    intent = await classifyIntent(input.request, history, selection);
     trace.push(
       event(
         "planner",
@@ -339,6 +356,7 @@ export async function createRunLive(input: {
     return ungroundedRun(run, input, trace, {
       mode: "offtopic",
       reason: "意圖分類判定為一般知識，未涉及校內規定。",
+      selection,
     });
   }
 
@@ -361,11 +379,16 @@ export async function createRunLive(input: {
     ),
   );
 
+  trace.push(
+    event("tool", `模型 · ${selection.chat}`, describeSelection(selection)),
+  );
+
   try {
     const result = await retrieveAndAnswer(
       input.request,
       history,
       input.studentContext,
+      selection,
     );
 
     if (result.status === "QA_MISS") {
@@ -385,6 +408,7 @@ export async function createRunLive(input: {
         return ungroundedRun(run, input, trace, {
           mode: "offtopic",
           reason: "相似度低於服務範圍門檻，判定非校務查詢。",
+          selection,
         });
       }
 
@@ -414,6 +438,7 @@ export async function createRunLive(input: {
       return ungroundedRun(run, input, trace, {
         mode: "campus-miss",
         reason: `RAG 最高相似度 ${score.toFixed(3)} 低於門檻 ${config.rag.minScore}，沒有找到正規解答。`,
+        selection,
       });
     }
 
@@ -518,17 +543,21 @@ async function ungroundedRun(
     studentContext?: StudentContextBlock;
   },
   trace: AgentRun["trace"],
-  options: { mode: UngroundedMode; reason: string },
+  options: { mode: UngroundedMode; reason: string; selection: ModelSelection },
 ): Promise<AgentRun> {
   const campusMiss = options.mode === "campus-miss";
   // 非校務問題不帶私人紀錄進去：沒有理由讓「附近有什麼好吃的」看到成績單。
   const studentContext = campusMiss ? input.studentContext : undefined;
   const personalCitations = studentContext?.personalCitations ?? [];
 
+  trace.push(
+    event("tool", `模型 · ${options.selection.chat}`, describeSelection(options.selection)),
+  );
+
   const direct = await answerWithoutGrounding(
     input.request,
     input.history ?? [],
-    { mode: options.mode, studentContext },
+    { mode: options.mode, studentContext, selection: options.selection },
   );
 
   trace.push(

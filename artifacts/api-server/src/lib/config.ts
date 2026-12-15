@@ -14,7 +14,9 @@ if (existsSync(envPath)) {
   process.loadEnvFile(envPath);
 }
 
-type Provider = "openai" | "gemini";
+type Provider = "ollama" | "openai" | "gemini";
+/** 同一個聯集，給需要逐次指定 provider 的呼叫端用。 */
+export type ProviderName = Provider;
 type AnswerStyle = "natural" | "formal";
 
 function str(key: string, fallback: string): string {
@@ -29,8 +31,8 @@ function num(key: string, fallback: number): number {
 
 function provider(key: string, fallback: Provider): Provider {
   const value = str(key, fallback).toLowerCase();
-  if (value !== "openai" && value !== "gemini") {
-    throw new Error(`${key} must be "openai" or "gemini", got "${value}"`);
+  if (value !== "ollama" && value !== "openai" && value !== "gemini") {
+    throw new Error(`${key} must be "ollama", "openai", or "gemini"`);
   }
   return value;
 }
@@ -82,8 +84,25 @@ export const config = {
     10,
   ),
 
-  llmProvider: provider("LLM_PROVIDER", "openai"),
-  embeddingProvider: provider("EMBEDDING_PROVIDER", "openai"),
+  llmProvider: provider("LLM_PROVIDER", "ollama"),
+  embeddingProvider: provider("EMBEDDING_PROVIDER", "ollama"),
+
+  /**
+   * 每位使用者在過去 24 小時內可以用付費模型（openai／gemini）跑幾次。
+   * 0 = 不限。
+   *
+   * 學生可以在網頁上自己選模型，所以這個上限不是裝飾：沒有它，一個人
+   * 按一整個下午就能把額度用完，而付錢的是你，不是他。自架模型不計入。
+   */
+  paidRunsPerDay: boundedInteger("PAID_RUNS_PER_DAY", 20, 0, 10_000),
+
+  ollama: {
+    baseUrl: str("OLLAMA_BASE_URL", "http://127.0.0.1:11434").trim().replace(/\/+$/, ""),
+    chatModel: str("OLLAMA_CHAT_MODEL", "qwen3:8b"),
+    embeddingModel: str("OLLAMA_EMBEDDING_MODEL", "bge-m3"),
+    timeoutMs: boundedInteger("OLLAMA_TIMEOUT_MS", 120_000, 1_000, 600_000),
+    contextLength: boundedInteger("OLLAMA_NUM_CTX", 16_384, 2_048, 65_536),
+  },
 
   openai: {
     apiKey: str("OPENAI_API_KEY", ""),
@@ -142,19 +161,26 @@ export const config = {
  * 只有真的會走 live 路徑時才要求 Key。AGENT_MODE=mock 且
  * FREE_TEXT_MODE=disabled 時是完整的離線模式。
  */
+export function assertProviderConfig(selected: Provider): void {
+  if (selected === "ollama") {
+    const url = URL.parse(config.ollama.baseUrl);
+    if (!url || !["http:", "https:"].includes(url.protocol) ||
+      url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+      throw new Error("OLLAMA_BASE_URL 需為 Ollama 的 HTTP(S) 服務根網址，例如 http://127.0.0.1:11434");
+    }
+    return;
+  }
+
+  if (!config[selected].apiKey.trim()) {
+    const key = selected === "openai" ? "OPENAI_API_KEY" : "GEMINI_API_KEY";
+    throw new Error(`使用 ${selected} 需要設定 ${key}。自架模型可選 ollama。`);
+  }
+}
+
 export function assertLiveConfig(): void {
   if (!requiresLiveProvider(config.agentMode, config.freeTextMode)) return;
 
-  const needed = new Set([config.llmProvider, config.embeddingProvider]);
-
-  if (needed.has("openai") && !config.openai.apiKey) {
-    throw new Error(
-      "Live Agent 已啟用，需要 OPENAI_API_KEY；若要無 Key 本機測試，請設定 AGENT_MODE=mock 與 FREE_TEXT_MODE=disabled",
-    );
-  }
-  if (needed.has("gemini") && !config.gemini.apiKey) {
-    throw new Error(
-      "Live Agent 已啟用，需要 GEMINI_API_KEY；若要無 Key 本機測試，請設定 AGENT_MODE=mock 與 FREE_TEXT_MODE=disabled",
-    );
+  for (const selected of new Set([config.llmProvider, config.embeddingProvider])) {
+    assertProviderConfig(selected);
   }
 }

@@ -28,8 +28,11 @@ effectiveYear: "請填適用年度或學期"
 
 ## 改完內容後
 
-```bash
-pnpm --filter @workspace/api-server run ingest
+```powershell
+cd artifacts\api-server
+node .\build.mjs
+node --enable-source-maps .\dist\ingest.mjs
 ```
 
-沒有重建索引，改動不會生效。
+沒有重建索引，改動不會生效。切換向量模型之後也要重建一次 ——
+索引會記住自己是哪個模型建的，不一致時後端啟動就會警告。

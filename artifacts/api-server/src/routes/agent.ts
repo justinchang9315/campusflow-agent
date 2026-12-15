@@ -7,6 +7,7 @@ import {
   DecideAgentRunResponse,
   GetAgentDashboardResponse,
   ListAgentRunsResponse,
+  ListModelProvidersResponse,
 } from "@workspace/api-zod";
 import {
   createRun,
@@ -14,6 +15,13 @@ import {
   listRunsForUser,
   scenarios,
 } from "../lib/agent-engine";
+import {
+  findProviderStatus,
+  isProviderName,
+  listProviderStatus,
+} from "../lib/llm/catalog";
+import { countPaidModelUsage } from "../lib/llm/paid-usage";
+import type { ProviderName } from "../lib/config";
 import { createRunLive } from "../lib/agent-engine-live";
 import { createOfflineRun } from "../lib/agent-engine-offline";
 import { requestExecutionMode } from "../lib/agent-mode";
@@ -32,6 +40,23 @@ import { buildPlanningSnapshot } from "../lib/course-planner/conversation";
 const router: IRouter = Router();
 
 router.use("/agent", requireAuth);
+
+/**
+ * 同學現在可以選哪些模型。
+ *
+ * 需要登入：回傳裡包含「這個人付費模型還剩幾次」，那是個人用量。
+ * 掛在 /models 而不是 /agent/models，因為它描述的是伺服器的能力，
+ * 不屬於某一次 agent 執行。
+ */
+router.get("/models", requireAuth, (req, res) => {
+  res.json(
+    ListModelProvidersResponse.parse({
+      providers: listProviderStatus(),
+      paidRunsPerDay: config.paidRunsPerDay,
+      paidRunsUsed: countPaidModelUsage(req.user!.id),
+    }),
+  );
+});
 
 router.get("/agent/dashboard", (req, res) => {
   // 只統計這位使用者自己的 run；過濾在 SQL 做，不受其他試用者的寫入影響
@@ -69,7 +94,48 @@ router.post("/agent/runs", async (req, res) => {
     return;
   }
 
-  const input = { ...parsed.data, userId: req.user!.id };
+  /**
+   * 選了不能用的模型時要明確拒絕，不是悄悄退回預設。
+   *
+   * 同學選了 A 卻拿到 B 產生的回答，是最糟的一種「安靜的錯」：他會以為
+   * 自己在比較兩個模型，其實兩次都是同一個。
+   */
+  let modelProvider: ProviderName | null = null;
+  const requested = parsed.data.modelProvider ?? null;
+
+  if (requested !== null) {
+    if (!isProviderName(requested)) {
+      res.status(400).json({ error: `不認得的模型供應商：${requested}` });
+      return;
+    }
+
+    const status = findProviderStatus(requested);
+    if (!status.available) {
+      res
+        .status(409)
+        .json({ error: `${status.label}目前無法使用：${status.unavailableReason}` });
+      return;
+    }
+
+    modelProvider = requested;
+  }
+
+  // 額度按「實際會用到的那一家」算，不是只看使用者有沒有選 —— 伺服器預設
+  // 是付費模型時，沒選的請求一樣在花錢。
+  const effectiveProvider = modelProvider ?? config.llmProvider;
+  if (effectiveProvider !== "ollama" && config.paidRunsPerDay > 0) {
+    const used = countPaidModelUsage(req.user!.id);
+    if (used >= config.paidRunsPerDay) {
+      res.status(429).json({
+        error:
+          `付費模型在 24 小時內已經用滿 ${config.paidRunsPerDay} 次。` +
+          "請改用校內自架模型，或等額度回補。",
+      });
+      return;
+    }
+  }
+
+  const input = { ...parsed.data, userId: req.user!.id, modelProvider };
 
   // 情境按鈕由 AGENT_MODE 控制；自由輸入獨立由 FREE_TEXT_MODE 控制。
   // disabled 會留下明確的離線回覆，不會假裝查過 RAG。

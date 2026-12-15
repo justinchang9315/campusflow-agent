@@ -15,6 +15,7 @@
  * 分類失敗時退回相似度門檻，不會讓整個流程中斷。
  */
 import { chat, type ChatMessage } from "./llm/provider";
+import { resolveSelection, type ModelSelection } from "./llm/selection";
 import { logger } from "./logger";
 import {
   escapePromptText,
@@ -169,6 +170,7 @@ function fallback(reason: string): IntentResult {
 export async function classifyIntent(
   request: string,
   history: ConversationTurn[] = [],
+  selection: ModelSelection = resolveSelection(),
 ): Promise<IntentResult> {
   // 明確的排課請求走可重現規則。放在動作判斷之前沒有風險：排課不屬於
   // 動作路線的任何情境，兩者的樣式也不重疊。
@@ -208,7 +210,7 @@ export async function classifyIntent(
 
   let raw: string;
   try {
-    raw = await chat(messages, 0);
+    raw = await chat(messages, 0, "object", selection.chat);
   } catch (error) {
     logger.warn(
       { err: error },

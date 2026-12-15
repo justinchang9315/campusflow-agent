@@ -21,6 +21,7 @@
  * 標示因此做在四個地方：回答開頭、回答結尾、run.state，以及工作區的 trace。
  */
 import { chat, type ChatMessage } from "../llm/provider";
+import { resolveSelection, type ModelSelection } from "../llm/selection";
 import {
   escapePromptText,
   formatConversationHistory,
@@ -111,6 +112,7 @@ export async function answerWithoutGrounding(
     mode?: UngroundedMode;
     /** 只在 campus-miss 傳入；非校務問題不需要、也不該看到私人紀錄。 */
     studentContext?: StudentContextBlock;
+    selection?: ModelSelection;
   } = {},
 ): Promise<string> {
   const mode = options.mode ?? "offtopic";
@@ -137,7 +139,8 @@ export async function answerWithoutGrounding(
     { role: "user", content: sections.join("\n\n") },
   ];
 
-  const body = (await chat(messages, 0.3)).trim();
+  const selection = options.selection ?? resolveSelection();
+  const body = (await chat(messages, 0.3, undefined, selection.chat)).trim();
 
   return composeUngroundedAnswer(
     body,

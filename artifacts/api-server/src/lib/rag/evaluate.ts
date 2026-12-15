@@ -5,17 +5,17 @@
  *
  * 驗證「檢索抓不抓得到」與「門檻切不切得開」，不評估最終回答文字。
  * 注意：RERANK=true 時會沿用正式路徑的對話模型重排，所以不是純 embedding
- * 評測，也會產生額外延遲與費用；要做完全決定性的向量基線請設 RERANK=false。
+ * 評測，也會產生額外延遲。只測向量檢索可設 RERANK=false。
  *
  * 最有價值的輸出是最後的門檻分析：它用「應命中的最低分」與「應落空的最高分」
  * 算出一個安全區間，告訴你 RAG_MIN_SCORE 該設多少 —— 而不是憑感覺猜 0.45。
  */
 import { readFile } from "node:fs/promises";
-import { config } from "../config";
+import { assertProviderConfig, config } from "../config";
 import { embed } from "../llm/provider";
 import { fromRepoRoot } from "../paths";
 import { rerank } from "./rerank";
-import { countChunks, indexFingerprint, search } from "./store";
+import { countChunks, requireEmbeddingIndex, search } from "./store";
 
 type EvalCase = {
   question: string;
@@ -55,53 +55,19 @@ function bar(score: number): string {
   return "█".repeat(filled) + "░".repeat(BAR_WIDTH - filled);
 }
 
-function preflight(): void {
+function preflight() {
   const provider = config.embeddingProvider;
-  const key =
-    provider === "gemini" ? config.gemini.apiKey : config.openai.apiKey;
-
-  if (!key) {
-    throw new Error(
-      [
-        `EMBEDDING_PROVIDER=${provider} 但沒有對應的 API key。`,
-        "",
-        "請在 repo 根目錄建立 .env：",
-        "  cp .env.example .env",
-        provider === "gemini"
-          ? "  然後填入 GEMINI_API_KEY=..."
-          : "  然後填入 OPENAI_API_KEY=...",
-      ].join("\n"),
-    );
-  }
-
-  const chunks = countChunks();
-  if (chunks === 0) {
-    throw new Error(
-      [
-        "向量索引是空的，沒有東西可以檢索。",
-        "",
-        "請先建立索引：",
-        "  pnpm --filter @workspace/api-server run ingest",
-      ].join("\n"),
-    );
-  }
-
-  const fingerprint = indexFingerprint();
-  if (fingerprint && fingerprint.provider !== provider) {
-    throw new Error(
-      `索引是用 ${fingerprint.provider}/${fingerprint.model} 建的，` +
-        `但目前 EMBEDDING_PROVIDER=${provider}。請改回原 provider，或重跑 ingest 重建索引。`,
-    );
-  }
+  assertProviderConfig(provider);
+  if (config.rag.rerank) assertProviderConfig(config.llmProvider);
+  return requireEmbeddingIndex({ provider, model: config[provider].embeddingModel });
 }
 
 async function main(): Promise<void> {
-  preflight();
+  const fingerprint = preflight();
 
   const cases = JSON.parse(
     await readFile(fromRepoRoot("rag-eval.json"), "utf8"),
   ) as EvalCase[];
-  const fingerprint = indexFingerprint()!;
 
   console.log("RAG 檢索品質評測");
   console.log(
@@ -118,14 +84,14 @@ async function main(): Promise<void> {
   const results: Result[] = [];
 
   for (const testCase of cases) {
-    const { vectors } = await embed([testCase.question], "query");
+    const query = await embed([testCase.question], "query");
 
     // 跟 retrieveAndAnswer 走同一條路，否則段落層級的檢查量到的是重排前的順序
     const candidateCount = config.rag.rerank
       ? Math.max(config.rag.topK, config.rag.rerankCandidates)
       : config.rag.topK;
 
-    const candidates = search(vectors[0]!, candidateCount);
+    const candidates = search(query.vectors[0]!, candidateCount, query);
     const topScore = candidates[0]?.score ?? 0;
 
     const hits = config.rag.rerank
