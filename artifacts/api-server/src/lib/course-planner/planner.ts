@@ -154,7 +154,7 @@ export function resolveCreditTarget(
  */
 const STRATEGY_BONUS: Record<PlanStrategy, Partial<Record<string, number>>> = {
   "graduation-first": {},
-  "career-balanced": { CAREER_MATCH: 25, PROGRAM_LABEL: 10 },
+  "career-balanced": { PROGRAM_REQUIRED: 30, CAREER_MATCH: 25, PROGRAM_LABEL: 10 },
   "lighter-load": {},
 };
 
@@ -293,12 +293,17 @@ function pickCourses(
   }
 
   // 發展方向的保留額度（只有 Plan B 會傳非 0 的值）。
+  //
+  // 兩個標籤都算：學程必修與學程選修都算在那個學程的學分裡。只收
+  // CAREER_MATCH 的話，額度會被選修填滿而把真正擋住學程的必修擠掉。
+  // 排序讓學程必修先進（PROGRAM_REQUIRED 的權重與加權都比較高）。
   if (careerQuotaCredits > 0) {
     const careerCandidates = candidates
       .filter(
         (candidate) =>
           !usedCodes.has(candidate.courseCode.toUpperCase()) &&
-          candidate.requirementTags.includes("CAREER_MATCH"),
+          (candidate.requirementTags.includes("PROGRAM_REQUIRED") ||
+            candidate.requirementTags.includes("CAREER_MATCH")),
       )
       .sort(
         (a, b) =>

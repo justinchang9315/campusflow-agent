@@ -17,6 +17,7 @@ export const REQUIREMENT_TAG_LABELS: Record<RequirementTag, string> = {
   DEPT_REQUIRED: "系必修",
   REQUIRED_ELECTIVE: "必選修",
   CATEGORY_GAP: "補類別學分",
+  PROGRAM_REQUIRED: "學程必修",
   CAREER_MATCH: "符合方向",
   PROGRAM_LABEL: "學程課程",
   STUDENT_PREFERRED: "你指定的",

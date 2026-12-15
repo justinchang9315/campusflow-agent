@@ -91,7 +91,7 @@ function preferences(
     currentGrade: 2,
     desiredCredits: null,
     workloadPreference: "balanced",
-    careerGoals: ["ic"],
+    careerGoals: ["smart-info"],
     unavailableWeekdays: [],
     unavailableSlots: [],
     preferredCourseCodes: [],
@@ -262,7 +262,7 @@ test("排除星期五時，方案裡沒有任何星期五的課", () => {
 
 // --- 發展方向 -----------------------------------------------------------
 
-test("選了 IC 方向時，Plan B 真的把保留額度填滿方向課程，而且與 Plan A 不同", () => {
+test("選了智慧資訊學程時，Plan B 真的把保留額度填滿學程課程，而且與 Plan A 不同", () => {
   // 這裡**不能**斷言「Plan B 的方向課程嚴格多於 Plan A」。
   // CAREER_MATCH 本來就在基礎分數裡，所以在真實目錄上，方向課程不與
   // 必修競爭時 Plan A 也會自然排進幾門 —— 兩邊同樣是 3 門是正常結果。
@@ -270,7 +270,7 @@ test("選了 IC 方向時，Plan B 真的把保留額度填滿方向課程，而
   // 保留額度真正保證的是：Plan B 的方向課程學分不少於額度，而且兩個方案
   // 不會是同一組課。嚴格變多的那個情況（必修把額度佔滿時）由
   // planner.test.ts 用受控資料驗證。
-  const result = run({ careerGoals: ["ic"] });
+  const result = run({ careerGoals: ["smart-info"] });
   const planA = result.plans.find((plan) => plan.strategy === "graduation-first");
   const planB = result.plans.find((plan) => plan.strategy === "career-balanced");
   assert.ok(planA && planB, "有選方向時 Plan B 必須與 Plan A 不同");
@@ -278,7 +278,11 @@ test("選了 IC 方向時，Plan B 真的把保留額度填滿方向課程，而
 
   const careerCredits = (plan: typeof planA) =>
     plan.courses
-      .filter((course) => course.requirementTags.includes("CAREER_MATCH"))
+      .filter(
+        (course) =>
+          course.requirementTags.includes("PROGRAM_REQUIRED") ||
+          course.requirementTags.includes("CAREER_MATCH"),
+      )
       .reduce((sum, course) => sum + (course.credits ?? 0), 0);
 
   assert.ok(

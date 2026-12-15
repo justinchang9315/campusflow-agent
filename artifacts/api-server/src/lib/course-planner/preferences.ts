@@ -284,7 +284,12 @@ const toPreferences = (row: Row): PlanningPreferences => ({
   currentGrade: Number(row.current_grade),
   desiredCredits: row.desired_credits === null ? null : Number(row.desired_credits),
   workloadPreference: row.workload_preference as WorkloadPreference,
-  careerGoals: jsonArray<CareerGoal>(row.career_goals),
+  // 認不得的方向代碼直接丟掉，不是原樣回傳：發展方向改版（例如換成
+  // 三個特色學程）之後，舊工作區存的舊代碼會讓整份偏好在回應時驗證失敗，
+  // 學生看到的是「讀取失敗」而不是「少了一個方向」。
+  careerGoals: jsonArray<CareerGoal>(row.career_goals).filter((goal) =>
+    CAREER_GOALS.includes(goal),
+  ),
   unavailableWeekdays: jsonArray<number>(row.unavailable_weekdays),
   unavailableSlots: jsonArray<string>(row.unavailable_slots),
   preferredCourseCodes: jsonArray<string>(row.preferred_courses),

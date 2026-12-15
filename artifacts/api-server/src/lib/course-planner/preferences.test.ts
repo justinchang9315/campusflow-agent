@@ -21,7 +21,7 @@ const valid = {
   currentGrade: 2,
   desiredCredits: 18,
   workloadPreference: "balanced",
-  careerGoals: ["ic"],
+  careerGoals: ["smart-info"],
   unavailableWeekdays: [5],
   unavailableSlots: ["108"],
   preferredCourseCodes: ["eeb211"],
@@ -136,7 +136,7 @@ test("存檔後讀回來的值完全相同，重複存是更新不是新增", ()
   const first = findPreferences("ws-pref-1");
   assert.ok(first);
   assert.equal(first.targetSemester, "115-2");
-  assert.deepEqual(first.careerGoals, ["ic"]);
+  assert.deepEqual(first.careerGoals, ["smart-info"]);
   assert.deepEqual(first.unavailableWeekdays, [5]);
   assert.deepEqual(first.unavailableSlots, ["108"]);
   assert.equal(first.notes, "想留星期五去實習");

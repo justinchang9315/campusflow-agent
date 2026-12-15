@@ -27,12 +27,15 @@ import { cn } from "@/lib/utils";
  * 送出卻失敗」的欄位。
  */
 
+/**
+ * 前三個是乙組的三個特色學程（畢業前至少要完成一項），不是興趣分類。
+ * 文字必須與伺服器 CAREER_GOAL_LABELS 一致 —— 那邊拿同一串字去比對
+ * 選課訊息裡的學程歸屬，這裡改字會讓畫面與比對條件對不起來。
+ */
 const CAREER_OPTIONS: Array<{ value: CareerGoal; label: string }> = [
-  { value: "software", label: "軟體" },
-  { value: "ai", label: "AI／資料" },
-  { value: "communication", label: "通訊" },
-  { value: "ic", label: "IC 設計" },
-  { value: "embedded", label: "嵌入式／控制" },
+  { value: "telecom", label: "電信工程學程" },
+  { value: "smart-info", label: "智慧資訊學程" },
+  { value: "high-frequency", label: "高頻技術學程" },
   { value: "graduate-school", label: "研究所準備" },
   { value: "undecided", label: "尚未決定" },
 ];
@@ -260,8 +263,10 @@ export function PreferencesForm({
           ))}
         </div>
         <p className="mt-1 text-[11px] text-muted-foreground">
-          選了方向之後會多一個 Plan B，它會保留大約三分之一的學分給這些課。
-          比對的是課名，只影響排序，不會因此跳過必修。
+          前三個是乙組的特色學程，畢業前至少要完成一項。比對的是學校在選課訊息
+          標的學程歸屬，不是猜課名；「研究所準備」沒有這種標記，比對的是考科課名。
+          選了之後會多一個 Plan B，保留大約三分之一的學分給這些課 ——
+          只影響排序，不會因此跳過必修，也不代表學程就算修畢。
         </p>
       </Field>
 

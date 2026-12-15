@@ -246,14 +246,81 @@ test("英語授課不算學程標籤", () => {
   assert.ok(!result.candidates[0]!.requirementTags.includes("PROGRAM_LABEL"));
 });
 
-test("發展方向比對的是課名，命中會說出是哪個方向", () => {
+test("學程方向比對的是選課訊息，而且分得出學程必修與學程選修", () => {
+  // 學程歸屬是學校自己標在公開查詢補充資訊裡的，不需要從課名猜。
+  // 猜課名的話「電磁學」會被算成高頻技術學程 —— 它確實是，但同樣含
+  // 「電磁」的課不一定是，而這個差別決定學生以為自己的學程還差幾學分。
   const result = run(
     [
-      offering({ courseCode: "TST101", courseName: "積體電路設計" }),
-      offering({ courseCode: "TST102", courseName: "太空科技應用" }),
+      offering({
+        courseCode: "TST101",
+        courseName: "數位通訊",
+        details: ["選課訊息： 電信工程學程必修；"],
+      }),
+      offering({
+        courseCode: "TST102",
+        courseName: "微電腦系統",
+        details: ["選課訊息： 電信工程學程選修；智慧資訊學程選修；"],
+      }),
+      offering({
+        courseCode: "TST103",
+        courseName: "太空科技應用",
+        details: ["選課訊息： 太空與系統工程微學程選修；"],
+      }),
     ],
     profile(),
-    { careerGoals: ["ic"] },
+    { careerGoals: ["telecom"] },
+  );
+
+  const byCode = new Map(
+    result.candidates.map((candidate) => [candidate.courseCode, candidate]),
+  );
+  assert.ok(byCode.get("TST101")!.requirementTags.includes("PROGRAM_REQUIRED"));
+  assert.ok(!byCode.get("TST101")!.requirementTags.includes("CAREER_MATCH"));
+  assert.ok(byCode.get("TST102")!.requirementTags.includes("CAREER_MATCH"));
+  assert.ok(!byCode.get("TST102")!.requirementTags.includes("PROGRAM_REQUIRED"));
+  assert.ok(!byCode.get("TST103")!.requirementTags.includes("PROGRAM_REQUIRED"));
+  assert.ok(!byCode.get("TST103")!.requirementTags.includes("CAREER_MATCH"));
+
+  assert.ok(
+    byCode
+      .get("TST101")!
+      .scoreReasons.some((reason) => reason.includes("電信工程學程必修")),
+  );
+  // 擋住學程的是必修那幾門，所以它要排在學程選修前面。
+  assert.ok(byCode.get("TST101")!.score > byCode.get("TST102")!.score);
+});
+
+test("院級微學程不會被當成乙組的特色學程", () => {
+  // 「物聯網「感知層」深耕跨域微學程必修」也含有「學程必修」四個字。
+  // 只比後綴會讓學生以為這門課對他的特色學程有貢獻，然後少修一門。
+  const result = run(
+    [
+      offering({
+        courseCode: "TST101",
+        details: ["選課訊息： 物聯網「感知層」深耕跨域微學程必修(4選1)；"],
+      }),
+    ],
+    profile(),
+    { careerGoals: ["telecom", "smart-info", "high-frequency"] },
+  );
+
+  assert.deepEqual(
+    result.candidates[0]!.requirementTags.filter(
+      (tag) => tag === "PROGRAM_REQUIRED" || tag === "CAREER_MATCH",
+    ),
+    [],
+  );
+});
+
+test("研究所準備沒有學程標記，比對的是考科課名", () => {
+  const result = run(
+    [
+      offering({ courseCode: "TST101", courseName: "工程數學（二）" }),
+      offering({ courseCode: "TST102", courseName: "遊戲程式設計" }),
+    ],
+    profile(),
+    { careerGoals: ["graduate-school"] },
   );
 
   const byCode = new Map(
@@ -262,9 +329,7 @@ test("發展方向比對的是課名，命中會說出是哪個方向", () => {
   assert.ok(byCode.get("TST101")!.requirementTags.includes("CAREER_MATCH"));
   assert.ok(!byCode.get("TST102")!.requirementTags.includes("CAREER_MATCH"));
   assert.ok(
-    byCode
-      .get("TST101")!
-      .scoreReasons.some((reason) => reason.includes("IC") || reason.includes("ic")),
+    byCode.get("TST101")!.scoreReasons.some((reason) => reason.includes("考科")),
   );
 });
 

@@ -331,7 +331,7 @@ test("還沒存偏好時回 404，存了之後讀得回來並附年級建議值"
         currentGrade: 3,
         desiredCredits: 18,
         workloadPreference: "balanced",
-        careerGoals: ["ic"],
+        careerGoals: ["smart-info"],
         unavailableWeekdays: [5],
         unavailableSlots: [],
         preferredCourseCodes: [],

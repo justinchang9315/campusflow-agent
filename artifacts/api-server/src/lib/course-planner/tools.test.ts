@@ -147,7 +147,7 @@ test("propose_planning_preferences 回草案但不儲存任何東西", () => {
     currentGrade: 3,
     desiredCredits: 18,
     workloadPreference: "balanced",
-    careerGoals: ["ic"],
+    careerGoals: ["smart-info"],
     unavailableWeekdays: [5],
     unavailableSlots: [],
     preferredCourseCodes: [],

@@ -208,7 +208,10 @@ export function createPlannerTools(
         currentGrade: "學生自己說的年級（1–8）。學生沒說就不要填。",
         desiredCredits: "希望的總學分；沒有就給 null",
         workloadPreference: "light｜balanced｜heavy",
-        careerGoals: "發展方向代碼的陣列",
+        careerGoals:
+          "發展方向代碼的陣列，只能用 telecom（電信工程學程）、" +
+          "smart-info（智慧資訊學程）、high-frequency（高頻技術學程）、" +
+          "graduate-school、undecided",
         unavailableWeekdays: "整天不排課的星期，1–7",
         unavailableSlots: "不可上課的三碼時間代碼陣列",
         preferredCourseCodes: "一定要修的課號陣列",

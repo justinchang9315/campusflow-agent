@@ -17,32 +17,43 @@ import type { PlanWarningCode } from "./warnings";
 // 規劃偏好（§6.3、§8）
 // ---------------------------------------------------------------------------
 
-/** §8 選填的「發展方向」。undecided 不是缺值，是學生明確表示還沒決定。 */
+/**
+ * §8 選填的「發展方向」。
+ *
+ * 前三個不是泛稱的興趣領域，是**乙組三個特色學程的正式名稱**
+ * （graduation-114.md 第三條：電信工程學程、智慧資訊學程、高頻技術學程，
+ * 畢業前至少完成一項）。改成學程而不是「軟體／AI／IC」那種分類有兩個理由：
+ *
+ *   1. 學程是畢業條件，興趣分類不是。
+ *   2. 一門課屬於哪個學程**寫在公開查詢的選課訊息裡**，比對得到答案；
+ *      興趣分類只能猜課名，而猜錯沒有人會發現。
+ *
+ * graduate-school 不是學程，是另一種目標（研究所考科），只能比對課名。
+ * undecided 不是缺值，是學生明確表示還沒決定。
+ */
 export type CareerGoal =
-  | "software"
-  | "ai"
-  | "communication"
-  | "ic"
-  | "embedded"
+  | "telecom"
+  | "smart-info"
+  | "high-frequency"
   | "graduate-school"
   | "undecided";
 
 export const CAREER_GOALS: readonly CareerGoal[] = [
-  "software",
-  "ai",
-  "communication",
-  "ic",
-  "embedded",
+  "telecom",
+  "smart-info",
+  "high-frequency",
   "graduate-school",
   "undecided",
 ];
 
+/**
+ * 前三個的字串就是**學程的正式名稱**，candidates.ts 直接拿它去比對選課訊息。
+ * 改這裡等於改比對條件，不只是改畫面上的字。
+ */
 export const CAREER_GOAL_LABELS: Record<CareerGoal, string> = {
-  software: "軟體",
-  ai: "AI／資料",
-  communication: "通訊",
-  ic: "IC 設計",
-  embedded: "嵌入式／控制",
+  telecom: "電信工程學程",
+  "smart-info": "智慧資訊學程",
+  "high-frequency": "高頻技術學程",
   "graduate-school": "研究所準備",
   undecided: "尚未決定",
 };
@@ -111,7 +122,9 @@ export type RequirementTag =
   | "REQUIRED_ELECTIVE"
   /** 補某個類別的學分差額。 */
   | "CATEGORY_GAP"
-  /** 符合學生宣告的發展方向。 */
+  /** 選課訊息把這門課列為學生所選學程的**學程必修**。 */
+  | "PROGRAM_REQUIRED"
+  /** 符合學生宣告的發展方向（學程選修，或研究所考科）。 */
   | "CAREER_MATCH"
   /** 掛了學程標籤。 */
   | "PROGRAM_LABEL"
@@ -128,6 +141,7 @@ export const REQUIREMENT_TAG_LABELS: Record<RequirementTag, string> = {
   DEPT_REQUIRED: "系必修",
   REQUIRED_ELECTIVE: "必選修",
   CATEGORY_GAP: "補類別學分",
+  PROGRAM_REQUIRED: "學程必修",
   CAREER_MATCH: "符合發展方向",
   PROGRAM_LABEL: "學程課程",
   STUDENT_PREFERRED: "你指定的課",

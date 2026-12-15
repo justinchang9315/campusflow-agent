@@ -281,10 +281,11 @@ test("畢業缺口與發展方向互相競爭時，Plan B 真的會留學分給�
   const career = Array.from({ length: 6 }, (_, index) =>
     offering({
       courseCode: `TST3${String(10 + index)}`,
-      courseName: `積體電路設計 ${index}`,
+      courseName: `智慧資訊選修 ${index}`,
       scheduleCodes: [`${(index % 5) + 1}${String(Math.floor(index / 5) + 6).padStart(2, "0")}`],
       credits: 3,
       category: "選修",
+      details: ["選課訊息： 智慧資訊學程選修；"],
     }),
   );
   const student = profile([], {
@@ -297,7 +298,7 @@ test("畢業缺口與發展方向互相競爭時，Plan B 真的會留學分給�
   });
 
   const { result } = plan([...required, ...career], student, {
-    careerGoals: ["ic"],
+    careerGoals: ["smart-info"],
   });
 
   const planA = result.plans.find((item) => item.strategy === "graduation-first");

@@ -19,8 +19,10 @@ import type {
   StudentAcademicProfile,
 } from "../student-records/types";
 import type { PrerequisiteCheck } from "../student-records/calculate";
+import { CAREER_GOAL_LABELS } from "./types";
 import type {
   CandidateCourse,
+  CareerGoal,
   PlanningPreferences,
   PlannedMeeting,
   RequirementTag,
@@ -110,68 +112,22 @@ export function computeCategoryGaps(summary: CreditSummary): CategoryGap[] {
 // ---------------------------------------------------------------------------
 
 /**
- * 發展方向 → 課名關鍵詞。
+ * 發展方向 → 研究所考科關鍵詞。
  *
- * 關鍵詞是照 115-2 實際課名訂的，不是通用詞表。這是軟性分數，比錯了
- * 只會讓排序差一點，不會產生錯誤的學分或時間結論。
+ * 只剩 graduate-school 用關鍵詞。三個特色學程不比對課名，比對的是
+ * **學校自己標在選課訊息裡的學程歸屬**（見 matchedCareers）—— 比任何
+ * 關鍵詞表都準，而且分得出學程必修與學程選修。
  *
  * graduate-school 對的是研究所考科（工數、電子學、電磁學、訊號與系統），
- * 不是「跟研究所有關的課」—— 那樣幾乎每一門都會中。
+ * 不是「跟研究所有關的課」—— 那樣幾乎每一門都會中。關鍵詞是軟性分數，
+ * 比錯了只會讓排序差一點，不會產生錯誤的學分或時間結論。
  */
-const CAREER_KEYWORDS: Record<string, string[]> = {
-  software: [
-    "程式",
-    "資料結構",
-    "軟體",
-    "雲端",
-    "演算法",
-    "視窗",
-    "遊戲",
-    "CPE",
-  ],
-  ai: [
-    "人工智慧",
-    "深度學習",
-    "機器學習",
-    "智慧資訊",
-    "智慧醫療",
-    "AI",
-    "信號處理",
-    "數位信號",
-  ],
-  communication: [
-    "通訊",
-    "電磁",
-    "射頻",
-    "高頻",
-    "衛星",
-    "天線",
-    "網路",
-    "太空",
-  ],
-  ic: [
-    "積體電路",
-    "電子學",
-    "硬體描述語言",
-    "邏輯電路",
-    "電路",
-    "PCB",
-    "FPGA",
-    "半導體",
-  ],
-  embedded: [
-    "嵌入式",
-    "微電腦",
-    "計算機組織",
-    "控制",
-    "韌體",
-    "FPGA",
-    "PCB",
-    "微處理",
-  ],
+const CAREER_KEYWORDS: Partial<Record<CareerGoal, string[]>> = {
   "graduate-school": ["工程數學", "電子學", "電磁學", "訊號與系統", "線性代數"],
-  undecided: [],
 };
+
+/** 用關鍵詞比對課名的方向；其餘的用選課訊息比對學程。 */
+const KEYWORD_GOALS: readonly CareerGoal[] = ["graduate-school"];
 
 /** 學程標籤。「英語授課」是授課語言，不是學程，必須排除。 */
 const NON_PROGRAM_LABELS = ["英語授課"];
@@ -182,17 +138,52 @@ export function isProgramLabel(label: string): boolean {
   return !NON_PROGRAM_LABELS.some((skip) => text.includes(skip));
 }
 
+export type CareerMatch = {
+  goal: CareerGoal;
+  /** 學程的正式名稱，或方向的顯示名稱。 */
+  label: string;
+  /** 選課訊息寫的是「學程必修」。關鍵詞比對一律是 false。 */
+  required: boolean;
+};
+
+/**
+ * 學生選的方向命中了哪幾個，以及是怎麼命中的。
+ *
+ * 學程用**整個正式名稱**比對，不能只比後綴：「物聯網「感知層」微學程必修」
+ * 也含有「學程必修」四個字，只比後綴會把院級微學程算成乙組特色學程，
+ * 然後告訴學生一門課對他的學程有貢獻 —— 那是假話，而且會害他少修一門。
+ *
+ * 選課訊息沒寫必修／選修、只提到學程名稱時當成選修：寧可少說一句
+ * 「這是學程必修」，也不要說錯。
+ */
 function matchedCareers(
   offering: StoredOffering,
-  goals: readonly string[],
-): string[] {
-  const haystack = `${offering.courseName} ${offering.englishName}`;
-  return goals.filter((goal) => {
-    const words = CAREER_KEYWORDS[goal] ?? [];
-    return words.some((word) =>
-      haystack.toUpperCase().includes(word.toUpperCase()),
-    );
-  });
+  goals: readonly CareerGoal[],
+): CareerMatch[] {
+  const notice = offering.details.join(" ");
+  const courseText = `${offering.courseName} ${offering.englishName}`.toUpperCase();
+  const matches: CareerMatch[] = [];
+
+  for (const goal of goals) {
+    if (goal === "undecided") continue;
+
+    if (KEYWORD_GOALS.includes(goal)) {
+      const words = CAREER_KEYWORDS[goal] ?? [];
+      if (words.some((word) => courseText.includes(word.toUpperCase()))) {
+        matches.push({ goal, label: CAREER_GOAL_LABELS[goal], required: false });
+      }
+      continue;
+    }
+
+    const programName = CAREER_GOAL_LABELS[goal];
+    if (notice.includes(`${programName}必修`)) {
+      matches.push({ goal, label: programName, required: true });
+    } else if (notice.includes(programName)) {
+      matches.push({ goal, label: programName, required: false });
+    }
+  }
+
+  return matches;
 }
 
 // ---------------------------------------------------------------------------
@@ -207,7 +198,11 @@ function matchedCareers(
  * §8「不能由系統靜默修改規劃條件」在排序層的對應。
  *
  * 其餘由畢業急迫性遞減：報表點名的必修未修 ＞ 審查未通過原因 ＞ 重修 ＞
- * 系必修 ＞ 必選修 ＞ 補類別學分 ＞ 發展方向 ＞ 學程標籤。
+ * 系必修 ＞ 必選修 ＞ 學程必修 ＞ 補類別學分 ＞ 發展方向 ＞ 院級學程標籤。
+ *
+ * PROGRAM_REQUIRED 排在 CATEGORY_GAP 之上是因為它也是畢業條件：乙組
+ * 畢業前至少要完成一個特色學程，而學程必修就是那個學程擋住的那幾門。
+ * 補類別學分可以用很多門課達成，學程必修不能替換。
  */
 export const TAG_WEIGHTS: Record<RequirementTag, number> = {
   STUDENT_PREFERRED: 60,
@@ -217,6 +212,7 @@ export const TAG_WEIGHTS: Record<RequirementTag, number> = {
   RETAKE_WITHDRAWN: 25,
   DEPT_REQUIRED: 20,
   REQUIRED_ELECTIVE: 18,
+  PROGRAM_REQUIRED: 14,
   CATEGORY_GAP: 12,
   CAREER_MATCH: 10,
   GRADE_MATCH: 8,
@@ -437,8 +433,28 @@ export function generateCandidates(input: CandidateInput): CandidateResult {
     }
 
     const careers = matchedCareers(offering, preferences.careerGoals);
-    if (careers.length > 0) {
-      add("CAREER_MATCH", `課名符合你選的發展方向：${careers.join("、")}。`);
+    const requiredBy = careers.filter((match) => match.required);
+    const electiveOf = careers.filter(
+      (match) => !match.required && match.goal !== "graduate-school",
+    );
+    const byCourseName = careers.filter(
+      (match) => match.goal === "graduate-school",
+    );
+
+    if (requiredBy.length > 0) {
+      add(
+        "PROGRAM_REQUIRED",
+        `選課訊息列為${requiredBy.map((match) => match.label).join("、")}必修。`,
+      );
+    }
+    if (electiveOf.length > 0) {
+      add(
+        "CAREER_MATCH",
+        `選課訊息列為${electiveOf.map((match) => match.label).join("、")}選修。`,
+      );
+    }
+    if (byCourseName.length > 0) {
+      add("CAREER_MATCH", "課名是常見的研究所考科。");
     }
 
     const programLabels = offering.labels.filter(isProgramLabel);
