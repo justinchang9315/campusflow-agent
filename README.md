@@ -64,7 +64,11 @@ node .tools\pnpm\bin\pnpm.cjs install
 Copy-Item .env.example .env
 ```
 
-然後填入 `OPENAI_API_KEY`（或 `GEMINI_API_KEY`）。`.env` 已被忽略，不會進版控。
+範本預設用 Ollama 的 `qwen3:8b` 對話及 `bge-m3` 向量，可透過 SSH 連線到 AI-Stack H200，兩者都使用 Ollama 時可以留空付費 API 金鑰。既有環境請直接修改 `.env` 中的 provider 設定。 [AI-Stack 設定與切換步驟](AIStackStep.md#讓-campusflow-使用-h200)
+
+使用 OpenAI 或 Gemini 時，將對應 provider 改成 `openai` 或 `gemini` 並填入該服務的金鑰。`.env` 已被 Git 忽略。
+
+這兩個 provider 設定只是**預設值**：同學可以在網頁上自己改用別家，見[同學可以自己選模型](#同學可以自己選模型)。
 
 幾個值得注意的：
 
@@ -72,6 +76,7 @@ Copy-Item .env.example .env
 | --- | --- |
 | `FREE_TEXT_MODE` | `live` = 自由輸入走真實 LLM；`disabled` = 完全離線 |
 | `AGENT_MODE` | 情境按鈕用的。`mock` = 固定測試資料，不花 API 額度 |
+| `PAID_RUNS_PER_DAY` | 每人 24 小時內可用付費模型（OpenAI／Gemini）幾次，預設 20，`0` = 不限。對話與課表指令共用同一個額度；自架模型不計入。同學可以自己選模型，但帳是你在付 |
 | `RAG_MIN_SCORE` | 決定回答標示為「有依據」還是「未經 RAG 確認」。**目前沒有 eval 證據**，見 `封測待辦清單.md` §5.1 |
 | `SEED_DEMO_USERS` | 共用或正式環境必須維持 `false` |
 | — | **註冊的帳號／密碼格式限制目前為了測試而放寬**，開放給同學前要還原，見 `封測待辦清單.md` §1 |
@@ -79,14 +84,25 @@ Copy-Item .env.example .env
 
 ## 建立知識庫索引
 
-第一次跑之前必須做，否則查詢會直接報「知識庫是空的」。這一步會呼叫 embedding API，
-**會花額度**：
+**每一家模型要各建一份索引。** 三家的向量維度不同（bge-m3 1024、
+text-embedding-3-small 1536、gemini-embedding-001 3072），互不相容；拿 A 的向量
+去查 B 的索引只會得到看起來正常、實際上毫無意義的相似度。
+
+三份索引可以並存，互不干擾：重建其中一份不會動到另外兩份。同學在網頁上也
+只選得到「已經有索引」的那幾家。選用 Ollama 時，向量由自己的 Ollama 服務計算。
 
 ```powershell
 cd artifacts\api-server
 node .\build.mjs
-node --enable-source-maps .\dist\ingest.mjs
+
+node --enable-source-maps .\dist\ingest.mjs            # 用 EMBEDDING_PROVIDER 的設定
+node --enable-source-maps .\dist\ingest.mjs ollama     # 指定某一家
+node --enable-source-maps .\dist\ingest.mjs openai
+node --enable-source-maps .\dist\ingest.mjs gemini
 ```
+
+跑完會列出資料庫裡目前有哪幾份索引。後端啟動時也會列一次（`knowledgeIndexes`），
+預設那一家沒有索引時會多一行警告。
 
 匯入結構化課程目錄（不呼叫模型，不花額度）：
 
@@ -136,6 +152,17 @@ Get-NetTCPConnection -LocalPort 5000,5173 -State Listen |
 
 ---
 
+## 開發時的錯誤顯示
+
+- 編譯與 HMR 錯誤：Vite 內建的 overlay。
+- React render 階段的錯誤：`components/error-boundary.tsx` 會顯示可重試的畫面。
+- 其他 runtime 錯誤（事件處理函式、`await` 失敗、沒有 catch 的 Promise）：
+  `src/lib/dev-error-reporter.ts` 會在畫面右下角列出訊息與堆疊。
+  它只在 `import.meta.env.DEV` 執行，production bundle 不含這段程式。
+
+這一層原本是 `@replit/vite-plugin-runtime-error-modal`，2026-12-10 與 Replit
+脫鉤時改成專案自己的實作（約 30 行、零相依）。
+
 ## 測試
 
 ```powershell
@@ -154,7 +181,7 @@ HTTP 測試的請求日誌也不會蓋掉測試結果。
 node .tools\pnpm\bin\pnpm.cjs run typecheck
 ```
 
-RAG 檢索品質評估（**會花 API 額度**，23 案）：
+RAG 檢索品質評估會使用目前設定的向量模型，啟用重排時也會使用目前的聊天模型。
 
 ```powershell
 cd artifacts\api-server
@@ -201,6 +228,65 @@ API 改動的流程是 **先改 `lib/api-spec/openapi.yaml`，再用 orval 重�
 
 ---
 
+## 同學可以自己選模型
+
+對話框上方有一排「回答用的模型」：**校內自架（Ollama）**、**OpenAI**、
+**Google Gemini**。選擇只影響之後的提問，存在瀏覽器的 localStorage。
+
+一則請求只認一家：意圖分類、重排、事實草稿、潤稿與向量檢索全部用同一家，
+不會出現「一半由 A 回答、一半由 B 回答」。回答會記下實際用了哪一家
+（`AgentRun.modelProvider`，工作區的過程記錄也看得到）。
+
+能選的條件有兩個，缺一個就顯示為不可選並寫出原因：
+
+1. 連線設定齊備 —— 付費供應商要有金鑰，自架要有合法的服務網址
+2. **這一家的向量索引已經建好**
+
+有三件事是刻意這樣設計的：
+
+- **選了不能用的模型回 409，不會悄悄換成預設。** 同學選了 A 卻由 B 回答，
+  是他完全看不出來的錯 —— 他會以為自己在比較兩個模型，其實兩次都是同一個。
+- **每一家都寫明資料會送到哪裡。** 選雲端模型等於把自己的問題與修課摘要送到
+  校外公司的伺服器，那是他該知道、也該由他自己決定的事。
+- **付費模型有每人每日上限**（`PAID_RUNS_PER_DAY`，預設 20，滾動 24 小時），
+  超過回 429。自架模型不計入，所以額度用完不會讓整個服務停擺。
+
+`GET /api/models` 回報目前每一家的可用狀態、不可用的理由、資料流向說明，
+以及這個人剩下幾次付費額度。
+
+---
+
+## 用一句話改課表
+
+選課規劃頁的週課表下面有一個指令框：「把星期五的課移掉」、「加一門電力電子」、
+「鎖定電磁學」。改完直接套用到草稿，並列出改了哪幾門，附一顆復原。
+
+拆成兩步是刻意的：
+
+1. `POST /agent-workspaces/{id}/plans/{planId}/interpret-edit` **只解讀，不寫入**，
+   回傳一份 selection。
+2. 前端把那份 selection 交給既有的 `/modify`。
+
+所以打字改課表和在週課表上用手點，經過的是**同一條寫入路徑** —— 同一道
+`expectedVersion` 檢查、同一次衝堂／先修／學分上限重新驗證、同一條「課名與
+學分一律由伺服器從目錄重取」。多開一條寫入路徑就是多一個會漏掉檢查的地方。
+
+模型在這裡的權限被切得很窄，四件事寫在程式裡而不是 prompt 裡：
+
+- **模型只看得到臨時代號**（`P1`＝課表裡第一門、`C3`＝可加入的第三門）。
+  真正的 `offeringId` 不進 prompt，所以它沒機會編一個很像的出來；回傳的代號
+  對不上就算沒聽懂，不會挑最接近的那一門。
+- **鎖定的課不會被指令移除**，會回一句說明要先解鎖。
+- **指令不能把課表清空。**
+- **學生讀到的每一句話都由程式從實際套用的差異產生**，模型寫的解釋不取用。
+  理由跟 `conversation.ts` 一樣：那是系統自己的狀態，模型不可能比程式更清楚，
+  讓它改寫只會生出「我已經幫你換成 X」這種沒發生過的事。
+
+一則指令固定一次模型呼叫，計入 `PAID_RUNS_PER_DAY`。模型連不上時回 502，
+並告訴學生還有「直接點週課表」這條不經過模型的路 —— 那條路永遠可用。
+
+---
+
 ## 絕對不進版控的東西
 
 `.gitignore` 已經擋住，但這幾項值得知道為什麼：
@@ -210,6 +296,8 @@ API 改動的流程是 **先改 `lib/api-spec/openapi.yaml`，再用 orval 重�
   含姓名與學號。測試樣本一律虛構或去識別化。
 - **`.data/`** —— SQLite 資料庫，含帳號、對話紀錄與向量索引。
 - **`.tools/`** —— 自帶的 Node 與 pnpm（體積大，各平台自行取得）。
+- **`.replit-artifact/`** —— Replit 平台的部署設定。專案已不在 Replit 上跑，
+  檔案留在本機（裡面的 `id` 是平台配發的，拿掉補不回來）。
 
 私人修課資料的處理原則：原始 PDF 只在記憶體解析；確認後的摘要也只在記憶體，
 綁定登入 session，兩小時後過期；回答時只依問題取出相關片段送給 LLM。

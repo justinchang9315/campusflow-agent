@@ -68,3 +68,7 @@ ExportedReport.pdf
 *GraduateCertificate.pdf
 *畢業*.pdf
 .data/samples/
+
+# 部署的真實位址、主機名稱與其他只該留在本機的細節。
+# 這個 repo 目前是私有的，但「目前」不是一個可以依賴的性質。
+*.local.md
