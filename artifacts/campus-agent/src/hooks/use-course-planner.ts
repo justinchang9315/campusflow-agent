@@ -209,9 +209,16 @@ export function useCoursePlanner(workspaceId: string) {
     applySelection: (
       planId: string,
       selection: PlannerSelection[],
-      handlers: { onSuccess?: (plan: CoursePlan) => void } = {},
+      handlers: {
+        onSuccess?: (plan: CoursePlan) => void;
+        /** 失敗的說明已經寫進 error；這個 callback 只是讓呼叫端收手。 */
+        onError?: () => void;
+      } = {},
     ) => {
-      if (version === null || selection.length === 0) return;
+      if (version === null || selection.length === 0) {
+        handlers.onError?.();
+        return;
+      }
       setError(null);
       modify.mutate(
         { id: workspaceId, planId, data: { expectedVersion: version, selection } },
@@ -239,6 +246,7 @@ export function useCoursePlanner(workspaceId: string) {
           },
           onError: (err) => {
             handleWriteError(err, "修改沒有套用成功，請重新整理後再試一次。");
+            handlers.onError?.();
           },
         },
       );

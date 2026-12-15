@@ -20,6 +20,9 @@ import {
   GenerateCoursePlansParams,
   GetCoursePlanParams,
   GetPlanningPreferencesParams,
+  InterpretPlanEditBody,
+  InterpretPlanEditParams,
+  InterpretPlanEditResponse,
   ListCoursePlansParams,
   ModifyCoursePlanBody,
   ModifyCoursePlanParams,
@@ -36,6 +39,10 @@ import {
   savePreferences,
   validatePreferences,
 } from "../lib/course-planner/preferences";
+import {
+  interpretPlanEdit,
+  PlanEditUnavailableError,
+} from "../lib/course-planner/edit-command";
 import { generateCoursePlans, revalidateSelection } from "../lib/course-planner/planner";
 import { suggestGrade } from "../lib/course-planner/rules";
 import {
@@ -46,6 +53,12 @@ import {
   savePlans,
   type StoredPlan,
 } from "../lib/course-planner/store";
+import { listOfferings } from "../lib/course-catalog/repository";
+import { config, type ProviderName } from "../lib/config";
+import { findProviderStatus, isProviderName } from "../lib/llm/catalog";
+import { countPaidModelUsage, recordPaidModelCall } from "../lib/llm/paid-usage";
+import { resolveSelection } from "../lib/llm/selection";
+import { logger } from "../lib/logger";
 import { getWorkspaceAcademicData } from "../lib/student-records/session-store";
 import { requireAuth } from "../middlewares/require-auth";
 
@@ -407,6 +420,111 @@ router.post("/agent-workspaces/:id/plans/:planId/modify", (req, res) => {
 
   const stored = savePlan(workspace.id, plan);
   sendPlan(res, stored);
+});
+
+/**
+ * 自然語言改課表（11_18Agent.md §12.2）。
+ *
+ * 這個端點**只解讀，不寫入**。它回傳一份 selection，由前端交給上面的
+ * modify 走既有的寫入路徑 —— 所以打字改課表和在週課表上用手點，經過的是
+ * 同一道 expectedVersion 檢查、同一次重新驗證、同一條「課名與學分由伺服器
+ * 從目錄重取」的規則。多一條寫入路徑就是多一個會漏掉檢查的地方。
+ *
+ * 順序也是刻意的：擁有權、方案、修課摘要、規劃條件、模型可用性、每日額度
+ * 全部在呼叫模型之前檢查完。每一個失敗都代表「這次解讀的結果根本套用不了」，
+ * 先花一次錢再告訴學生不行，是最沒道理的那種設計。
+ */
+router.post("/agent-workspaces/:id/plans/:planId/interpret-edit", async (req, res) => {
+  const params = InterpretPlanEditParams.safeParse(req.params);
+  const body = InterpretPlanEditBody.safeParse(req.body);
+
+  if (!params.success) {
+    res.status(404).json({ error: NOT_FOUND });
+    return;
+  }
+  if (!body.success) {
+    res.status(400).json({ error: "指令是空的或太長（上限 400 字）。" });
+    return;
+  }
+
+  const workspace = resolveOwned(req, params.data.id, true);
+  if (!workspace) {
+    res.status(404).json({ error: EXPIRED });
+    return;
+  }
+
+  const existing = findPlan(workspace.id, params.data.planId);
+  if (!existing) {
+    res.status(404).json({ error: PLAN_NOT_FOUND });
+    return;
+  }
+
+  if (!getWorkspaceAcademicData(workspace.id)) {
+    res.status(404).json({ error: NO_RECORD });
+    return;
+  }
+
+  const preferences = findPreferences(workspace.id);
+  if (!preferences) {
+    res.status(409).json({ error: NO_PREFERENCES });
+    return;
+  }
+
+  // 模型選擇與額度跟對話那條路共用同一組規則與同一組訊息：同學在一個地方
+  // 看到的「可用」與「還剩幾次」，在另一個地方必須是同一個意思。
+  const requestedRaw = body.data.modelProvider ?? null;
+  let requested: ProviderName | null = null;
+  if (requestedRaw !== null) {
+    if (!isProviderName(requestedRaw)) {
+      res.status(400).json({ error: `不認得的模型供應商：${requestedRaw}` });
+      return;
+    }
+    const status = findProviderStatus(requestedRaw);
+    if (!status.available) {
+      res
+        .status(409)
+        .json({ error: `${status.label}目前無法使用：${status.unavailableReason}` });
+      return;
+    }
+    requested = requestedRaw;
+  }
+
+  const selection = resolveSelection(requested);
+  if (selection.chat !== "ollama" && config.paidRunsPerDay > 0) {
+    const used = countPaidModelUsage(req.user!.id);
+    if (used >= config.paidRunsPerDay) {
+      res.status(429).json({
+        error:
+          `付費模型在 24 小時內已經用滿 ${config.paidRunsPerDay} 次。` +
+          "請改用校內自架模型，或直接在週課表上點選修改。",
+      });
+      return;
+    }
+  }
+
+  try {
+    const outcome = await interpretPlanEdit({
+      message: body.data.message,
+      plan: existing.plan,
+      offerings: listOfferings(preferences.targetSemester),
+      selection,
+    });
+    recordPaidModelCall(req.user!.id, selection.chat, "plan-edit");
+    res.json(
+      InterpretPlanEditResponse.parse({ ...outcome, modelProvider: selection.chat }),
+    );
+  } catch (error) {
+    if (error instanceof PlanEditUnavailableError) {
+      logger.error({ err: error }, "Plan edit interpretation unavailable");
+      res.status(502).json({
+        error:
+          "指令解析服務現在連不上，所以課表沒有變動。" +
+          "請稍後再試，或直接在週課表上點選 —— 那條路不經過模型。",
+      });
+      return;
+    }
+    throw error;
+  }
 });
 
 router.post("/agent-workspaces/:id/plans/:planId/confirm", (req, res) => {

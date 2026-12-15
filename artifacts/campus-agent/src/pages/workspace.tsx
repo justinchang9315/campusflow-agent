@@ -12,6 +12,7 @@ import { WorkspaceTimer } from "@/components/workspace-timer";
 import { CandidateList } from "@/components/planner/candidate-list";
 import { CourseDetailDialog } from "@/components/planner/course-detail-dialog";
 import { GraduationProgress } from "@/components/planner/graduation-progress";
+import { PlanCommandBox } from "@/components/planner/plan-command-box";
 import { PreferencesForm } from "@/components/planner/preferences-form";
 import {
   PlanMissingData,
@@ -313,6 +314,24 @@ export default function Workspace({ workspaceId }: { workspaceId: string }) {
                   onSelectCourse={setSelectedCourse}
                 />
               </div>
+
+              {/*
+                指令框緊貼在課表下面：那是學生看著課表想改東西的位置。
+                套用走的是和手點完全相同的 applySelection。
+              */}
+              <PlanCommandBox
+                workspaceId={workspaceId}
+                plan={activePlan}
+                busy={busy}
+                onApply={(selection) =>
+                  new Promise<void>((resolve, reject) => {
+                    planner.applySelection(activePlan.planId, selection, {
+                      onSuccess: () => resolve(),
+                      onError: () => reject(new Error("apply failed")),
+                    });
+                  })
+                }
+              />
 
               <div className="rounded-lg border bg-card p-3">
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
