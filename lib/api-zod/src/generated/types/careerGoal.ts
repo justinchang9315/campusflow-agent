@@ -7,17 +7,15 @@
  */
 
 /**
- * Development direction the student picked; see 11_18Agent.md section 8
+ * Development direction the student picked; see 11_18Agent.md section 8. The first three are the department track names themselves, matched against the course notice text, not keyword guesses on course titles.
  */
 export type CareerGoal = typeof CareerGoal[keyof typeof CareerGoal];
 
 
 export const CareerGoal = {
-  software: 'software',
-  ai: 'ai',
-  communication: 'communication',
-  ic: 'ic',
-  embedded: 'embedded',
+  telecom: 'telecom',
+  'smart-info': 'smart-info',
+  'high-frequency': 'high-frequency',
   'graduate-school': 'graduate-school',
   undecided: 'undecided',
 } as const;

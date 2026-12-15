@@ -265,17 +265,15 @@ export interface AgentWorkspaceCompleteInput {
 }
 
 /**
- * Development direction the student picked; see 11_18Agent.md section 8
+ * Development direction the student picked; see 11_18Agent.md section 8. The first three are the department track names themselves, matched against the course notice text, not keyword guesses on course titles.
  */
 export type CareerGoal = typeof CareerGoal[keyof typeof CareerGoal];
 
 
 export const CareerGoal = {
-  software: 'software',
-  ai: 'ai',
-  communication: 'communication',
-  ic: 'ic',
-  embedded: 'embedded',
+  telecom: 'telecom',
+  'smart-info': 'smart-info',
+  'high-frequency': 'high-frequency',
   'graduate-school': 'graduate-school',
   undecided: 'undecided',
 } as const;
@@ -324,6 +322,7 @@ export const RequirementTag = {
   DEPT_REQUIRED: 'DEPT_REQUIRED',
   REQUIRED_ELECTIVE: 'REQUIRED_ELECTIVE',
   CATEGORY_GAP: 'CATEGORY_GAP',
+  PROGRAM_REQUIRED: 'PROGRAM_REQUIRED',
   CAREER_MATCH: 'CAREER_MATCH',
   PROGRAM_LABEL: 'PROGRAM_LABEL',
   STUDENT_PREFERRED: 'STUDENT_PREFERRED',
@@ -610,6 +609,57 @@ export interface CoursePlanModifyInput {
   selection: CoursePlanModifyInputSelectionItem[];
 }
 
+export interface PlanEditCommandInput {
+  /**
+     * One instruction in the student's own words
+     * @minLength 1
+     * @maxLength 400
+     */
+  message: string;
+  /**
+     * Which provider interprets the sentence. Omitted or null uses the server default. Values come from /models; an unavailable value is refused rather than silently swapped.
+     * @nullable
+     */
+  modelProvider?: string | null;
+}
+
+export interface PlanEditCourseRef {
+  offeringId: string;
+  courseCode: string;
+  courseName: string;
+  /** @nullable */
+  credits: number | null;
+  /** Rendered weekday and period, display only */
+  schedule: string;
+}
+
+export interface PlanEditRefusal {
+  course: PlanEditCourseRef;
+  reason: string;
+}
+
+export type PlanEditInterpretationSelectionItem = {
+  offeringId: string;
+  locked: boolean;
+};
+
+export interface PlanEditInterpretation {
+  /** The selection to send to modifyCoursePlan. Equals the current one when changed is false. */
+  selection: PlanEditInterpretationSelectionItem[];
+  changed: boolean;
+  /** False when no course on the list could be matched */
+  understood: boolean;
+  /** Server-composed explanation; never model prose */
+  note: string;
+  added: PlanEditCourseRef[];
+  removed: PlanEditCourseRef[];
+  locked: PlanEditCourseRef[];
+  unlocked: PlanEditCourseRef[];
+  refused: PlanEditRefusal[];
+  /** Which provider actually interpreted the sentence. Reported because the student picked it; a quiet substitution would be invisible. */
+  modelProvider: string;
+}
+
 export type CoursePlanSetCreditTarget = {
   value: number;
   /** Why this number. A clamped value is always explained, so the student does not think their own entry was wrong. */
@@ -689,6 +739,39 @@ export interface AgentRunInput {
   conversationId: string;
   /** @nullable */
   injection?: string | null;
+  /**
+     * 這一則訊息要用哪一家的模型：ollama、openai 或 gemini。 省略或 null 時用伺服器預設。允許值由 /models 回報， 不可用的值會被拒絕而不是悄悄換成預設 —— 同學看到的回答 必須真的來自他選的那個模型。
+     * @nullable
+     */
+  modelProvider?: string | null;
+}
+
+export interface ModelProviderStatus {
+  provider: string;
+  label: string;
+  chatModel: string;
+  embeddingModel: string;
+  available: boolean;
+  /**
+     * 不能用的原因，寫成可以直接顯示給同學的句子
+     * @nullable
+     */
+  unavailableReason: string | null;
+  /** 這一家的向量索引有幾段；0 = 還沒建 */
+  indexChunks: number;
+  /** true = 問題與修課摘要會送到校外 */
+  external: boolean;
+  /** 選這一家時資料會送到哪裡，必須顯示給同學 */
+  privacyNote: string;
+  isDefault: boolean;
+}
+
+export interface ModelProviderList {
+  providers: ModelProviderStatus[];
+  /** 每位使用者 24 小時內可用付費模型的次數；0 = 不限 */
+  paidRunsPerDay: number;
+  /** 這位使用者過去 24 小時已經用掉幾次 */
+  paidRunsUsed: number;
 }
 
 export type AgentDecisionInputDecision = typeof AgentDecisionInputDecision[keyof typeof AgentDecisionInputDecision];
@@ -851,6 +934,11 @@ export interface AgentRun {
   outcome: string;
   risk: AgentRunRisk;
   createdAt: string;
+  /**
+     * 這則回答實際用了哪一家的模型；mock／離線路線與舊紀錄為 null
+     * @nullable
+     */
+  modelProvider?: string | null;
   /**
      * 對話泡泡要顯示的回答本文；與 outcome（FSM 結果標籤）分開
      * @nullable

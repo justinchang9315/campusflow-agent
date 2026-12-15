@@ -40,7 +40,10 @@ import type {
   ListCourseOfferingsParams,
   ListCoursePlans200,
   LoginInput,
+  ModelProviderList,
   ParseStudentRecordParams,
+  PlanEditCommandInput,
+  PlanEditInterpretation,
   PlanningPreferences,
   PlanningPreferencesErrors,
   PlanningPreferencesInput,
@@ -1924,6 +1927,94 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getModifyCoursePlanMutationOptions(options));
     }
 
+export const getInterpretPlanEditUrl = (id: string,
+    planId: string,) => {
+
+
+
+
+  return `/api/agent-workspaces/${id}/plans/${planId}/interpret-edit`
+}
+
+/**
+ * Turns one sentence the student typed on the planning page into a new selection. Interpretation only: nothing is written here. The caller applies the returned selection through modifyCoursePlan, so the natural language path and clicking the timetable share one version-checked write path. The model may only pick from server-issued short tokens, never offering ids, and every sentence the student reads is composed by the server from the applied diff, not by the model. Locked courses are not removed by a command and a command cannot empty the plan.
+ */
+export const interpretPlanEdit = async (id: string,
+    planId: string,
+    planEditCommandInput: PlanEditCommandInput, options?: Parameters<typeof customFetch>[1]): Promise<PlanEditInterpretation> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PlanEditInterpretation>(getInterpretPlanEditUrl(id,planId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(planEditCommandInput)
+  }
+);}
+
+
+
+
+
+export const getInterpretPlanEditMutationKey = () => ['interpretPlanEdit'] as const;
+
+export const getInterpretPlanEditMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof interpretPlanEdit>>, TError,InterpretPlanEditMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof interpretPlanEdit>>, TError,InterpretPlanEditMutationVariables, TContext> => {
+
+const mutationKey = getInterpretPlanEditMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof interpretPlanEdit>>, InterpretPlanEditMutationVariables> = (props) => {
+          const {id,planId,data} = props ?? {};
+
+          return  interpretPlanEdit(id,planId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type InterpretPlanEditMutationResult = NonNullable<Awaited<ReturnType<typeof interpretPlanEdit>>>
+    export type InterpretPlanEditMutationBody = BodyType<PlanEditCommandInput>
+    export type InterpretPlanEditMutationError = ErrorType<void>
+    export type InterpretPlanEditMutationVariables = {id: string;planId: string;data: BodyType<PlanEditCommandInput>}
+
+    export const useInterpretPlanEdit = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof interpretPlanEdit>>, TError,InterpretPlanEditMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof interpretPlanEdit>>,
+        TError,
+        InterpretPlanEditMutationVariables,
+        TContext
+      > => {
+      return useMutation(getInterpretPlanEditMutationOptions(options));
+    }
+
 export const getConfirmCoursePlanUrl = (id: string,
     planId: string,) => {
 
@@ -2309,6 +2400,80 @@ export function useGetAgentDashboard<TData = Awaited<ReturnType<typeof getAgentD
 
 
 
+export const getListModelProvidersUrl = () => {
+
+
+
+
+  return `/api/models`
+}
+
+/**
+ * 這位使用者現在可以選哪些模型，以及付費模型還剩多少次
+ */
+export const listModelProviders = async ( options?: Parameters<typeof customFetch>[1]): Promise<ModelProviderList> => {
+
+  return customFetch<ModelProviderList>(getListModelProvidersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListModelProvidersQueryKey = () => {
+    return [
+    `/api/models`
+    ] as const;
+    }
+
+
+export const getListModelProvidersQueryOptions = <TData = Awaited<ReturnType<typeof listModelProviders>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listModelProviders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListModelProvidersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listModelProviders>>> = ({ signal }) => listModelProviders({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listModelProviders>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListModelProvidersQueryResult = NonNullable<Awaited<ReturnType<typeof listModelProviders>>>
+export type ListModelProvidersQueryError = ErrorType<void>
+
+
+
+export function useListModelProviders<TData = Awaited<ReturnType<typeof listModelProviders>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listModelProviders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListModelProvidersQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getListAgentRunsUrl = () => {
 
 
@@ -2419,7 +2584,7 @@ return customFetch<AgentRun>(getCreateAgentRunUrl(),
 
 export const getCreateAgentRunMutationKey = () => ['createAgentRun'] as const;
 
-export const getCreateAgentRunMutationOptions = <TError = ErrorType<unknown>,
+export const getCreateAgentRunMutationOptions = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAgentRun>>, TError,CreateAgentRunMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createAgentRun>>, TError,CreateAgentRunMutationVariables, TContext> => {
 
@@ -2448,10 +2613,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateAgentRunMutationResult = NonNullable<Awaited<ReturnType<typeof createAgentRun>>>
     export type CreateAgentRunMutationBody = BodyType<AgentRunInput>
-    export type CreateAgentRunMutationError = ErrorType<unknown>
+    export type CreateAgentRunMutationError = ErrorType<void>
     export type CreateAgentRunMutationVariables = {data: BodyType<AgentRunInput>}
 
-    export const useCreateAgentRun = <TError = ErrorType<unknown>,
+    export const useCreateAgentRun = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAgentRun>>, TError,CreateAgentRunMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof createAgentRun>>,

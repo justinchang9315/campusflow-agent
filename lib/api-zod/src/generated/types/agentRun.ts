@@ -19,6 +19,11 @@ export interface AgentRun {
   risk: AgentRunRisk;
   createdAt: string;
   /**
+     * 這則回答實際用了哪一家的模型；mock／離線路線與舊紀錄為 null
+     * @nullable
+     */
+  modelProvider?: string | null;
+  /**
      * 對話泡泡要顯示的回答本文；與 outcome（FSM 結果標籤）分開
      * @nullable
      */

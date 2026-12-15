@@ -14,4 +14,9 @@ export interface AgentRunInput {
   conversationId: string;
   /** @nullable */
   injection?: string | null;
+  /**
+     * 這一則訊息要用哪一家的模型：ollama、openai 或 gemini。 省略或 null 時用伺服器預設。允許值由 /models 回報， 不可用的值會被拒絕而不是悄悄換成預設 —— 同學看到的回答 必須真的來自他選的那個模型。
+     * @nullable
+     */
+  modelProvider?: string | null;
 }

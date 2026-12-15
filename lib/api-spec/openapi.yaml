@@ -557,6 +557,55 @@ paths:
           description: Not found, expired, or no confirmed record
         "409":
           description: Version conflict
+  /agent-workspaces/{id}/plans/{planId}/interpret-edit:
+    post:
+      operationId: interpretPlanEdit
+      tags: [course-planner]
+      description: >-
+        Turns one sentence the student typed on the planning page into a new
+        selection. Interpretation only: nothing is written here. The caller
+        applies the returned selection through modifyCoursePlan, so the natural
+        language path and clicking the timetable share one version-checked write
+        path. The model may only pick from server-issued short tokens, never
+        offering ids, and every sentence the student reads is composed by the
+        server from the applied diff, not by the model. Locked courses are not
+        removed by a command and a command cannot empty the plan.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: planId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanEditCommandInput"
+      responses:
+        "200":
+          description: >-
+            Interpretation result. understood can be false and changed can be
+            false; both are normal outcomes reported rather than guessed at.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanEditInterpretation"
+        "400":
+          description: Empty or malformed message, or unknown model provider
+        "401":
+          description: Not signed in
+        "404":
+          description: Not found, expired, no confirmed record, or plan missing
+        "409":
+          description: Planning preferences missing, or the chosen model is unavailable
+        "429":
+          description: Daily paid model quota for this user is used up
+        "502":
+          description: The model service could not be reached
   /agent-workspaces/{id}/plans/{planId}/confirm:
     post:
       operationId: confirmCoursePlan
@@ -677,6 +726,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AgentDashboard"
+  /models:
+    get:
+      operationId: listModelProviders
+      tags: [models]
+      description: 這位使用者現在可以選哪些模型，以及付費模型還剩多少次
+      responses:
+        "200":
+          description: 模型供應商清單
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelProviderList"
+        "401":
+          description: 未登入
   /agent/runs:
     get:
       operationId: listAgentRuns
@@ -706,6 +769,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AgentRun"
+        "400":
+          description: modelProvider 不是認得的值
+        "409":
+          description: 選的模型目前不能用（缺金鑰，或還沒建索引）
+        "429":
+          description: 付費模型的每日次數已用完
   /agent/runs/{id}/decision:
     post:
       operationId: decideAgentRun
@@ -1040,9 +1109,12 @@ components:
         expectedVersion: { type: integer, minimum: 0 }
     CareerGoal:
       type: string
-      description: Development direction the student picked; see 11_18Agent.md section 8
+      description: >-
+        Development direction the student picked; see 11_18Agent.md section 8.
+        The first three are the department track names themselves, matched
+        against the course notice text, not keyword guesses on course titles.
       enum:
-        [software, ai, communication, ic, embedded, graduate-school, undecided]
+        [telecom, smart-info, high-frequency, graduate-school, undecided]
     WorkloadPreference:
       type: string
       enum: [light, balanced, heavy]
@@ -1066,6 +1138,7 @@ components:
         - DEPT_REQUIRED
         - REQUIRED_ELECTIVE
         - CATEGORY_GAP
+        - PROGRAM_REQUIRED
         - CAREER_MATCH
         - PROGRAM_LABEL
         - STUDENT_PREFERRED
@@ -1516,6 +1589,93 @@ components:
             properties:
               offeringId: { type: string }
               locked: { type: boolean }
+    PlanEditCommandInput:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 400
+          description: One instruction in the student's own words
+        modelProvider:
+          type: ["string", "null"]
+          description: >-
+            Which provider interprets the sentence. Omitted or null uses the
+            server default. Values come from /models; an unavailable value is
+            refused rather than silently swapped.
+    PlanEditCourseRef:
+      type: object
+      required: [offeringId, courseCode, courseName, credits, schedule]
+      properties:
+        offeringId: { type: string }
+        courseCode: { type: string }
+        courseName: { type: string }
+        credits: { type: ["number", "null"] }
+        schedule:
+          type: string
+          description: Rendered weekday and period, display only
+    PlanEditRefusal:
+      type: object
+      required: [course, reason]
+      properties:
+        course:
+          $ref: "#/components/schemas/PlanEditCourseRef"
+        reason: { type: string }
+    PlanEditInterpretation:
+      type: object
+      required:
+        [
+          selection,
+          changed,
+          understood,
+          note,
+          added,
+          removed,
+          locked,
+          unlocked,
+          refused,
+          modelProvider,
+        ]
+      properties:
+        selection:
+          type: array
+          items:
+            type: object
+            required: [offeringId, locked]
+            properties:
+              offeringId: { type: string }
+              locked: { type: boolean }
+          description: >-
+            The selection to send to modifyCoursePlan. Equals the current one
+            when changed is false.
+        changed: { type: boolean }
+        understood:
+          type: boolean
+          description: False when no course on the list could be matched
+        note:
+          type: string
+          description: Server-composed explanation; never model prose
+        added:
+          type: array
+          items: { $ref: "#/components/schemas/PlanEditCourseRef" }
+        removed:
+          type: array
+          items: { $ref: "#/components/schemas/PlanEditCourseRef" }
+        locked:
+          type: array
+          items: { $ref: "#/components/schemas/PlanEditCourseRef" }
+        unlocked:
+          type: array
+          items: { $ref: "#/components/schemas/PlanEditCourseRef" }
+        refused:
+          type: array
+          items: { $ref: "#/components/schemas/PlanEditRefusal" }
+        modelProvider:
+          type: string
+          description: >-
+            Which provider actually interpreted the sentence. Reported because
+            the student picked it; a quiet substitution would be invisible.
     CoursePlanSet:
       type: object
       required:
@@ -1687,6 +1847,61 @@ components:
           description: 這則請求要寫進哪個對話
         injection:
           type: ["string", "null"]
+        modelProvider:
+          type: ["string", "null"]
+          description: >
+            這一則訊息要用哪一家的模型：ollama、openai 或 gemini。
+            省略或 null 時用伺服器預設。允許值由 /models 回報，
+            不可用的值會被拒絕而不是悄悄換成預設 —— 同學看到的回答
+            必須真的來自他選的那個模型。
+    ModelProviderStatus:
+      type: object
+      required:
+        [
+          provider,
+          label,
+          chatModel,
+          embeddingModel,
+          available,
+          unavailableReason,
+          indexChunks,
+          external,
+          privacyNote,
+          isDefault,
+        ]
+      properties:
+        provider: { type: string }
+        label: { type: string }
+        chatModel: { type: string }
+        embeddingModel: { type: string }
+        available: { type: boolean }
+        unavailableReason:
+          type: ["string", "null"]
+          description: 不能用的原因，寫成可以直接顯示給同學的句子
+        indexChunks:
+          type: integer
+          description: 這一家的向量索引有幾段；0 = 還沒建
+        external:
+          type: boolean
+          description: true = 問題與修課摘要會送到校外
+        privacyNote:
+          type: string
+          description: 選這一家時資料會送到哪裡，必須顯示給同學
+        isDefault: { type: boolean }
+    ModelProviderList:
+      type: object
+      required: [providers, paidRunsPerDay, paidRunsUsed]
+      properties:
+        providers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModelProviderStatus"
+        paidRunsPerDay:
+          type: integer
+          description: 每位使用者 24 小時內可用付費模型的次數；0 = 不限
+        paidRunsUsed:
+          type: integer
+          description: 這位使用者過去 24 小時已經用掉幾次
     AgentDecisionInput:
       type: object
       required: [decision]
@@ -1837,6 +2052,9 @@ components:
         outcome: { type: string }
         risk: { type: string, enum: [L0, L1, L2] }
         createdAt: { type: string }
+        modelProvider:
+          type: ["string", "null"]
+          description: 這則回答實際用了哪一家的模型；mock／離線路線與舊紀錄為 null
         answer:
           type: ["string", "null"]
           description: 對話泡泡要顯示的回答本文；與 outcome（FSM 結果標籤）分開
