@@ -22,7 +22,7 @@ function MetricBar({ metric }: { metric: AgentVisualMetric }) {
   const complete = hasTotal && metric.value >= metric.total!;
 
   return (
-    <div className="rounded-lg border bg-card p-4">
+    <div className="cf-inner-card p-4">
       <div className="mb-2 flex items-baseline justify-between gap-2">
         <p className="text-sm font-medium">{metric.label}</p>
         <p className="shrink-0 tabular-nums">
@@ -56,15 +56,15 @@ function MetricBar({ metric }: { metric: AgentVisualMetric }) {
 function SourceList({ sources }: { sources: AgentVisualSource[] }) {
   return (
     <div className="flex flex-col gap-2">
-      <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <h3 className="cf-inner-section-title">
         <Icons.searchCode className="h-3.5 w-3.5" />
         引用來源
-      </p>
+      </h3>
       <p className="rounded-md bg-muted/40 px-2.5 py-2 text-[10px] leading-relaxed text-muted-foreground">
         可點擊的來源會直接連到原始資料。標示「提案規格」者為本專案自訂規範，非現行校內規章。
       </p>
       {sources.map((source) => (
-        <div key={source.qaId} className="rounded-lg border bg-muted/30 p-3">
+        <div key={source.qaId} className="cf-inner-card p-3">
           <div className="mb-1 flex items-center gap-2">
             <code className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium dark:bg-muted">
               {source.qaId}
@@ -81,7 +81,7 @@ function SourceList({ sources }: { sources: AgentVisualSource[] }) {
               href={source.url}
               target="_blank"
               rel="noreferrer"
-              className="break-all text-xs text-blue-600 underline-offset-2 hover:underline dark:text-blue-400"
+              className="break-all text-sm text-accent-foreground underline underline-offset-2"
             >
               {source.url}
             </a>
@@ -141,10 +141,10 @@ export function WorkspacePanel({
   const [tab, setTab] = useState<Tab>(visual ? 'visual' : 'trace');
 
   return (
-    <aside className="flex h-full min-h-0 flex-col overflow-hidden border-l bg-card">
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3">
+    <aside className="cf-chat-panel flex h-full min-h-0 flex-col overflow-hidden border-l">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b bg-card px-4 py-3">
         <div className="min-w-0">
-          <h2 className="truncate text-sm font-semibold">{visual?.title ?? '執行軌跡'}</h2>
+          <h2 className="text-base font-bold">{visual?.title ?? '執行軌跡'}</h2>
           <p className="truncate font-mono text-[10px] text-muted-foreground">
             {run.id.split('-')[0]} · {run.state}
           </p>
@@ -152,7 +152,7 @@ export function WorkspacePanel({
         <Button
           variant="ghost"
           size="icon"
-          className="h-7 w-7 shrink-0 rounded-full"
+          className="h-10 w-10 shrink-0 rounded-full"
           onClick={onClose}
           aria-label="關閉工作區"
         >
@@ -160,12 +160,13 @@ export function WorkspacePanel({
         </Button>
       </header>
 
-      <div className="flex shrink-0 gap-1 border-b px-3 py-2">
+      <div className="flex shrink-0 gap-2 border-b bg-card px-3 py-2">
         {visual && (
           <button
             onClick={() => setTab('visual')}
+            aria-pressed={tab === 'visual'}
             className={cn(
-              'rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+              'min-h-9 rounded-full px-3 text-xs font-medium transition-colors',
               tab === 'visual'
                 ? 'bg-primary text-primary-foreground'
                 : 'text-muted-foreground hover:bg-muted',
@@ -176,8 +177,9 @@ export function WorkspacePanel({
         )}
         <button
           onClick={() => setTab('trace')}
+          aria-pressed={tab === 'trace'}
           className={cn(
-            'rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+            'min-h-9 rounded-full px-3 text-xs font-medium transition-colors',
             tab === 'trace'
               ? 'bg-primary text-primary-foreground'
               : 'text-muted-foreground hover:bg-muted',
@@ -193,7 +195,7 @@ export function WorkspacePanel({
         ) : (
           <div className="flex flex-col gap-4">
             {visual.summary && (
-              <p className="rounded-lg bg-muted/50 p-3 text-xs leading-relaxed text-muted-foreground">
+              <p className="cf-inner-card p-4 text-sm leading-relaxed text-muted-foreground">
                 {visual.summary}
               </p>
             )}
@@ -217,7 +219,7 @@ export function WorkspacePanel({
             {visual.kind === 'slide' && visual.bullets && (
               <ul className="flex flex-col gap-2.5">
                 {visual.bullets.map((bullet, index) => (
-                  <li key={index} className="flex gap-2.5 rounded-lg border bg-card p-3">
+                  <li key={index} className="cf-inner-card flex gap-2.5 p-3">
                     <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-primary/10 text-[11px] font-bold tabular-nums text-primary">
                       {index + 1}
                     </span>

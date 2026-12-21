@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -9,6 +10,28 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Icons } from "@/components/icons";
+
+function GuideSection({
+  icon: Icon,
+  title,
+  children,
+}: {
+  icon: typeof Icons.help;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="cf-guide-card cf-inner-card">
+      <h3 className="flex items-center gap-3 text-base font-bold">
+        <span className="cf-inner-icon cf-inner-icon-teal">
+          <Icon aria-hidden="true" />
+        </span>
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
 
 export function SystemGuideDialog({ trigger }: { trigger?: ReactNode }) {
   return (
@@ -19,115 +42,107 @@ export function SystemGuideDialog({ trigger }: { trigger?: ReactNode }) {
             variant="outline"
             size="sm"
             className="h-8 gap-1.5 px-2 text-xs"
+            aria-label="使用說明"
           >
             <Icons.help className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">使用說明</span>
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>CampusFlow 使用說明</DialogTitle>
+      <DialogContent className="cf-inner cf-inner-dialog cf-guide-dialog max-w-2xl">
+        <DialogHeader className="cf-dialog-header cf-guide-header border-b">
+          <DialogTitle className="cf-inner-heading">CampusFlow 使用說明</DialogTitle>
           <DialogDescription>
-            這套系統協助查找校務規定與規劃修課，但不會替代校方的正式審查或未經同意執行動作。
+            查校務資料、看回答來源，或用自己的修課紀錄規劃課表。系統只會在你同意後執行需要授權的動作。
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-5 text-sm leading-relaxed">
-          <section>
-            <h3 className="mb-1 font-semibold">怎麼開始</h3>
-            <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
-              <li>
-                選擇一個服務領域；這個動作只會協助分類，不會自動替你送出問題。
-              </li>
-              <li>
-                在輸入框用自己的情況描述問題，按 Enter 送出，Shift+Enter
-                可換行。
-              </li>
-              <li>回答若引用校務資料，可在工作區查看來源與適用學年度。</li>
+        <div
+          className="cf-guide-body"
+          role="region"
+          tabIndex={0}
+          aria-label="使用說明內容"
+        >
+          <GuideSection icon={Icons.listChecks} title="開始使用">
+            <ol className="list-decimal space-y-2 ps-5">
+              <li><strong>選擇服務領域。</strong> 卡片只協助分類，不會送出問題。</li>
+              <li><strong>用自己的情況描述問題。</strong> 按 <kbd>Enter</kbd> 送出，按 <kbd>Shift + Enter</kbd> 換行。</li>
+              <li><strong>查看回答。</strong> 若回答引用校務資料，可在工作區查看來源及適用學年度。</li>
             </ol>
-            <p className="mt-2 text-muted-foreground">
-              每則回答左上角的標籤就是它的依據狀態：
-              <strong>已回答</strong>表示有引用到規章條文；
-              <strong>未經 RAG 確認</strong>表示這是校務問題，但知識庫裡沒有可引用的條文，
-              回答來自語言模型本身的認知；<strong>無規章依據</strong>表示問題不屬於校務查詢。
-              後兩種都沒有條文依據，涉及學分、期限與申請流程時請向系辦或教務處查證。
-            </p>
-          </section>
+          </GuideSection>
 
-          <section>
-            <h3 className="mb-1 font-semibold">個人化選課</h3>
-            <p className="text-muted-foreground">
-              點選「我的修課資料」，閱讀資料使用說明並主動同意後，上傳校務系統匯出的
-              「畢業資格審查個人詳細報表」PDF。系統會先去識別化與解析，必須由你預覽確認後，
-              才會把必要摘要用於目前工作階段的選課回答。
-            </p>
-          </section>
+          <GuideSection icon={Icons.searchCode} title="如何看懂回答？">
+            <dl className="space-y-2">
+              <div className="rounded-lg bg-accent p-3">
+                <dt className="font-semibold text-accent-foreground">已回答</dt>
+                <dd>有引用校務規章。</dd>
+              </div>
+              <div className="rounded-lg bg-background p-3">
+                <dt className="font-semibold">未經 RAG 確認（LLM）</dt>
+                <dd>這是校務問題，但目前找不到可引用的條文。回答來自 AI 模型本身的知識。</dd>
+              </div>
+              <div className="rounded-lg bg-background p-3">
+                <dt className="font-semibold">無規章依據（LLM）</dt>
+                <dd>問題不屬於校務查詢，因此沒有校務條文可引用。</dd>
+              </div>
+            </dl>
+            <p>後兩種回答都沒有校務條文佐證。學分、期限或申請流程等重要事項，請向系辦或教務處確認。</p>
+          </GuideSection>
 
-          <section>
-            <h3 className="mb-1 font-semibold">排課表</h3>
-            <p className="text-muted-foreground">
-              修課資料確認後，「我的修課資料」裡會出現「開始規劃選課」。
-              課表是由程式計算的 —— 畢業缺口、是否修過、衝堂、學分上下限
-              都由程式判定，不是語言模型心算的。每一門推薦課都看得到理由、
-              來源與警告，也可以鎖定、移除或從候選清單換課，每次變更都會
-              重新驗證一次。
-            </p>
-            <p className="mt-2 text-muted-foreground">
-              兩件事必須先知道：目前的開課目錄只含電機系的開課班別，所以
-              通識、共同必修、院必修與外語的課排不進來；而正式的先修、擋修
-              與限修規則系統查不到，所以每一門課的先修都標成「尚待人工確認」——
-              那不表示沒有先修條件。確認方案只是你自己的規劃紀錄，
-              系統不會替你送出加退選。
-            </p>
-          </section>
+          <GuideSection icon={Icons.fileUp} title="個人化選課">
+            <ol className="list-decimal space-y-2 ps-5">
+              <li>開啟「我的修課資料」，閱讀資料使用說明並主動勾選同意。</li>
+              <li>上傳校務系統匯出的「畢業資格審查個人詳細報表」PDF。系統會解析並移除識別資訊。</li>
+              <li>檢查預覽並確認後，系統才會用必要摘要提供個人化選課建議。</li>
+            </ol>
+            <p>上傳是自願的，一般校務問答不需要修課資料。</p>
+          </GuideSection>
 
-          <section>
-            <h3 className="mb-1 font-semibold">資料與隱私</h3>
-            <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
-              <li>
-                原始 PDF 只在伺服器記憶體中解析，不寫入硬碟、對話紀錄，
-                也不會進入所有人共用的知識庫索引。
-              </li>
-              <li>
-                姓名與學號不會被收進解析結果；LLM
-                只會取得必要的修課摘要，不取得數值成績。
-              </li>
-              <li>
-                每次回答時，系統只依你這一題的內容取出相關的摘要片段送給 LLM。
-                例如問通識學分時，不會送出你的逐學期修課紀錄。
-              </li>
-              <li>
-                排出來的課表方案與規劃條件也只在記憶體，跟著工作階段一起失效，
-                不會寫進資料庫 —— 一份課表會明確列出你還缺哪些必修。
-              </li>
-              <li>
-                待你確認的解析預覽保留 15
-                分鐘；確認後的私人摘要以目前登入工作階段隔離，兩小時逾時、登出或手動刪除後失效。
-              </li>
-              <li>
-                摘要失效不等於對話消失：你問過的問題與系統的回答會保留在對話紀錄中，
-                需要移除時請刪除該對話。
-              </li>
-              <li>不同意上傳不影響一般校務問答。</li>
+          <GuideSection icon={Icons.calendar} title="規劃課表">
+            <ul className="list-disc space-y-2 ps-5">
+              <li>確認修課資料後，點「開始規劃選課」。程式會檢查畢業缺口、是否修過、衝堂和學分上下限，並列出還缺哪些必修。</li>
+              <li>查看推薦理由、來源與警告。你可以鎖定、移除或從候選清單換課，每次變更都會重新驗證。</li>
+              <li>目錄目前只含電機系開課班別，通識、共同必修、院必修及外語無法排入。</li>
+              <li>系統查不到正式先修、擋修與限修規則。看到「尚待人工確認」時，請查官方資料或問系辦。</li>
+              <li>確認方案只會留下個人規劃紀錄，實際加退選請到校方系統辦理。</li>
             </ul>
-          </section>
+          </GuideSection>
 
-          <section className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
-            <h3 className="mb-1 font-semibold">使用限制</h3>
-            <p>
-              這是學生自行開發的試用系統，<strong>不是校方正式系統</strong>
-              ，也未連接 Portal、選課系統或任何校務 API。
-              知識庫是依官方公開資料做的非官方整理。
-            </p>
-            <p className="mt-1">
-              個人化結果是規劃參考，不是正式畢業資格審查。抵免、轉系、雙主修、輔系、特殊學籍與
-              系必分類等情況，仍應向系辦或教務單位確認。
-            </p>
-            <p className="mt-1">
-              文件配送相關畫面是流程模擬，學校沒有這項服務，系統也不會替你送出任何申請或簽核。
-            </p>
+          <GuideSection icon={Icons.lock} title="資料與隱私">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div className="cf-guide-time">
+                <strong className="block text-lg">15 分鐘</strong>
+                待確認的解析預覽
+              </div>
+              <div className="cf-guide-time">
+                <strong className="block text-lg">2 小時</strong>
+                確認後私人摘要的初始期限
+              </div>
+            </div>
+            <ul className="list-disc space-y-2 ps-5">
+              <li>原始 PDF 只在伺服器記憶體解析，不寫入硬碟、對話紀錄或共用知識庫索引。</li>
+              <li>解析結果不含姓名與學號。AI 模型每次只收到與問題相關的必要摘要片段，內容不含數值成績。若使用校外模型，相關片段可能傳給該模型。例如，問通識學分時不會送出逐學期紀錄。</li>
+              <li>課表方案與規劃條件只存在記憶體，隨工作階段失效，不寫入資料庫。</li>
+              <li>私人摘要依登入工作階段隔離，逾時、登出或手動刪除後失效。畫面允許時，可手動延長 1 小時，單次工作階段上限 8 小時。</li>
+              <li>摘要失效後，問題與回答仍留在對話紀錄。需要移除時，請刪除該對話。</li>
+            </ul>
+          </GuideSection>
+
+          <section className="cf-guide-card cf-inner-warning">
+            <h3 className="flex items-center gap-2 text-base font-bold">
+              <Icons.alert aria-hidden="true" className="h-5 w-5 shrink-0" />
+              使用限制
+            </h3>
+            <p>CampusFlow 是學生自行開發的試用系統，並非校方正式系統，也未連接 Portal、選課系統或任何校務 API。知識庫由官方公開資料整理，屬非官方內容。</p>
+            <p>個人化結果僅供規劃參考。正式畢業資格審查，以及抵免、轉系、雙主修、輔系、特殊學籍和系必分類等情況，請向系辦或教務單位確認。</p>
+            <p>文件配送畫面僅供流程模擬，學校沒有這項服務，系統也不會送出任何申請或簽核。</p>
           </section>
+        </div>
+
+        <div className="cf-guide-footer border-t">
+          <DialogClose asChild>
+            <Button className="cf-inner-cta">我知道了</Button>
+          </DialogClose>
         </div>
       </DialogContent>
     </Dialog>
