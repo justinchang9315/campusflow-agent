@@ -7,14 +7,17 @@ import {
   getListConversationsQueryKey,
   getListModelProvidersQueryKey,
   useCreateAgentRun,
+  useCreateConversation,
   useDecideAgentRun,
   useGetAgentDashboard,
   useGetCurrentUser,
   useListConversationRuns,
+  useListConversations,
   type AgentRun,
   type AgentScenario,
 } from "@workspace/api-client-react";
 import { formatDistanceToNow } from "date-fns";
+import { zhTW } from "date-fns/locale";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ModelPickerBar, useModelPicker } from "@/components/model-picker";
@@ -26,7 +29,6 @@ import {
   MASCOT_NAME,
   MascotAvatar,
   PRODUCT_NAME,
-  WaveDivider,
 } from "@/components/mascot";
 import { WorkspacePanel } from "@/components/workspace-panel";
 import { StudentRecordsDialog } from "@/components/student-records-dialog";
@@ -37,7 +39,19 @@ import {
 import { useAgentWorkspace } from "@/hooks/use-agent-workspace";
 import { SystemGuideDialog } from "@/components/system-guide-dialog";
 import { WorkspaceTimer } from "@/components/workspace-timer";
+import { readChatDraft, saveChatDraft } from "@/lib/chat-draft";
 import { cn } from "@/lib/utils";
+
+const SCENARIO_ICONS: Record<string, typeof Icons.listChecks> = {
+  "course-advice": Icons.graduationCap,
+  "qa-grounded": Icons.searchCode,
+  "add-course-flow": Icons.calendar,
+  "credit-transfer-miss": Icons.listChecks,
+  "office-routing": Icons.userCheck,
+  "robot-dispatch": Icons.bot,
+};
+
+const SUGGESTED_QUESTIONS = ["畢業需要符合哪些條件？", "如何查詢選課規定？", "如何申請成績單？"];
 
 /**
  * 單一對話的聊天畫面。
@@ -226,6 +240,10 @@ function serverMessage(error: unknown, fallback: string): string {
 }
 
 export default function Chat({ conversationId }: { conversationId: string }) {
+  return <ConversationChat key={conversationId} conversationId={conversationId} />;
+}
+
+function ConversationChat({ conversationId }: { conversationId: string }) {
   const [, navigate] = useLocation();
   const queryClient = useQueryClient();
 
@@ -243,6 +261,12 @@ export default function Chat({ conversationId }: { conversationId: string }) {
   });
 
   const createRun = useCreateAgentRun();
+  const createConversation = useCreateConversation();
+  const { data: conversations } = useListConversations();
+  const currentTitle = conversations?.find((item) => item.id === conversationId)?.title || "新對話";
+  const recentConversations = [...(conversations ?? [])]
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+    .slice(0, 8);
   const decideRun = useDecideAgentRun();
   const modelPicker = useModelPicker();
 
@@ -256,25 +280,30 @@ export default function Chat({ conversationId }: { conversationId: string }) {
   const plannerWorkspaceId = plannerLive
     ? (plannerWorkspace?.workspaceId ?? null)
     : null;
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(() => readChatDraft(conversationId));
   const [selectedAreaId, setSelectedAreaId] = useState<string | null>(null);
   const [pendingRequest, setPendingRequest] = useState<string | null>(null);
+  const [areasExpanded, setAreasExpanded] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const sending = useRef(false);
+  const recordsTrigger = useRef<HTMLElement | null>(null);
+  const panelTrigger = useRef<HTMLElement | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   // 這個端點已經是由舊到新排序
   const messages = runs ?? [];
   const selectedRun = messages.find((run) => run.id === selectedRunId) ?? null;
-
-  // 切換對話時把工作區收起來，避免殘留上一個對話的附圖
-  useEffect(() => {
-    setSelectedRunId(null);
-    setPanelOpen(false);
-  }, [conversationId]);
+  const panelVisible = panelOpen && selectedRun !== null;
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    if (panelVisible && window.matchMedia("(max-width: 1023px)").matches) panelRef.current?.focus();
+  }, [panelVisible]);
+
+  useEffect(() => {
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    bottomRef.current?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "end" });
   }, [messages.length, pendingRequest]);
 
   // 對話不存在或不屬於自己 → 回列表
@@ -295,11 +324,18 @@ export default function Chat({ conversationId }: { conversationId: string }) {
     queryClient.invalidateQueries({ queryKey: getListModelProvidersQueryKey() });
   };
 
-  const submit = (scenarioId: string, request: string) => {
+  const updateInput = (text: string) => {
+    saveChatDraft(conversationId, text);
+    setInput(text);
+  };
+
+  const submit = async (scenarioId: string, request: string) => {
+    if (sending.current || createRun.isPending || createConversation.isPending) return;
+    sending.current = true;
     setPendingRequest(request);
 
-    createRun.mutate(
-      {
+    try {
+      const run = await createRun.mutateAsync({
         data: {
           scenarioId,
           request,
@@ -307,28 +343,19 @@ export default function Chat({ conversationId }: { conversationId: string }) {
           // null = 讓伺服器用預設；選了就一定用那一家，不會被悄悄換掉
           modelProvider: modelPicker.provider,
         },
-      },
-      {
-        onSuccess: (run) => {
-          setPendingRequest(null);
-          refresh();
-          // 需要附圖時自動縮小對話欄並展開工作區
-          if (run.visual) {
-            setSelectedRunId(run.id);
-            setPanelOpen(true);
-          }
-        },
-        onError: (error) => {
-          setPendingRequest(null);
-          // 模型不可用（409）與額度用完（429）都在這裡；伺服器的句子比
-          // 「請求失敗」有用得多，而且會告訴同學下一步可以做什麼
-          toast.error(
-            serverMessage(error, "請求失敗，請確認 API 伺服器是否運行中"),
-          );
-          refresh();
-        },
-      },
-    );
+      });
+      if (readChatDraft(conversationId) === input) updateInput("");
+      if (run.visual) {
+        setSelectedRunId(run.id);
+        setPanelOpen(true);
+      }
+    } catch (error) {
+      toast.error(serverMessage(error, "請求失敗，請確認 API 伺服器是否運行中"));
+    } finally {
+      sending.current = false;
+      setPendingRequest(null);
+      refresh();
+    }
   };
 
   const submitCustom = () => {
@@ -337,8 +364,28 @@ export default function Chat({ conversationId }: { conversationId: string }) {
       return;
     }
     // 服務領域只做介面引導，不冒充使用者意圖，也不改寫學生輸入。
-    submit("custom", input.trim());
-    setInput("");
+    void submit("custom", input.trim());
+  };
+
+  const navigationBusy = createRun.isPending || createConversation.isPending;
+  const startNewConversation = () => {
+    if (navigationBusy) return;
+    createConversation.mutate({ data: {} }, {
+      onSuccess: (conversation) => {
+        void queryClient.invalidateQueries({ queryKey: getListConversationsQueryKey() });
+        navigate(`/c/${conversation.id}`);
+      },
+      onError: () => toast.error("無法建立對話"),
+    });
+  };
+
+  const copyAnswer = async (run: AgentRun) => {
+    try {
+      await navigator.clipboard.writeText(run.answer || run.outcome || "");
+      toast.success("已複製回答");
+    } catch {
+      toast.error("無法複製，請手動選取回答文字");
+    }
   };
 
   const decide = (runId: string, decision: "APPROVE" | "DENY") => {
@@ -368,53 +415,95 @@ export default function Chat({ conversationId }: { conversationId: string }) {
   };
 
   const openPanel = (run: AgentRun) => {
+    panelTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSelectedRunId(run.id);
     setPanelOpen(true);
   };
 
+  const closePanel = () => {
+    setPanelOpen(false);
+    requestAnimationFrame(() => {
+      if (panelTrigger.current?.isConnected) panelTrigger.current.focus();
+      else inputRef.current?.focus();
+      panelTrigger.current = null;
+    });
+  };
+
+  const openRecords = () => {
+    recordsTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setRecordsOpen(true);
+  };
+
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-background">
+    <div className="cf-inner cf-chat flex flex-col overflow-hidden">
       {/* ---------------- Header ---------------- */}
-      <header className="relative z-20 flex shrink-0 items-center justify-between gap-4 border-b bg-card px-3 py-2.5">
+      <header className="cf-chat-header relative z-20 flex shrink-0 flex-wrap items-center justify-between border-b bg-card">
         <div className="flex min-w-0 items-center gap-2">
           <Button
             variant="ghost"
             size="sm"
-            className="h-8 shrink-0 gap-1.5 px-2 text-xs"
+            className="cf-chat-back h-8 shrink-0 gap-1.5 px-2 text-xs"
             onClick={() => navigate("/")}
+            aria-label="對話列表"
           >
             <Icons.chevronLeft className="h-4 w-4" />
             <span className="hidden sm:inline">對話列表</span>
           </Button>
 
-          <MascotAvatar className="h-9 w-9 shrink-0" />
+          <MascotAvatar className="cf-inner-logo h-9 w-9 shrink-0" />
           <div className="min-w-0">
-            <h1 className="truncate text-sm font-semibold leading-tight">
+            <h1 className="truncate text-base font-bold leading-tight">
               {PRODUCT_NAME} · {MASCOT_NAME}
             </h1>
             <p className="truncate text-[11px] leading-tight text-muted-foreground">
-              {user ? user.displayName : "…"}
+              {currentTitle} · {user?.displayName ?? "…"}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <WorkspaceTimer />
+        <div className="cf-chat-header-actions flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={startNewConversation} disabled={navigationBusy}>
+            <Icons.plus aria-hidden="true" className="h-4 w-4" /> 新對話
+          </Button>
+          {recentConversations.some((item) => item.id !== conversationId) && (
+            <select
+              aria-label="切換最近對話"
+              className={cn("cf-inner-input max-w-36 px-2 text-xs", !panelVisible && "xl:hidden")}
+              value=""
+              disabled={navigationBusy}
+              onChange={(event) => {
+                if (event.target.value) navigate(`/c/${event.target.value}`);
+              }}
+            >
+              <option value="">最近對話</option>
+              {recentConversations.filter((item) => item.id !== conversationId).map((item) => (
+                <option key={item.id} value={item.id}>{item.title || "新對話"}</option>
+              ))}
+            </select>
+          )}
+          <WorkspaceTimer className="cf-inner-timer" />
           <SystemGuideDialog />
           <PlannerEntryButton
             workspaceId={plannerWorkspaceId}
-            onOpenStudentRecords={() => setRecordsOpen(true)}
+            onOpenStudentRecords={openRecords}
           />
           <StudentRecordsDialog
             open={recordsOpen}
             onOpenChange={setRecordsOpen}
+            onCloseAutoFocus={(event) => {
+              if (recordsTrigger.current?.isConnected) {
+                event.preventDefault();
+                recordsTrigger.current.focus();
+              }
+            }}
             trigger={null}
           />
           <Button
             variant="outline"
             size="sm"
             className="h-8 gap-1.5 px-2 text-xs"
-            onClick={() => setRecordsOpen(true)}
+            onClick={openRecords}
+            aria-label="我的修課資料"
           >
             <Icons.fileUp className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">我的修課資料</span>
@@ -425,38 +514,55 @@ export default function Chat({ conversationId }: { conversationId: string }) {
               variant="outline"
               size="sm"
               className="h-7 gap-1.5 text-xs"
-              onClick={() => setPanelOpen(true)}
+              onClick={() => openPanel(selectedRun)}
             >
               <Icons.panelRight className="h-3.5 w-3.5" />
               工作區
             </Button>
           )}
         </div>
-        <WaveDivider className="absolute inset-x-0 bottom-0 h-2.5 translate-y-full text-primary" />
       </header>
 
       {/* ---------------- Body ---------------- */}
       <div className="flex min-h-0 flex-1">
+        {!panelVisible && recentConversations.length > 0 && (
+          <nav aria-label="最近對話" className="hidden w-56 shrink-0 flex-col gap-2 overflow-y-auto border-r bg-card p-3 xl:flex">
+            <h2 className="cf-inner-section-title px-2">最近對話</h2>
+            {recentConversations.map((item) => (
+              <Button
+                key={item.id}
+                variant={item.id === conversationId ? "secondary" : "ghost"}
+                aria-current={item.id === conversationId ? "page" : undefined}
+                disabled={navigationBusy || item.id === conversationId}
+                className="min-h-10 w-full justify-start gap-2 text-start"
+                onClick={() => navigate(`/c/${item.id}`)}
+              >
+                <Icons.brain aria-hidden="true" className="h-4 w-4 shrink-0" />
+                <span className="truncate">{item.title || "新對話"}</span>
+              </Button>
+            ))}
+          </nav>
+        )}
         {/* 對話欄 */}
         <div
           className={cn(
             "flex min-h-0 min-w-0 flex-1 flex-col",
-            panelOpen && "hidden lg:flex",
+            panelVisible && "hidden lg:flex",
           )}
         >
           <div className="min-h-0 flex-1 overflow-y-auto">
             <div
               className={cn(
-                "mx-auto flex w-full flex-col gap-5 px-4 py-6",
-                panelOpen ? "max-w-2xl" : "max-w-3xl",
+                "mx-auto flex w-full flex-col gap-6 px-4 py-6 md:px-6",
+                panelVisible ? "max-w-2xl" : "max-w-3xl",
               )}
             >
               {/* 空狀態：服務領域只負責引導，不會替使用者送出固定問題 */}
               {!isLoadingRuns && messages.length === 0 && !pendingRequest && (
-                <div className="flex flex-col gap-4 pt-6">
+                <div className="flex flex-col gap-4 pt-2 sm:pt-6">
                   <div className="text-center">
-                    <MascotAvatar className="mx-auto mb-3 h-16 w-16" />
-                    <h2 className="mb-1 text-lg font-semibold">
+                    <MascotAvatar className="cf-inner-logo mx-auto mb-4 h-14 w-14" />
+                    <h2 className="cf-inner-heading mb-2">
                       我是{MASCOT_NAME}，今天需要查什麼？
                     </h2>
                     <p className="text-sm text-muted-foreground">
@@ -464,30 +570,47 @@ export default function Chat({ conversationId }: { conversationId: string }) {
                     </p>
                   </div>
 
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {scenarios.map((scenario) => (
-                      <button
-                        key={scenario.id}
-                        onClick={() => selectArea(scenario)}
-                        className={cn(
-                          "group flex flex-col gap-1.5 rounded-xl border bg-card p-3 text-left transition-all hover:border-primary/40 hover:shadow-sm",
-                          selectedAreaId === scenario.id &&
-                            "border-primary bg-primary/5 ring-1 ring-primary/20",
-                        )}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium leading-tight">
-                            {scenario.name}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {scenarios.map((scenario) => {
+                      const Icon = SCENARIO_ICONS[scenario.id] ?? Icons.listChecks;
+                      return (
+                        <button
+                          key={scenario.id}
+                          onClick={() => selectArea(scenario)}
+                          aria-pressed={selectedAreaId === scenario.id}
+                          className="cf-inner-card cf-chat-area flex items-start gap-3 text-start transition-colors"
+                        >
+                          <span className="cf-inner-icon">
+                            <Icon aria-hidden="true" />
                           </span>
-                          {selectedAreaId === scenario.id && (
-                            <Icons.check className="h-4 w-4 text-primary" />
-                          )}
-                        </div>
-                        <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                          {scenario.description}
-                        </p>
-                      </button>
-                    ))}
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-start justify-between gap-2 text-sm font-bold leading-tight">
+                              <span>{scenario.name}</span>
+                              {selectedAreaId === scenario.id && (
+                                <Icons.check aria-hidden="true" className="h-4 w-4 shrink-0" />
+                              )}
+                            </span>
+                            <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
+                              {scenario.description}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="cf-inner-card p-3">
+                    <h3 className="cf-inner-section-title mb-2">常見問題</h3>
+                    <div className="flex flex-wrap gap-2">
+                      {SUGGESTED_QUESTIONS.map((question) => (
+                        <Button key={question} variant="outline" size="sm" className="cf-inner-chip rounded-full" onClick={() => {
+                          if (input.trim() && input.trim() !== question && !window.confirm("要用推薦問題取代目前的草稿嗎？")) return;
+                          updateInput(question);
+                          inputRef.current?.focus();
+                        }}>
+                          {question}
+                        </Button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
@@ -506,7 +629,7 @@ export default function Chat({ conversationId }: { conversationId: string }) {
                   {/* 使用者 */}
                   <div className="flex justify-end">
                     <div className="flex max-w-[85%] items-start gap-2">
-                      <div className="rounded-2xl rounded-br-sm bg-primary px-3.5 py-2.5 text-sm leading-relaxed text-primary-foreground">
+                      <div className="cf-chat-request bg-primary px-4 py-3 text-sm leading-relaxed text-primary-foreground">
                         {run.request}
                       </div>
                       <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted">
@@ -526,11 +649,12 @@ export default function Chat({ conversationId }: { conversationId: string }) {
                         <span className="text-[10px] text-muted-foreground">
                           {formatDistanceToNow(new Date(run.createdAt), {
                             addSuffix: true,
+                            locale: zhTW,
                           })}
                         </span>
                       </div>
 
-                      <div className="rounded-2xl rounded-tl-sm border bg-card px-3.5 py-3">
+                      <div className="cf-inner-card cf-chat-answer p-4">
                         {run.answer ? (
                           <AnswerText text={run.answer} />
                         ) : (
@@ -546,12 +670,15 @@ export default function Chat({ conversationId }: { conversationId: string }) {
                         */}
                         <PlanActions
                           actions={run.visual?.actions}
-                          onOpenStudentRecords={() => setRecordsOpen(true)}
+                          onOpenStudentRecords={openRecords}
                           className="mt-3"
                         />
 
                         {/* 工具列 */}
                         <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-2.5">
+                          <Button variant="outline" size="sm" onClick={() => void copyAnswer(run)} disabled={!run.answer && !run.outcome}>
+                            複製回答
+                          </Button>
                           <Button
                             variant="secondary"
                             size="sm"
@@ -627,7 +754,7 @@ export default function Chat({ conversationId }: { conversationId: string }) {
                 <div className="flex flex-col gap-3">
                   <div className="flex justify-end">
                     <div className="flex max-w-[85%] items-start gap-2">
-                      <div className="rounded-2xl rounded-br-sm bg-primary px-3.5 py-2.5 text-sm leading-relaxed text-primary-foreground opacity-70">
+                      <div className="cf-chat-request bg-primary px-4 py-3 text-sm leading-relaxed text-primary-foreground opacity-70">
                         {pendingRequest}
                       </div>
                       <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted">
@@ -637,7 +764,7 @@ export default function Chat({ conversationId }: { conversationId: string }) {
                   </div>
                   <div className="flex items-center gap-2">
                     <MascotAvatar className="h-8 w-8 shrink-0" />
-                    <div className="flex items-center gap-2 rounded-2xl rounded-tl-sm border bg-card px-3.5 py-2.5">
+                    <div className="cf-inner-card cf-chat-answer flex items-center gap-2 px-4 py-3">
                       <Icons.activity className="h-3.5 w-3.5 animate-pulse text-blue-500" />
                       <span className="text-xs text-muted-foreground">
                         規劃中，尚未執行任何外部動作…
@@ -652,11 +779,11 @@ export default function Chat({ conversationId }: { conversationId: string }) {
           </div>
 
           {/* ---------------- 輸入列 ---------------- */}
-          <div className="shrink-0 border-t bg-card px-4 py-3">
+          <div className="cf-chat-composer shrink-0 border-t bg-card px-4 py-3">
             <div
               className={cn(
                 "mx-auto w-full",
-                panelOpen ? "max-w-2xl" : "max-w-3xl",
+                panelVisible ? "max-w-2xl" : "max-w-3xl",
               )}
             >
               <ModelPickerBar
@@ -665,21 +792,27 @@ export default function Chat({ conversationId }: { conversationId: string }) {
               />
 
               {/* 服務領域只切換輸入提示，不會送出預設使用者敘述 */}
-              {messages.length > 0 && (
-                <div className="mb-2 flex flex-wrap gap-1.5">
-                  {scenarios.map((scenario) => (
-                    <button
-                      key={scenario.id}
-                      onClick={() => selectArea(scenario)}
-                      className={cn(
-                        "rounded-full border bg-card px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground",
-                        selectedAreaId === scenario.id &&
-                          "border-primary bg-primary/5 text-primary",
-                      )}
-                    >
-                      {scenario.name}
-                    </button>
-                  ))}
+              {messages.length > 0 && scenarios.length > 0 && (
+                <div className="mb-2">
+                  <Button variant="ghost" size="sm" aria-expanded={areasExpanded} aria-controls="chat-service-areas" onClick={() => setAreasExpanded(!areasExpanded)}>
+                    {areasExpanded ? "收合服務領域" : "選擇服務領域"}
+                    <Icons.chevronDown aria-hidden="true" className={cn("h-4 w-4", areasExpanded && "rotate-180")} />
+                  </Button>
+                  <div id="chat-service-areas" hidden={!areasExpanded}>
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      {scenarios.map((scenario) => (
+                        <button
+                          key={scenario.id}
+                          type="button"
+                          onClick={() => selectArea(scenario)}
+                          aria-pressed={selectedAreaId === scenario.id}
+                          className="cf-inner-chip rounded-full border bg-card px-3 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+                        >
+                          {scenario.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -687,11 +820,11 @@ export default function Chat({ conversationId }: { conversationId: string }) {
                 <Textarea
                   ref={inputRef}
                   value={input}
-                  onChange={(event) => setInput(event.target.value)}
+                  onChange={(event) => updateInput(event.target.value)}
                   onKeyDown={(event) => {
-                    if (event.key === "Enter" && !event.shiftKey) {
+                    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
                       event.preventDefault();
-                      submitCustom();
+                      if (input.trim()) submitCustom();
                     }
                   }}
                   placeholder={
@@ -699,13 +832,14 @@ export default function Chat({ conversationId }: { conversationId: string }) {
                       ? `請描述你在「${selectedArea.name}」遇到的情況…（Enter 送出）`
                       : "輸入你的校務問題…（Enter 送出，Shift+Enter 換行）"
                   }
-                  className="max-h-32 min-h-[44px] flex-1 resize-none text-sm"
+                  aria-label="校務問題"
+                  className="cf-inner-input max-h-32 min-w-0 flex-1 resize-none text-sm"
                 />
                 <Button
                   size="icon"
-                  className="h-11 w-11 shrink-0"
+                  className="cf-chat-send h-11 w-11 shrink-0"
                   onClick={submitCustom}
-                  disabled={createRun.isPending}
+                  disabled={navigationBusy || !!pendingRequest || !input.trim()}
                   aria-label="送出"
                 >
                   <Icons.send className="h-4 w-4" />
@@ -722,11 +856,13 @@ export default function Chat({ conversationId }: { conversationId: string }) {
         </div>
 
         {/* 工作區：手機覆蓋全螢幕，桌面並排 */}
-        {panelOpen && selectedRun && (
-          <div className="fixed inset-0 z-30 lg:static lg:z-auto lg:w-[440px] lg:shrink-0 xl:w-[500px]">
+        {panelVisible && (
+          <div ref={panelRef} tabIndex={-1} className="fixed inset-0 z-30 lg:static lg:z-auto lg:w-[440px] lg:shrink-0 xl:w-[500px]" onKeyDown={(event) => {
+            if (event.key === "Escape") closePanel();
+          }}>
             <WorkspacePanel
               run={selectedRun}
-              onClose={() => setPanelOpen(false)}
+              onClose={closePanel}
             />
           </div>
         )}

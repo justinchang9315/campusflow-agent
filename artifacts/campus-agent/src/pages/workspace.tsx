@@ -7,9 +7,10 @@ import {
   type PlannedCourse,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Icons } from "@/components/icons";
 import { WorkspaceTimer } from "@/components/workspace-timer";
-import { CandidateList } from "@/components/planner/candidate-list";
+import { CandidateList, ExcludedCourseList } from "@/components/planner/candidate-list";
 import { CourseDetailDialog } from "@/components/planner/course-detail-dialog";
 import { GraduationProgress } from "@/components/planner/graduation-progress";
 import { PlanCommandBox } from "@/components/planner/plan-command-box";
@@ -18,6 +19,7 @@ import {
   PlanMissingData,
   PlanSourceList,
   PlanWarningList,
+  PlanWarningSummary,
   PreferenceConflictList,
 } from "@/components/planner/plan-warnings";
 import {
@@ -26,12 +28,11 @@ import {
 } from "@/components/planner/requirement-tags";
 import { WeeklyTimetable } from "@/components/planner/weekly-timetable";
 import { useCoursePlanner } from "@/hooks/use-course-planner";
-import { cn } from "@/lib/utils";
 
 /**
  * 學生專屬 Agent Workspace 的選課規劃頁（11_18Agent.md §12）。
  *
- * 版面依 §12.1：畢業進度 ｜ 互動式週課表 ｜ 候選課程與警告，
+ * 版面依 §12.1：畢業進度 ｜ 互動式週課表 ｜ 候選課程，
  * 上方是剩餘時間、延長與完成。
  *
  * §12.3 的 UI 狀態在這裡收斂成四種畫面，因為剩下那幾個其實是同一件事
@@ -51,6 +52,7 @@ export default function Workspace({ workspaceId }: { workspaceId: string }) {
   const { data: catalog } = useListCatalogSemesters();
 
   const [editingPreferences, setEditingPreferences] = useState(false);
+  const [commandPending, setCommandPending] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<
     Array<{ field: string; message: string }>
   >([]);
@@ -75,7 +77,8 @@ export default function Workspace({ workspaceId }: { workspaceId: string }) {
     isConfirming,
   } = planner;
 
-  const busy = isSaving || isGenerating || isModifying || isConfirming;
+  const writing = isSaving || isGenerating || isModifying || isConfirming;
+  const busy = writing || commandPending;
 
   const lockedOfferingIds = useMemo(
     () =>
@@ -100,7 +103,7 @@ export default function Workspace({ workspaceId }: { workspaceId: string }) {
       courses: Array<{ offeringId: string; locked: boolean }>,
     ) => Array<{ offeringId: string; locked: boolean }>,
   ) => {
-    if (!activePlan) return;
+    if (!activePlan || busy) return;
     const next = mutate(
       activePlan.courses.map((course) => ({
         offeringId: course.offeringId,
@@ -118,7 +121,7 @@ export default function Workspace({ workspaceId }: { workspaceId: string }) {
         setSelectedCourse(null);
         if (!plan.validation.passed) {
           toast.warning("這個改動帶出了必須解決的問題", {
-            description: "詳細原因在右側的警告區，解決後才能確認方案。",
+            description: "詳細原因在方案選擇區下方，解決後才能確認方案。",
           });
         }
       },
@@ -141,7 +144,7 @@ export default function Workspace({ workspaceId }: { workspaceId: string }) {
   if (!workspace || terminal) {
     return (
       <Shell>
-        <div className="mx-auto max-w-lg rounded-lg border bg-card p-6 text-center">
+        <div className="cf-inner-card mx-auto max-w-lg p-6 text-center">
           <Icons.lock className="mx-auto mb-3 h-6 w-6 text-muted-foreground" />
           <h1 className="text-base font-semibold">
             {workspace?.status === "COMPLETED"
@@ -173,7 +176,7 @@ export default function Workspace({ workspaceId }: { workspaceId: string }) {
   if (showForm) {
     return (
       <Shell>
-        <div className="mx-auto max-w-2xl rounded-lg border bg-card p-5">
+        <div className="cf-inner-card mx-auto max-w-3xl p-4 sm:p-6">
           <PreferencesForm
             current={preferences}
             semesters={catalog?.semesters ?? []}
@@ -204,20 +207,52 @@ export default function Workspace({ workspaceId }: { workspaceId: string }) {
 
   // --- 主畫面 -----------------------------------------------------------
 
+  const preferenceConflicts = planSet?.preferenceConflicts ?? [];
+  const planWarnings = activePlan?.warnings ?? [];
+  const warningCount = planWarnings.filter(({ severity }) => severity !== "info").length;
+  const information = planWarnings.filter(({ severity }) => severity === "info");
+  const excluded = planSet?.excluded ?? [];
+
   return (
-    <Shell>
+    <Shell actions={activePlan && (
+      <div className="cf-planner-action-content" aria-label="目前方案操作" role="group">
+        <div className="min-w-0 text-sm" aria-live="polite">
+          <p className="font-semibold">{activePlan.label}</p>
+          <p className="text-xs text-muted-foreground">
+            {activePlan.courses.length} 門課 · {activePlan.totalCredits} 學分 · {warningCount} 項警告
+            {preferenceConflicts.length > 0 && ` · ${preferenceConflicts.length} 處偏好衝突`}
+          </p>
+          {!activePlan.validation.passed && <p className="mt-0.5 text-xs text-destructive">有必須解決的問題，所以還不能確認。</p>}
+        </div>
+        <Button
+          className="min-h-10 shrink-0 rounded-lg"
+          disabled={busy || !activePlan.validation.passed}
+          onClick={() =>
+            planner.confirmActivePlan(activePlan.planId, {
+              onSuccess: () =>
+                toast.success("已確認這份方案", {
+                  description: "這只是你自己的規劃紀錄，系統不會替你送出選課。實際選課請到學校的選課系統。",
+                }),
+            })
+          }
+        >
+          <Icons.checkCircle aria-hidden="true" className="h-4 w-4" />
+          確認這份方案
+        </Button>
+      </div>
+    )}>
       {error ? <ErrorBanner message={error} onDismiss={dismissError} /> : null}
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <div className="cf-inner-card cf-planner-surface mb-4 flex flex-wrap items-center justify-between gap-4 p-4">
         <div>
-          <h1 className="flex items-center gap-1.5 text-base font-semibold">
-            <Icons.calendar className="h-4 w-4" />
+          <h1 className="cf-inner-heading flex flex-wrap items-center gap-2">
+            <Icons.calendar aria-hidden="true" className="h-5 w-5 shrink-0 text-accent-foreground" />
             選課規劃
             <span className="text-sm font-normal text-muted-foreground">
               {preferences?.targetSemester}
             </span>
           </h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             這是規劃參考，不是正式選課。系統不會替你送出任何加退選。
           </p>
         </div>
@@ -226,6 +261,7 @@ export default function Workspace({ workspaceId }: { workspaceId: string }) {
           <Button
             variant="outline"
             size="sm"
+            className="cf-inner-cta"
             onClick={() => setEditingPreferences(true)}
             disabled={busy}
           >
@@ -234,6 +270,7 @@ export default function Workspace({ workspaceId }: { workspaceId: string }) {
           </Button>
           <Button
             size="sm"
+            className="cf-inner-cta"
             onClick={() => planner.generatePlans(lockedOfferingIds)}
             disabled={busy}
           >
@@ -247,82 +284,97 @@ export default function Workspace({ workspaceId }: { workspaceId: string }) {
         </div>
       </div>
 
-      <WorkspaceTimer className="mb-4" />
-
-      {planSet && planSet.preferenceConflicts.length > 0 ? (
-        <div className="mb-4">
-          <PreferenceConflictList conflicts={planSet.preferenceConflicts} />
-        </div>
-      ) : null}
+      <WorkspaceTimer className="cf-inner-timer mb-4" />
 
       {plans.length === 0 ? (
-        <div className="rounded-lg border bg-card p-6 text-center">
-          <Icons.sparkles className="mx-auto mb-3 h-6 w-6 text-muted-foreground" />
-          <p className="text-sm font-medium">還沒有方案</p>
-          <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
-            按「產生方案」之後，系統會依你確認過的修課紀錄、畢業缺口與這個學期
-            實際開課的課程排出 Plan A／B／C。整個過程由程式計算，不呼叫語言模型。
-          </p>
-        </div>
+        <>
+          {preferenceConflicts.length > 0 && <div className="mb-3"><PreferenceConflictList conflicts={preferenceConflicts} /></div>}
+          <div className="cf-inner-card cf-planner-surface p-6 text-center">
+            <Icons.sparkles className="mx-auto mb-3 h-6 w-6 text-muted-foreground" />
+            <p className="text-sm font-medium">還沒有方案</p>
+            <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
+              按「產生方案」之後，系統會依你確認過的修課紀錄、畢業缺口與這個學期
+              實際開課的課程排出 Plan A／B／C。整個過程由程式計算，不呼叫語言模型。
+            </p>
+            <Button className="mt-4 min-h-10 rounded-lg" onClick={() => planner.generatePlans(lockedOfferingIds)} disabled={busy}>
+              <Icons.sparkles aria-hidden="true" className="h-4 w-4" />
+              {isGenerating ? "規劃中…" : "產生選課方案"}
+            </Button>
+          </div>
+        </>
       ) : null}
 
       {activePlan ? (
         <>
           {/* --- Plan 切換 --- */}
-          <div className="mb-3 flex flex-wrap gap-1.5">
+          <div className="cf-planner-options mb-3" role="group" aria-label="比較選課方案">
             {plans.map((entry) => {
               const active = entry.plan.planId === activePlan.planId;
               return (
                 <button
                   key={entry.plan.planId}
                   type="button"
-                  onClick={() => setActivePlanId(entry.plan.planId)}
-                  className={cn(
-                    "rounded-lg border px-3 py-1.5 text-left text-xs transition",
-                    active ? "border-primary bg-accent" : "bg-card hover:bg-accent",
-                  )}
+                  onClick={() => {
+                    setSelectedCourse(null);
+                    setActivePlanId(entry.plan.planId);
+                  }}
+                  disabled={busy}
+                  aria-pressed={active}
+                  className="cf-planner-plan cf-inner-card cf-planner-surface text-start text-sm transition-colors disabled:opacity-60"
                 >
-                  <span className="block font-medium">{entry.plan.label}</span>
-                  <span className="text-[11px] text-muted-foreground">
-                    {entry.plan.totalCredits} 學分 · {entry.plan.courses.length} 門
-                    {entry.status === "CONFIRMED" ? " · 已確認" : ""}
-                    {entry.plan.validation.passed ? "" : " · 有待解決問題"}
+                  <span className="flex items-center justify-between gap-2 font-semibold">
+                    {entry.plan.label}
+                    {active && <span className="flex items-center gap-1 text-xs text-accent-foreground"><Icons.checkCircle aria-hidden="true" className="h-4 w-4 shrink-0" />目前方案</span>}
                   </span>
+                  <span className="mt-1 block text-lg font-bold tabular-nums text-accent-foreground">{entry.plan.totalCredits} 學分</span>
+                  <span className="text-xs text-muted-foreground">
+                    {entry.plan.courses.length} 門
+                    {entry.status === "CONFIRMED" ? " · 已確認" : ""}
+                    {entry.plan.validation.passed ? " · 無阻擋項目" : " · 有待解決問題"}
+                  </span>
+                  {entry.plan.missingData.length > 0 && <span className="block text-xs text-muted-foreground">{entry.plan.missingData.length} 項無法判定</span>}
                 </button>
               );
             })}
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)_18rem]">
-            {/* --- 左：畢業進度 --- */}
-            <div className="flex flex-col gap-3">
-              <GraduationProgress
-                gaps={planSet?.categoryGaps ?? []}
-                creditLimit={planSet?.creditLimit ?? null}
-                totalCredits={activePlan.totalCredits}
-                creditTargetReason={planSet?.creditTarget.reason}
-              />
-            </div>
+          {(warningCount > 0 || preferenceConflicts.length > 0) && (
+            <section className="mb-4 space-y-2" aria-label="方案警告與偏好衝突">
+              <PlanWarningSummary key={activePlan.planId} warnings={planWarnings} />
+              <PreferenceConflictList conflicts={preferenceConflicts} />
+            </section>
+          )}
 
+          <nav className="mb-3 flex flex-wrap gap-x-4 gap-y-2 text-sm text-accent-foreground md:hidden" aria-label="跳至規劃區塊">
+            <a className="underline underline-offset-4" href="#planner-timetable">每週課表</a>
+            <a className="underline underline-offset-4" href="#planner-candidates">候選課程</a>
+            <a className="underline underline-offset-4" href="#planner-progress">畢業進度</a>
+          </nav>
+
+          <div className="cf-planner-grid">
             {/* --- 中：課表與課程清單 --- */}
-            <div className="flex flex-col gap-4">
-              <div className="rounded-lg border bg-card p-3">
+            <div className="cf-planner-schedule flex flex-col gap-3">
+              <section id="planner-timetable" className="cf-inner-card cf-planner-surface p-3" aria-labelledby="planner-timetable-title" tabIndex={-1}>
+                <h2 id="planner-timetable-title" className="cf-inner-section-title mb-3">每週課表</h2>
                 <WeeklyTimetable
                   courses={activePlan.courses}
                   unavailableWeekdays={preferences?.unavailableWeekdays ?? []}
-                  selectedCourseCode={selectedCourse?.courseCode ?? null}
+                  selectedOfferingId={selectedCourse?.offeringId ?? null}
                   onSelectCourse={setSelectedCourse}
                 />
-              </div>
+              </section>
 
               {/*
                 指令框緊貼在課表下面：那是學生看著課表想改東西的位置。
                 套用走的是和手點完全相同的 applySelection。
               */}
               <PlanCommandBox
+                key={activePlan.planId}
                 workspaceId={workspaceId}
                 plan={activePlan}
-                busy={busy}
+                busy={writing}
+                className="cf-planner-surface"
+                onPendingChange={setCommandPending}
                 onApply={(selection) =>
                   new Promise<void>((resolve, reject) => {
                     planner.applySelection(activePlan.planId, selection, {
@@ -333,18 +385,18 @@ export default function Workspace({ workspaceId }: { workspaceId: string }) {
                 }
               />
 
-              <div className="rounded-lg border bg-card p-3">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="cf-inner-card cf-planner-surface p-3">
+                <h2 className="cf-inner-section-title mb-3">
                   方案內容（{activePlan.courses.length} 門 ·{" "}
                   {activePlan.totalCredits} 學分）
-                </p>
-                <ul className="flex flex-col gap-1.5">
+                </h2>
+                <ul className="divide-y border-t">
                   {activePlan.courses.map((course) => (
                     <li key={course.offeringId}>
                       <button
                         type="button"
                         onClick={() => setSelectedCourse(course)}
-                        className="w-full rounded-md border p-2 text-left text-xs transition hover:bg-accent"
+                        className="w-full rounded-md p-2 text-start text-sm transition-colors hover:bg-accent"
                       >
                         <span className="flex items-start justify-between gap-2">
                           <span className="min-w-0">
@@ -375,69 +427,75 @@ export default function Workspace({ workspaceId }: { workspaceId: string }) {
                     </li>
                   ))}
                 </ul>
-
-                <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
-                  <Button
-                    size="sm"
-                    disabled={busy || !activePlan.validation.passed}
-                    onClick={() =>
-                      planner.confirmActivePlan(activePlan.planId, {
-                        onSuccess: () =>
-                          toast.success("已確認這份方案", {
-                            description:
-                              "這只是你自己的規劃紀錄，系統不會替你送出選課。實際選課請到學校的選課系統。",
-                          }),
-                      })
-                    }
-                  >
-                    <Icons.checkCircle className="mr-1.5 h-3.5 w-3.5" />
-                    確認這份方案
-                  </Button>
-                  {activePlan.validation.passed ? null : (
-                    <span className="text-[11px] text-destructive">
-                      有必須解決的問題，所以還不能確認。
-                    </span>
-                  )}
-                </div>
               </div>
-
-              <p className="text-[11px] text-muted-foreground">
-                規則版本 {activePlan.validation.rulesVersion}
-                ，驗證於{" "}
-                {new Date(activePlan.validation.checkedAt).toLocaleString("zh-TW")}
-                。目錄重新匯入或先修規則補齊之後，舊方案的結論可能已經不成立。
-              </p>
             </div>
 
-            {/* --- 右：候選、警告、來源 --- */}
-            <div className="flex flex-col gap-4">
-              <PlanWarningList warnings={activePlan.warnings} />
-
+            <aside id="planner-candidates" className="cf-planner-candidates cf-inner-card cf-planner-surface p-3" aria-label="候選課程" tabIndex={-1}>
               {planSet ? (
-                <div className="rounded-lg border bg-card p-3">
-                  <CandidateList
-                    candidates={planSet.candidates}
-                    excluded={planSet.excluded}
-                    selectedOfferingIds={selectedOfferingIds}
-                    disabled={busy}
-                    onAdd={(candidate: CandidateCourse) =>
-                      applyChange((courses) => [
-                        ...courses,
-                        { offeringId: candidate.offeringId, locked: false },
-                      ])
-                    }
-                  />
-                </div>
+                <CandidateList
+                  candidates={planSet.candidates}
+                  selectedOfferingIds={selectedOfferingIds}
+                  disabled={busy}
+                  onAdd={(candidate: CandidateCourse) =>
+                    applyChange((courses) => [
+                      ...courses,
+                      { offeringId: candidate.offeringId, locked: false },
+                    ])
+                  }
+                />
               ) : (
-                <div className="rounded-lg border bg-card p-3 text-xs text-muted-foreground">
-                  候選課程清單只在這次規劃的結果裡。按「重新規劃」會重新取一份。
-                </div>
+                <>
+                  <h2 className="cf-inner-section-title mb-2">候選課程</h2>
+                  <p className="text-xs text-muted-foreground">候選課程清單只在這次規劃的結果裡。按「重新規劃」會重新取一份。</p>
+                </>
               )}
+            </aside>
 
-              <PlanMissingData items={activePlan.missingData} />
-              <PlanSourceList sources={activePlan.sources} />
-            </div>
+            <aside id="planner-progress" className="cf-planner-progress" aria-label="畢業進度與學分" tabIndex={-1}>
+              <GraduationProgress
+                gaps={planSet?.categoryGaps ?? []}
+                creditLimit={planSet?.creditLimit ?? null}
+                totalCredits={activePlan.totalCredits}
+                creditTargetReason={planSet?.creditTarget.reason}
+              />
+            </aside>
           </div>
+
+          <section className="cf-inner-card cf-planner-surface mt-4 px-3 py-2" aria-labelledby="plan-references-title">
+            <h2 id="plan-references-title" className="cf-inner-section-title mt-1">規劃說明與依據</h2>
+            <Accordion type="multiple" key={activePlan.planId}>
+              <AccordionItem value="information">
+                <AccordionTrigger className="py-3">一般說明與規則版本{information.length > 0 && `（${information.length} 則說明）`}</AccordionTrigger>
+                <AccordionContent className="space-y-2 text-xs">
+                  <PlanWarningList warnings={information} />
+                  <p>這是規劃參考，不是正式選課。系統不會替你送出任何加退選。</p>
+                  <p className="text-muted-foreground">
+                    規則版本 {activePlan.validation.rulesVersion}，驗證於{" "}
+                    {new Date(activePlan.validation.checkedAt).toLocaleString("zh-TW")}。
+                    目錄重新匯入或先修規則補齊之後，舊方案的結論可能已經不成立。
+                  </p>
+                </AccordionContent>
+              </AccordionItem>
+              {activePlan.missingData.length > 0 && (
+                <AccordionItem value="missing">
+                  <AccordionTrigger className="py-3">系統無法判定（{activePlan.missingData.length} 項）</AccordionTrigger>
+                  <AccordionContent><PlanMissingData items={activePlan.missingData} /></AccordionContent>
+                </AccordionItem>
+              )}
+              {excluded.length > 0 && (
+                <AccordionItem value="excluded">
+                  <AccordionTrigger className="py-3">未推薦課程原因（{excluded.length} 門）</AccordionTrigger>
+                  <AccordionContent><ExcludedCourseList excluded={excluded} /></AccordionContent>
+                </AccordionItem>
+              )}
+              {activePlan.sources.length > 0 && (
+                <AccordionItem value="sources">
+                  <AccordionTrigger className="py-3">依據來源（{activePlan.sources.length} 項）</AccordionTrigger>
+                  <AccordionContent><PlanSourceList sources={activePlan.sources} /></AccordionContent>
+                </AccordionItem>
+              )}
+            </Accordion>
+          </section>
         </>
       ) : null}
 
@@ -465,12 +523,12 @@ export default function Workspace({ workspaceId }: { workspaceId: string }) {
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-      <div className="mx-auto max-w-7xl p-4">
+    <main className="cf-inner cf-planner-workspace min-h-dvh">
+      <div className="mx-auto max-w-[96rem] p-3 sm:p-4 lg:p-5">
         <div className="mb-3">
-          <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
+          <Button asChild variant="outline" size="sm" className="cf-inner-cta">
             <Link to="/">
               <Icons.chevronLeft className="mr-1 h-3.5 w-3.5" />
               對話列表
@@ -479,7 +537,8 @@ function Shell({ children }: { children: React.ReactNode }) {
         </div>
         {children}
       </div>
-    </div>
+      {actions && <div className="cf-planner-actions" role="region" aria-label="方案操作列">{actions}</div>}
+    </main>
   );
 }
 

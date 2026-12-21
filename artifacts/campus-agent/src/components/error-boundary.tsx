@@ -33,20 +33,20 @@ export class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-screen items-center justify-center p-4 bg-background">
-          <div className="w-full max-w-md rounded-lg border border-destructive/20 bg-destructive/10 p-6 text-destructive shadow-sm">
+        <div className="cf-inner flex min-h-dvh items-center justify-center p-4">
+          <div className="cf-inner-card w-full max-w-md p-6">
             <div className="mb-4 flex items-center gap-2">
-              <AlertTriangle className="h-6 w-6" />
-              <h2 className="text-lg font-semibold">Something went wrong</h2>
+              <AlertTriangle aria-hidden="true" className="h-6 w-6 shrink-0 text-destructive" />
+              <h2 className="cf-inner-heading">畫面載入時發生錯誤</h2>
             </div>
-            <div className="mb-4 rounded bg-destructive/20 p-3 font-mono text-sm overflow-auto">
+            <div className="mb-4 overflow-auto rounded-xl bg-destructive/10 p-3 font-mono text-sm">
               {this.state.error?.message}
             </div>
             <button
-              className="inline-flex h-9 items-center justify-center rounded-md bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground shadow hover:bg-destructive/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="cf-inner-cta inline-flex items-center justify-center bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90"
               onClick={() => this.setState({ hasError: false, error: undefined })}
             >
-              Try again
+              再試一次
             </button>
           </div>
         </div>

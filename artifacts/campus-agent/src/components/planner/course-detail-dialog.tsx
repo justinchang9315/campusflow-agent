@@ -50,11 +50,11 @@ export function CourseDetailDialog({
 
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="text-base">
+      <DialogContent className="cf-inner cf-inner-dialog max-w-lg">
+        <DialogHeader className="cf-dialog-header">
+          <DialogTitle className="cf-inner-heading">
             {course.courseName}
-            <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">
+            <span className="mt-1 block font-mono text-xs font-normal text-muted-foreground">
               {course.courseCode}-{course.classCode}
             </span>
           </DialogTitle>
@@ -69,8 +69,21 @@ export function CourseDetailDialog({
         </DialogHeader>
 
         <div className="flex flex-col gap-3 text-sm">
-          <div>
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <dl className="grid grid-cols-2 gap-2">
+            <div className="cf-inner-inset p-3">
+              <dt className="text-xs text-muted-foreground">學分</dt>
+              <dd className="mt-1 text-lg font-bold text-accent-foreground">{course.credits ?? "未知"}</dd>
+            </div>
+            <div className="cf-inner-inset p-3">
+              <dt className="text-xs text-muted-foreground">方案狀態</dt>
+              <dd className="mt-1 flex items-center gap-1 font-semibold">
+                {course.locked ? <Icons.lock aria-hidden="true" className="h-4 w-4" /> : <Icons.lockOpen aria-hidden="true" className="h-4 w-4" />}
+                {course.locked ? "已鎖定" : "未鎖定"}
+              </dd>
+            </div>
+          </dl>
+          <div className="cf-inner-inset p-3">
+            <p className="cf-inner-section-title mb-1">
               上課時間
             </p>
             <p className="text-sm">
@@ -86,8 +99,8 @@ export function CourseDetailDialog({
             ) : null}
           </div>
 
-          <div>
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <div className="cf-inner-inset p-3">
+            <p className="cf-inner-section-title mb-1">
               為什麼推薦
             </p>
             <RequirementTagBadges tags={course.requirementTags} className="mb-1.5" />
@@ -96,7 +109,7 @@ export function CourseDetailDialog({
 
           {related.length > 0 ? (
             <div>
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="cf-inner-section-title mb-1">
                 這門課的警告
               </p>
               <PlanWarningList warnings={related} />
@@ -108,7 +121,7 @@ export function CourseDetailDialog({
               href={course.syllabusUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1.5 text-xs text-primary underline-offset-2 hover:underline"
+              className="cf-inner-inset flex items-center gap-1.5 p-3 text-sm font-medium text-accent-foreground underline-offset-2 hover:underline"
             >
               <Icons.searchCode className="h-3.5 w-3.5" />
               開啟官方課綱頁
@@ -116,10 +129,12 @@ export function CourseDetailDialog({
           ) : null}
         </div>
 
-        <div className="flex flex-wrap gap-2 border-t pt-3">
+        <div className="grid gap-2 border-t pt-3 sm:grid-cols-2">
           <Button
             variant="outline"
             size="sm"
+            className="cf-inner-cta"
+            aria-pressed={course.locked}
             onClick={() => onToggleLock(course)}
             disabled={disabled}
           >
@@ -138,7 +153,7 @@ export function CourseDetailDialog({
           <Button
             variant="ghost"
             size="sm"
-            className="text-destructive hover:text-destructive"
+            className="cf-inner-cta text-destructive hover:text-destructive"
             onClick={() => onRemove(course)}
             disabled={disabled}
           >
