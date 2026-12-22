@@ -425,7 +425,7 @@ test("產生方案：全部通過驗證，並附候選清單與目標學分的�
 
   assert.equal(response.status, 200, response.text);
   const plans = response.body["plans"] as Array<{
-    plan: { validation: { passed: boolean }; courses: unknown[] };
+    plan: { validation: { passed: boolean }; courses: Array<{ reason: string }>; explanation: string[] };
     status: string;
   }>;
   assert.ok(plans.length > 0);
@@ -433,6 +433,8 @@ test("產生方案：全部通過驗證，並附候選清單與目標學分的�
     assert.equal(entry.plan.validation.passed, true);
     assert.equal(entry.status, "DRAFT");
     assert.ok(entry.plan.courses.length > 0);
+    assert.ok(entry.plan.explanation.some((reason) => reason.includes("學分")));
+    assert.ok(entry.plan.courses.every((course) => course.reason.length > 0));
   }
 
   assert.deepEqual(response.body["rejected"], []);
@@ -753,6 +755,7 @@ test("條件齊備時，一句話就排出課表並附進規劃頁的連結", as
   assert.equal(run.visual?.kind, "metrics");
   assert.ok((run.visual?.metrics ?? []).length > 0, "要列出每個方案的學分");
   assert.ok(run.answer.includes("Plan A"));
+  assert.ok(run.answer.includes("以畢業缺口為主要排序依據"));
   assert.ok(
     run.answer.includes("通識") && run.answer.includes("先修"),
     "兩個範圍限制必須隨結果一起講",
@@ -770,6 +773,17 @@ test("條件齊備時，一句話就排出課表並附進規劃頁的連結", as
   );
   assert.equal(plans.status, 200);
   assert.ok((plans.body["plans"] as unknown[]).length > 0);
+
+  const explanation = await askPlanning(prepared.cookie, "為什麼這樣排課");
+  assert.ok(explanation.answer.includes("以畢業缺口為主要排序依據"));
+  assert.ok(explanation.answer.includes("時間代碼"));
+  const afterExplanation = await call(
+    "GET",
+    `/agent-workspaces/${prepared.workspaceId}/plans`,
+    { cookie: prepared.cookie },
+  );
+  assert.equal(afterExplanation.status, 200);
+  assert.deepEqual(afterExplanation.body["plans"], plans.body["plans"]);
 });
 
 test("規章問題不會被排課路線攔走", async () => {

@@ -26,6 +26,7 @@ type Options = {
   jsonOutput?: string;
   /** 跳過逐課抓學分；重跑版型檢查時可用，但產出的目錄會沒有學分。 */
   skipCredits: boolean;
+  markdownOnly: boolean;
   delayMs: number;
   dryRun: boolean;
   debug: boolean;
@@ -69,6 +70,7 @@ function usage(): string {
     "  --output 路徑             RAG 文件輸出位置，僅允許 knowledge/ 內的 .md",
     `  --json 路徑               結構化目錄輸出位置，預設 ${DEFAULT_JSON_DIR}/<學期>.json`,
     "  --skip-credits            不逐課抓學分（少 N 次請求，但目錄會缺學分）",
+    "  --markdown-only           只更新 RAG Markdown，適合補充共同課程",
     "  --delay-ms 800            每次 HTTP 請求間隔，至少 500ms",
     "  --dry-run                 只抓取、解析與驗證，不寫入檔案",
     "  --debug                   額外顯示前 3 筆解析結果",
@@ -80,8 +82,9 @@ function parseArgs(argv: string[]): Options {
   const options: Options = {
     semester: DEFAULT_SEMESTER,
     departmentCode: DEFAULT_DEPARTMENT_CODE,
-    departmentName: DEFAULT_DEPARTMENT_NAME,
+    departmentName: "",
     skipCredits: false,
+    markdownOnly: false,
     delayMs: 800,
     dryRun: false,
     debug: false,
@@ -105,6 +108,10 @@ function parseArgs(argv: string[]): Options {
     }
     if (argument === "--skip-credits") {
       options.skipCredits = true;
+      continue;
+    }
+    if (argument === "--markdown-only") {
+      options.markdownOnly = true;
       continue;
     }
 
@@ -143,6 +150,9 @@ function parseArgs(argv: string[]): Options {
   }
   if (!/^[A-Za-z0-9]+$/.test(options.departmentCode)) {
     throw new Error(`系所代碼格式錯誤：${options.departmentCode}`);
+  }
+  if (!options.departmentName && options.departmentCode === DEFAULT_DEPARTMENT_CODE) {
+    options.departmentName = DEFAULT_DEPARTMENT_NAME;
   }
   if (!Number.isFinite(options.delayMs) || options.delayMs < 500) {
     throw new Error("--delay-ms 必須是至少 500 的數字，避免對校方網站造成過量請求");
@@ -364,7 +374,8 @@ function parseCourses(html: string): { courses: Course[]; sourceSha256: string }
   }
 
   if (courses.length === 0) {
-    throw new Error("查詢結果沒有可解析的課程，網站版型可能已變更或該學期尚無資料");
+    const summary = normalizeText(table.text()).slice(0, 200);
+    throw new Error(`查詢結果沒有可解析的課程，請確認公開查詢結果：${summary || "空白表格"}`);
   }
 
   const keys = new Set<string>();
@@ -408,7 +419,9 @@ function parseSyllabusCredits(
   // 課號不符就不採用：要麼網站回了別的課，要麼版型變了。
   if (actualCode !== courseCode.toUpperCase()) return null;
 
-  const credits = Number(normalizeText($(dataCells[creditIndex]).text()));
+  const creditText = normalizeText($(dataCells[creditIndex]).text());
+  if (!creditText) return null;
+  const credits = Number(creditText);
   if (!Number.isFinite(credits) || credits < 0 || credits > 30) return null;
 
   // 授課時數藏在同一格的 title 屬性裡，例如 title="授課時數:3"。
@@ -557,7 +570,8 @@ function renderMarkdown(
   fetchedAt: Date,
 ): string {
   const [year, semesterPart] = options.semester.split("-");
-  const docId = `DEPT-OFFERING-${year}${semesterPart}`;
+  const departmentSuffix = options.departmentCode === DEFAULT_DEPARTMENT_CODE ? "" : `-${options.departmentCode}`;
+  const docId = `DEPT-OFFERING-${year}${semesterPart}${departmentSuffix}`;
   const title = `${options.departmentName} ${year} 學年度第 ${semesterPart} 學期實際開課課程`;
   const uniqueCourseCount = new Set(courses.map((course) => course.courseCode)).size;
   const lines: string[] = [
@@ -585,6 +599,8 @@ function renderMarkdown(
     "",
     "這是自動產生檔案；更新資料請重新執行 `pnpm import:yzu-courses -- --semester " +
       options.semester +
+      (departmentSuffix ? ` --department-code ${options.departmentCode} --department-name "${options.departmentName}"` : "") +
+      (options.markdownOnly ? " --markdown-only" : "") +
       "`，不要手動修改課程列。",
     "",
     "## 各年級課程摘要",
@@ -669,11 +685,12 @@ function renderMarkdown(
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
   const [year, semesterPart] = options.semester.split("-");
+  const departmentSuffix = options.departmentCode === DEFAULT_DEPARTMENT_CODE ? "" : `-${options.departmentCode}`;
   const repoRoot = resolve(import.meta.dirname, "..", "..");
   const knowledgeRoot = resolve(repoRoot, "knowledge");
   const output = resolve(
     repoRoot,
-    options.output ?? `knowledge/course-offering-${year}-${semesterPart}.md`,
+    options.output ?? `knowledge/course-offering-${year}-${semesterPart}${departmentSuffix}.md`,
   );
   if (!output.startsWith(`${knowledgeRoot}${sep}`) || !output.endsWith(".md")) {
     throw new Error("輸出路徑必須是專案 knowledge/ 內的 .md 檔案");
@@ -682,7 +699,7 @@ async function main(): Promise<void> {
   const catalogRoot = resolve(repoRoot, DEFAULT_JSON_DIR);
   const jsonOutput = resolve(
     repoRoot,
-    options.jsonOutput ?? `${DEFAULT_JSON_DIR}/${year}-${semesterPart}.json`,
+    options.jsonOutput ?? `${DEFAULT_JSON_DIR}/${year}-${semesterPart}${departmentSuffix}.json`,
   );
   if (
     !jsonOutput.startsWith(`${catalogRoot}${sep}`) ||
@@ -715,7 +732,9 @@ async function main(): Promise<void> {
   if (departmentOption.length === 0) {
     throw new Error(`公開查詢頁找不到系所代碼 ${options.departmentCode}`);
   }
-  console.log(`網站選項：${normalizeText(departmentOption.text())}`);
+  const departmentLabel = normalizeText(departmentOption.text());
+  options.departmentName ||= `元智大學${departmentLabel}`;
+  console.log(`網站選項：${departmentLabel}`);
 
   // Web Forms 的系所選單有 AutoPostBack。先模擬系所切換取得新 VIEWSTATE，
   // 再送出「全部年級」查詢；合併成單次 POST 會讓年級被重設成一年級。
@@ -793,9 +812,11 @@ async function main(): Promise<void> {
   await writeFile(output, markdown, "utf8");
   console.log(`已寫入 ${output}`);
 
-  await mkdir(dirname(jsonOutput), { recursive: true });
-  await writeFile(jsonOutput, catalogJson, "utf8");
-  console.log(`已寫入 ${jsonOutput}`);
+  if (!options.markdownOnly) {
+    await mkdir(dirname(jsonOutput), { recursive: true });
+    await writeFile(jsonOutput, catalogJson, "utf8");
+    console.log(`已寫入 ${jsonOutput}`);
+  }
 }
 
 main().catch((error: unknown) => {

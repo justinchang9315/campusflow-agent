@@ -293,6 +293,20 @@ export default function Workspace({ workspaceId }: { workspaceId: string }) {
             })}
           </div>
 
+          {activePlan.explanation?.length ? (
+            <section className="mb-4 rounded-lg border bg-card p-4" aria-label="課表安排理由">
+              <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                <Icons.sparkles className="h-4 w-4 text-primary" />
+                Agent 為什麼這樣排課
+              </h2>
+              <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-muted-foreground">
+                {activePlan.explanation.map((reason, index) => (
+                  <li key={index}>{reason}</li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
           <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)_18rem]">
             {/* --- 左：畢業進度 --- */}
             <div className="flex flex-col gap-3">
@@ -300,7 +314,7 @@ export default function Workspace({ workspaceId }: { workspaceId: string }) {
                 gaps={planSet?.categoryGaps ?? []}
                 creditLimit={planSet?.creditLimit ?? null}
                 totalCredits={activePlan.totalCredits}
-                creditTargetReason={planSet?.creditTarget.reason}
+                creditTargetReason={activePlan.explanation?.length ? undefined : planSet?.creditTarget.reason}
               />
             </div>
 
@@ -371,6 +385,9 @@ export default function Workspace({ workspaceId }: { workspaceId: string }) {
                           tags={course.requirementTags}
                           className="mt-1"
                         />
+                        <span className="mt-1.5 block text-xs leading-relaxed text-muted-foreground">
+                          {course.reason}
+                        </span>
                       </button>
                     </li>
                   ))}

@@ -496,6 +496,7 @@ export const GenerateCoursePlansResponse = zod.object({
   "locked": zod.boolean(),
   "syllabusUrl": zod.string()
 })),
+  "explanation": zod.array(zod.string()).optional().describe('Reasons for the plan\'s strategy, credit target, and schedule based on the verified selection.'),
   "warnings": zod.array(zod.object({
   "code": zod.enum(['SCHEDULE_CONFLICT', 'ABOVE_MAX_CREDITS', 'ALREADY_COMPLETED', 'OFFERING_NOT_FOUND', 'SEMESTER_MISMATCH', 'UNAVAILABLE_SLOT', 'AVOIDED_COURSE', 'CREDITS_UNKNOWN', 'PREREQUISITE_MISSING', 'DUPLICATE_COURSE', 'BELOW_MIN_CREDITS', 'SCHEDULE_UNKNOWN', 'SCHEDULE_UNPARSED', 'RULES_UNAVAILABLE', 'GRADE_MISMATCH', 'RECONCILIATION_MISMATCH', 'CATALOG_STALE', 'IN_PROGRESS_COURSE', 'CREDIT_LIMIT_SOURCE', 'CATALOG_SCOPE', 'MANUAL_CONFIRMATION']),
   "severity": zod.enum(['info', 'warning', 'blocking']).describe('blocking means the plan cannot be confirmed. The set of blocking codes is defined server-side; the client must not infer it from the code name.'),
@@ -621,6 +622,7 @@ export const ListCoursePlansResponse = zod.object({
   "locked": zod.boolean(),
   "syllabusUrl": zod.string()
 })),
+  "explanation": zod.array(zod.string()).optional().describe('Reasons for the plan\'s strategy, credit target, and schedule based on the verified selection.'),
   "warnings": zod.array(zod.object({
   "code": zod.enum(['SCHEDULE_CONFLICT', 'ABOVE_MAX_CREDITS', 'ALREADY_COMPLETED', 'OFFERING_NOT_FOUND', 'SEMESTER_MISMATCH', 'UNAVAILABLE_SLOT', 'AVOIDED_COURSE', 'CREDITS_UNKNOWN', 'PREREQUISITE_MISSING', 'DUPLICATE_COURSE', 'BELOW_MIN_CREDITS', 'SCHEDULE_UNKNOWN', 'SCHEDULE_UNPARSED', 'RULES_UNAVAILABLE', 'GRADE_MISMATCH', 'RECONCILIATION_MISMATCH', 'CATALOG_STALE', 'IN_PROGRESS_COURSE', 'CREDIT_LIMIT_SOURCE', 'CATALOG_SCOPE', 'MANUAL_CONFIRMATION']),
   "severity": zod.enum(['info', 'warning', 'blocking']).describe('blocking means the plan cannot be confirmed. The set of blocking codes is defined server-side; the client must not infer it from the code name.'),
@@ -684,6 +686,7 @@ export const GetCoursePlanResponse = zod.object({
   "locked": zod.boolean(),
   "syllabusUrl": zod.string()
 })),
+  "explanation": zod.array(zod.string()).optional().describe('Reasons for the plan\'s strategy, credit target, and schedule based on the verified selection.'),
   "warnings": zod.array(zod.object({
   "code": zod.enum(['SCHEDULE_CONFLICT', 'ABOVE_MAX_CREDITS', 'ALREADY_COMPLETED', 'OFFERING_NOT_FOUND', 'SEMESTER_MISMATCH', 'UNAVAILABLE_SLOT', 'AVOIDED_COURSE', 'CREDITS_UNKNOWN', 'PREREQUISITE_MISSING', 'DUPLICATE_COURSE', 'BELOW_MIN_CREDITS', 'SCHEDULE_UNKNOWN', 'SCHEDULE_UNPARSED', 'RULES_UNAVAILABLE', 'GRADE_MISMATCH', 'RECONCILIATION_MISMATCH', 'CATALOG_STALE', 'IN_PROGRESS_COURSE', 'CREDIT_LIMIT_SOURCE', 'CATALOG_SCOPE', 'MANUAL_CONFIRMATION']),
   "severity": zod.enum(['info', 'warning', 'blocking']).describe('blocking means the plan cannot be confirmed. The set of blocking codes is defined server-side; the client must not infer it from the code name.'),
@@ -764,6 +767,7 @@ export const ModifyCoursePlanResponse = zod.object({
   "locked": zod.boolean(),
   "syllabusUrl": zod.string()
 })),
+  "explanation": zod.array(zod.string()).optional().describe('Reasons for the plan\'s strategy, credit target, and schedule based on the verified selection.'),
   "warnings": zod.array(zod.object({
   "code": zod.enum(['SCHEDULE_CONFLICT', 'ABOVE_MAX_CREDITS', 'ALREADY_COMPLETED', 'OFFERING_NOT_FOUND', 'SEMESTER_MISMATCH', 'UNAVAILABLE_SLOT', 'AVOIDED_COURSE', 'CREDITS_UNKNOWN', 'PREREQUISITE_MISSING', 'DUPLICATE_COURSE', 'BELOW_MIN_CREDITS', 'SCHEDULE_UNKNOWN', 'SCHEDULE_UNPARSED', 'RULES_UNAVAILABLE', 'GRADE_MISMATCH', 'RECONCILIATION_MISMATCH', 'CATALOG_STALE', 'IN_PROGRESS_COURSE', 'CREDIT_LIMIT_SOURCE', 'CATALOG_SCOPE', 'MANUAL_CONFIRMATION']),
   "severity": zod.enum(['info', 'warning', 'blocking']).describe('blocking means the plan cannot be confirmed. The set of blocking codes is defined server-side; the client must not infer it from the code name.'),
@@ -904,6 +908,7 @@ export const ConfirmCoursePlanResponse = zod.object({
   "locked": zod.boolean(),
   "syllabusUrl": zod.string()
 })),
+  "explanation": zod.array(zod.string()).optional().describe('Reasons for the plan\'s strategy, credit target, and schedule based on the verified selection.'),
   "warnings": zod.array(zod.object({
   "code": zod.enum(['SCHEDULE_CONFLICT', 'ABOVE_MAX_CREDITS', 'ALREADY_COMPLETED', 'OFFERING_NOT_FOUND', 'SEMESTER_MISMATCH', 'UNAVAILABLE_SLOT', 'AVOIDED_COURSE', 'CREDITS_UNKNOWN', 'PREREQUISITE_MISSING', 'DUPLICATE_COURSE', 'BELOW_MIN_CREDITS', 'SCHEDULE_UNKNOWN', 'SCHEDULE_UNPARSED', 'RULES_UNAVAILABLE', 'GRADE_MISMATCH', 'RECONCILIATION_MISMATCH', 'CATALOG_STALE', 'IN_PROGRESS_COURSE', 'CREDIT_LIMIT_SOURCE', 'CATALOG_SCOPE', 'MANUAL_CONFIRMATION']),
   "severity": zod.enum(['info', 'warning', 'blocking']).describe('blocking means the plan cannot be confirmed. The set of blocking codes is defined server-side; the client must not infer it from the code name.'),

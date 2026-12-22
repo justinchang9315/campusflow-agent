@@ -1398,6 +1398,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PlannedCourse"
+        explanation:
+          type: array
+          items: { type: string }
+          description: Reasons for the plan's strategy, credit target, and schedule based on the verified selection.
         warnings:
           type: array
           items:

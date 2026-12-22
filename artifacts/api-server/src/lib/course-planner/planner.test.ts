@@ -207,6 +207,47 @@ test("Plan A 會把報表點名的必修未修排進去", () => {
   assert.ok(target, "必修未修的課應該出現在 Plan A");
   assert.ok(target.requirementTags.includes("UNTAKEN_REQUIRED"));
   assert.match(target.reason, /必修未修/);
+  assert.match(target.reason, /排序入選/);
+  assert.ok(planA.explanation?.some((reason) => reason.includes("畢業缺口")));
+  assert.ok(planA.explanation?.some((reason) => reason.includes(target.courseName)));
+  assert.ok(planA.explanation?.some((reason) => reason.includes("時間代碼")));
+});
+
+test("課表理由會區分集中時段、學分目標與手動新增的課程", () => {
+  const student = profile();
+  const { result, semester, prefs } = plan(
+    [
+      offering({ courseCode: "TST101", scheduleCodes: ["102"], credits: 3 }),
+      offering({ courseCode: "TST102", scheduleCodes: ["103"], credits: 3 }),
+      offering({ courseCode: "TST103", scheduleCodes: ["202"], credits: 3 }),
+    ],
+    student,
+    { desiredCredits: 6 },
+  );
+  const original = result.plans[0]!;
+  assert.equal(original.totalCredits, 6);
+  assert.match(original.courses[1]!.reason, /集中上課/);
+  assert.ok(original.explanation?.some((reason) => reason.includes("每週 1 天")));
+  const modified = revalidateSelection({
+    workspaceId: original.workspaceId,
+    planId: original.planId,
+    version: 2,
+    label: original.label,
+    strategy: original.strategy,
+    previousPlan: original,
+    selection: [
+      { offeringId: original.courses[0]!.offeringId, locked: false },
+      { offeringId: `${semester}:TST103:A`, locked: false },
+    ],
+    profile: student,
+    summary: summaryOf(student),
+    preferences: prefs,
+  });
+  assert.match(modified.courses[0]!.reason, /保留/);
+  assert.equal(modified.courses[1]!.courseCode, "TST103");
+  assert.match(modified.courses[1]!.reason, /手動加入/);
+  assert.ok(modified.explanation?.some((reason) => reason.includes("每週 2 天")));
+  assert.ok(modified.explanation?.every((reason) => !reason.includes("每週 1 天")));
 });
 
 test("學生指定的課一定會進方案，即使畢業急迫性比它高的課排滿了額度", () => {

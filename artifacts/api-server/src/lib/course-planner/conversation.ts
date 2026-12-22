@@ -53,8 +53,9 @@ export type PlanSummary = {
   totalCredits: number;
   courseCount: number;
   passed: boolean;
+  explanation?: string[];
   /** 最多列前幾門，給對話裡的摘要用。 */
-  highlights: Array<{ courseCode: string; courseName: string; credits: number | null }>;
+  highlights: Array<{ courseCode: string; courseName: string; credits: number | null; reason?: string }>;
 };
 
 export type PlanningSnapshot = {
@@ -154,12 +155,14 @@ export function buildPlanningSnapshot(
         totalCredits: entry.plan.totalCredits,
         courseCount: entry.plan.courses.length,
         passed: entry.plan.validation.passed,
+        explanation: entry.plan.explanation,
         highlights: entry.plan.courses
           .slice(0, MAX_HIGHLIGHTS)
           .map((course) => ({
             courseCode: course.courseCode,
             courseName: course.courseName,
             credits: course.credits,
+            reason: course.reason,
           })),
       })),
   };
@@ -349,15 +352,19 @@ export function renderPlanningReply(snapshot: PlanningSnapshot): PlanningReply {
       `**${plan.label}** — ${plan.totalCredits} 學分、${plan.courseCount} 門` +
         (plan.passed ? "" : "（有必須先解決的問題，還不能確認）"),
     );
+    lines.push("");
+    if (plan.explanation?.length) {
+      lines.push(...plan.explanation.map((reason) => `- ${reason}`), "");
+    }
     for (const course of plan.highlights) {
       lines.push(
-        `  · ${course.courseName}（${course.courseCode}，${course.credits ?? "學分未知"}${
+        `- ${course.courseName}（${course.courseCode}，${course.credits ?? "學分未知"}${
           course.credits === null ? "" : " 學分"
-        }）`,
+        }）${course.reason ? `。${course.reason}` : ""}`,
       );
     }
     if (plan.courseCount > plan.highlights.length) {
-      lines.push(`  · …另外 ${plan.courseCount - plan.highlights.length} 門`);
+      lines.push(`- 另外 ${plan.courseCount - plan.highlights.length} 門可在週課表查看完整理由。`);
     }
     lines.push("");
   }

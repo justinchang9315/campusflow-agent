@@ -142,6 +142,19 @@ export function resolveCreditTarget(
   }
 }
 
+function resolveStrategyCreditTarget(
+  base: { value: number; reason: string },
+  limit: CreditLimit | null,
+  strategy: PlanStrategy,
+): { value: number; reason: string } {
+  if (strategy !== "lighter-load") return base;
+  const value = Math.min(base.value, limit?.minCredits ?? base.value);
+  return {
+    value,
+    reason: `依你設定的 ${base.value} 學分目標與目前學分限制，這份較低負荷方案以 ${value} 學分為目標。`,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // 策略
 // ---------------------------------------------------------------------------
@@ -214,6 +227,7 @@ function strategyScore(
 type Selected = {
   selection: PlanSelection[];
   credits: number;
+  reasons: Map<string, string>;
 };
 
 /**
@@ -242,6 +256,7 @@ function pickCourses(
   careerQuotaCredits = 0,
 ): Selected {
   const selection: PlanSelection[] = [];
+  const reasons = new Map<string, string>();
   const usedCodes = new Set<string>();
   const usedSlots = new Set<string>();
   const dayCount = new Map<number, number>();
@@ -262,8 +277,9 @@ function pickCourses(
     return true;
   };
 
-  const take = (candidate: CandidateCourse, locked: boolean) => {
+  const take = (candidate: CandidateCourse, locked: boolean, reason: string) => {
     selection.push({ offeringId: candidate.offeringId, locked });
+    reasons.set(candidate.offeringId, reason);
     usedCodes.add(candidate.courseCode.toUpperCase());
     for (const code of candidate.scheduleCodes) {
       const slot = code.trim();
@@ -280,7 +296,7 @@ function pickCourses(
   for (const candidate of candidates) {
     if (!lockedIds.has(candidate.offeringId)) continue;
     if (!canTake(candidate)) continue;
-    take(candidate, true);
+    take(candidate, true, "你鎖定了這個班別，系統優先保留。");
   }
 
   // 學生指定必選的課號，同樣不受目標學分限制。同一門課有多個班別時
@@ -289,7 +305,7 @@ function pickCourses(
     if (lockedIds.has(candidate.offeringId)) continue;
     if (!candidate.requirementTags.includes("STUDENT_PREFERRED")) continue;
     if (!canTake(candidate)) continue;
-    take(candidate, false);
+    take(candidate, false, "依你的必選清單優先安排可用班別。");
   }
 
   // 發展方向的保留額度（只有 Plan B 會傳非 0 的值）。
@@ -314,7 +330,7 @@ function pickCourses(
     for (const candidate of careerCandidates) {
       if (credits >= careerQuotaCredits) break;
       if (!canTake(candidate)) continue;
-      take(candidate, false);
+      take(candidate, false, "在發展方向優先安排的階段入選。");
     }
   }
 
@@ -351,12 +367,18 @@ function pickCourses(
     }
 
     if (!best) break;
-    take(best, false);
+    const sameDay = best.meetings.some((meeting) => dayCount.has(meeting.weekday));
+    take(
+      best,
+      false,
+      "依目前的修課需求及偏好排序入選。" +
+        (sameDay ? "與當時已安排的課有共同上課日，因此獲得集中上課的小幅加分。" : ""),
+    );
     const index = rest.indexOf(best);
     if (index >= 0) rest.splice(index, 1);
   }
 
-  return { selection, credits };
+  return { selection, credits, reasons };
 }
 
 // ---------------------------------------------------------------------------
@@ -433,10 +455,11 @@ export function generateCoursePlans(
   const seenSignatures = new Set<string>();
 
   for (const definition of PLAN_DEFINITIONS) {
-    const target =
-      definition.strategy === "lighter-load"
-        ? Math.min(creditTarget.value, creditLimit?.minCredits ?? creditTarget.value)
-        : creditTarget.value;
+    const strategyTarget = resolveStrategyCreditTarget(creditTarget, creditLimit, definition.strategy);
+    const target = strategyTarget.value;
+    const careerQuotaCredits = definition.strategy === "career-balanced" && hasCareerDirection
+      ? Math.round(target * CAREER_QUOTA_RATIO)
+      : 0;
 
     const picked = pickCourses(
       candidateResult.candidates,
@@ -444,9 +467,7 @@ export function generateCoursePlans(
       target,
       maxCredits,
       lockedIds,
-      definition.strategy === "career-balanced" && hasCareerDirection
-        ? Math.round(target * CAREER_QUOTA_RATIO)
-        : 0,
+      careerQuotaCredits,
     );
 
     if (picked.selection.length === 0) continue;
@@ -468,6 +489,11 @@ export function generateCoursePlans(
       strategy: definition.strategy,
       selection: picked.selection,
       context,
+      creditTarget: strategyTarget,
+      generation: {
+        careerQuotaCredits,
+        selectionReasons: picked.reasons,
+      },
       now,
     });
 
@@ -520,10 +546,12 @@ export function revalidateSelection(input: {
   profile: StudentAcademicProfile;
   summary: CreditSummary;
   preferences: PlanningPreferences;
+  previousPlan?: CoursePlan;
   now?: number;
 }): CoursePlan {
   const now = input.now ?? Date.now();
   const semester = input.preferences.targetSemester;
+  const creditLimit = findCreditLimit(input.preferences.currentGrade);
   const offerings = listOfferings(semester);
   const scope = ruleScope(DEPARTMENT_CODE, semester);
   const rulesAvailable = hasPrerequisiteData(scope);
@@ -554,6 +582,12 @@ export function revalidateSelection(input: {
     label: input.label,
     strategy: input.strategy,
     selection: input.selection,
+    previousPlan: input.previousPlan,
+    creditTarget: resolveStrategyCreditTarget(
+      resolveCreditTarget(input.preferences, creditLimit),
+      creditLimit,
+      input.strategy,
+    ),
     context: {
       targetSemester: semester,
       profile: input.profile,
@@ -561,7 +595,7 @@ export function revalidateSelection(input: {
       preferences: input.preferences,
       prerequisites: { rulesAvailable, checks, scope },
       catalogStatus: getCatalogStatus(semester, now),
-      creditLimit: findCreditLimit(input.preferences.currentGrade),
+      creditLimit,
       candidatesById: new Map(
         candidateResult.candidates.map((candidate) => [
           candidate.offeringId,

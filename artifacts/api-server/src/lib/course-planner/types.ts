@@ -257,6 +257,8 @@ export type CoursePlan = {
    */
   totalCredits: number;
   courses: PlannedCourse[];
+  /** 這份方案的安排依據，隨方案保存與重新驗證。 */
+  explanation?: string[];
   warnings: PlanWarning[];
   /** 無法由現有資料判定的項目。空陣列不代表全部都確認過。 */
   missingData: string[];

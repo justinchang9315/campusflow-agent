@@ -20,6 +20,8 @@ export interface CoursePlan {
   strategy: PlanStrategy;
   totalCredits: number;
   courses: PlannedCourse[];
+  /** Reasons for the plan's strategy, credit target, and schedule based on the verified selection. */
+  explanation?: string[];
   warnings: PlanWarning[];
   /** What the planner could not determine. An empty array would not mean everything was verified, so it is never empty in practice. */
   missingData: string[];

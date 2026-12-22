@@ -409,6 +409,7 @@ router.post("/agent-workspaces/:id/plans/:planId/modify", (req, res) => {
     version: planVersion,
     label: body.data.label ?? existing.plan.label,
     strategy: body.data.strategy ?? existing.plan.strategy,
+    previousPlan: existing.plan,
     selection: body.data.selection.map((entry) => ({
       offeringId: entry.offeringId,
       locked: entry.locked ?? false,

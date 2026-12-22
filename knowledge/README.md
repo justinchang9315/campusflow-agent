@@ -26,6 +26,31 @@ effectiveYear: "請填適用年度或學期"
 - `source` 會顯示在回答的引用來源，請填真實網址
 - `effectiveYear` 讓 Agent 能講出「本條適用 114 學年度」
 
+## 共同課程開課清單
+
+115-2 學期的共同課程文件依官方開課單位代碼命名。通識教學部涵蓋國文、經典選讀與通識各領域，國際語言文化中心涵蓋英語及其他語言課程。
+
+| 檔名 | 開課單位 |
+| --- | --- |
+| `course-offering-115-2-901.md` | 通識教學部 |
+| `course-offering-115-2-903.md` | 軍訓室（全民國防教育） |
+| `course-offering-115-2-904.md` | 體育室 |
+| `course-offering-115-2-906.md` | 國際語言文化中心 |
+| `course-offering-115-2-909.md` | 探索跨域 |
+
+2026-12-19 查詢 115-2 學期時，全球事務處（907）、磨課師（908）、大專院校人工智慧學程聯盟（910）、永續發展暨社會責任中心（911）、半導體研究中心（912）及創新創業中心（913）均回傳無課程資料，後續開課異動可重新查詢。
+
+在專案根目錄更新共同課程（PowerShell）。
+
+```powershell
+foreach ($department in @('901', '903', '904', '906', '909')) {
+    pnpm import:yzu-courses -- --semester 115-2 --department-code $department --markdown-only --delay-ms 1000
+    if ($LASTEXITCODE -ne 0) { throw "課程更新失敗，開課單位 $department" }
+}
+```
+
+開課清單依公開訪客查詢與課綱提供當期班別、學分、授課教師、時間代碼與選課限制等資訊。重新建立 RAG 後即可用於校務及課程問答。課表規劃器的結構化資料目錄目前仍以 `course-catalog/115-2.json` 的電機乙組資料為準。
+
 ## 改完內容後
 
 ```powershell

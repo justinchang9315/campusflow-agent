@@ -18,7 +18,7 @@
  */
 import { findOffering } from "../course-catalog/repository";
 import type { CatalogStatus } from "../course-catalog/types";
-import { detectScheduleConflicts } from "../course-catalog/time-code";
+import { detectScheduleConflicts, parseScheduleCode, WEEKDAY_LABELS } from "../course-catalog/time-code";
 import type { PrerequisiteCheck } from "../student-records/calculate";
 import type { CreditSummary, StudentAcademicProfile } from "../student-records/types";
 import {
@@ -103,6 +103,12 @@ export type AssembleInput = {
   strategy: PlanStrategy;
   selection: readonly PlanSelection[];
   context: PlanningContext;
+  creditTarget?: { value: number; reason: string };
+  generation?: {
+    careerQuotaCredits: number;
+    selectionReasons: ReadonlyMap<string, string>;
+  };
+  previousPlan?: CoursePlan;
   now?: number;
 };
 
@@ -112,6 +118,87 @@ function note(acc: WarningAccumulator, code: PlanWarningCode, ...codes: string[]
   const existing = acc.get(code) ?? new Set<string>();
   for (const value of codes) existing.add(value);
   acc.set(code, existing);
+}
+
+function explainPlan(
+  input: AssembleInput,
+  courses: PlannedCourse[],
+  totalCredits: number,
+  warnings: PlanWarning[],
+): string[] {
+  const { generation, creditTarget } = input;
+  const explanation: string[] = [];
+  if (generation) {
+    const strategyReasons: Record<PlanStrategy, string> = {
+      "graduation-first": "以畢業缺口為主要排序依據，優先考量尚未修完的必修、重修及需要補足的類別學分。",
+      "career-balanced": "考量畢業缺口，同時提高符合所選發展方向及學程要求的課程優先度。",
+      "lighter-load": "以較低的學分目標減輕本學期負荷，沿用畢業需求的優先順序。",
+    };
+    explanation.push(strategyReasons[input.strategy]);
+  } else {
+    explanation.push(`這份課表目前由 ${courses.length} 門已選課程組成，已依最新規劃條件重新驗證。`);
+  }
+  if (creditTarget) explanation.push(creditTarget.reason);
+  if (courses.some((course) => course.credits === null)) {
+    explanation.push(`目前已知學分合計 ${totalCredits} 學分，仍有課程的學分待確認。`);
+  } else if (creditTarget) {
+    const difference = totalCredits - creditTarget.value;
+    if (difference === 0) {
+      explanation.push(`目前共 ${totalCredits} 學分，達到這份方案的目標。`);
+    } else if (difference > 0) {
+      explanation.push(`目前共 ${totalCredits} 學分，比目標多 ${difference} 學分。`);
+    } else {
+      const nextStep = generation
+        ? "在目前目錄、選課條件與既有安排下，已沒有能繼續加入的班別。"
+        : "可依候選課程與警告繼續調整。";
+      explanation.push(`目前共 ${totalCredits} 學分，距離目標還差 ${-difference} 學分。${nextStep}`);
+    }
+  } else {
+    explanation.push(`目前共 ${totalCredits} 學分。`);
+  }
+  if (generation && generation.careerQuotaCredits > 0) {
+    explanation.push(`發展方向階段以累計 ${generation.careerQuotaCredits} 學分為安排門檻，實際入選仍取決於可用班別及已安排的課程。`);
+  }
+
+  const explainCourses = (tags: PlannedCourse["requirementTags"], label: string) => {
+    const matched = courses.filter((course) =>
+      tags.some((tag) => course.requirementTags.includes(tag)),
+    );
+    if (matched.length > 0) {
+      const names = matched.slice(0, 3).map((course) => course.courseName).join("、");
+      explanation.push(`${label}有 ${matched.length} 門，包括${names}${matched.length > 3 ? "等課程" : ""}。`);
+    }
+  };
+  explainCourses(["UNTAKEN_REQUIRED", "AUDIT_FINDING", "RETAKE_FAILED"], "修課紀錄中待補的課程");
+  explainCourses(["CATEGORY_GAP"], "對應學分類別缺口的課程");
+  explainCourses(["PROGRAM_REQUIRED", "CAREER_MATCH"], "符合發展方向或學程的課程");
+  explainCourses(["STUDENT_PREFERRED"], "你指定必選的課程");
+
+  const days = new Set<number>();
+  for (const course of courses) {
+    for (const code of course.scheduleCodes) {
+      const slot = parseScheduleCode(code);
+      if (slot) days.add(slot.weekday);
+    }
+  }
+  if (days.size > 0) {
+    const labels = [...days].sort((a, b) => a - b).map((day) => WEEKDAY_LABELS[day]);
+    explanation.push(`依已知時間代碼，目前安排在每週 ${days.size} 天（${labels.join("、")}）。`);
+  }
+  if (generation) explanation.push("排課時會避開你設定的不可上課時段與已選課程的衝堂，並對已有上課的星期給予小幅優先度。");
+  const hasConflict = warnings.some((warning) => warning.code === "SCHEDULE_CONFLICT" || warning.code === "UNAVAILABLE_SLOT");
+  if (hasConflict) {
+    explanation.push("目前仍有衝堂或不可上課時段的問題，請依警告調整。");
+  } else if (days.size > 0) {
+    explanation.push("已知的時間代碼通過衝堂及不可上課時段檢查。");
+  }
+  if (warnings.some((warning) => warning.code === "SCHEDULE_UNKNOWN" || warning.code === "SCHEDULE_UNPARSED")) {
+    explanation.push("部分課程的上課時間尚待確認，可能影響實際到校天數及衝堂結果。");
+  }
+  if (warnings.some((warning) => warning.code === "RECONCILIATION_MISMATCH")) {
+    explanation.push("修課紀錄與報表累計學分尚未核對一致，畢業缺口相關理由請先確認。");
+  }
+  return explanation;
 }
 
 const MESSAGES: Record<PlanWarningCode, string> = {
@@ -166,6 +253,7 @@ export function validateCoursePlan(input: AssembleInput): CoursePlan {
   );
 
   const courses: PlannedCourse[] = [];
+  const previousOfferingIds = new Set(input.previousPlan?.courses.map((course) => course.offeringId));
   const seenCourseCodes = new Map<string, string>();
 
   for (const entry of selection) {
@@ -258,6 +346,11 @@ export function validateCoursePlan(input: AssembleInput): CoursePlan {
       perCourse.push("RULES_UNAVAILABLE");
     }
 
+    const selectionReason = input.generation?.selectionReasons.get(offering.id)
+      ?? (input.previousPlan && previousOfferingIds.has(offering.id)
+        ? "本次調整保留了這個班別。"
+        : "由你手動加入或指定驗證。");
+    const academicReasons = candidate?.scoreReasons.join("") ?? "";
     courses.push({
       offeringId: offering.id,
       courseCode: offering.courseCode,
@@ -271,10 +364,7 @@ export function validateCoursePlan(input: AssembleInput): CoursePlan {
       meetings,
       scheduleUnknown,
       requirementTags: candidate?.requirementTags ?? [],
-      reason:
-        candidate && candidate.scoreReasons.length > 0
-          ? candidate.scoreReasons.join("")
-          : "由你手動加入，不是系統依畢業缺口推薦的。",
+      reason: selectionReason + academicReasons,
       warnings: perCourse,
       locked: entry.locked,
       syllabusUrl: offering.syllabusUrl,
@@ -376,6 +466,7 @@ export function validateCoursePlan(input: AssembleInput): CoursePlan {
     strategy: input.strategy,
     totalCredits,
     courses,
+    explanation: explainPlan(input, courses, totalCredits, warnings),
     warnings,
     missingData,
     sources: [

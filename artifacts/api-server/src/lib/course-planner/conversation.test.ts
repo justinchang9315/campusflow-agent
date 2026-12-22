@@ -68,8 +68,9 @@ const ALL_STAGES: PlanningSnapshot[] = [
         totalCredits: 21,
         courseCount: 7,
         passed: true,
+        explanation: ["以畢業缺口為主要排序依據。", "目前共 21 學分，達到這份方案的目標。"],
         highlights: [
-          { courseCode: "EEB211", courseName: "訊號與系統", credits: 3 },
+          { courseCode: "EEB211", courseName: "訊號與系統", credits: 3, reason: "報表的必修未修有列這門課。" },
         ],
       },
     ],
@@ -158,6 +159,8 @@ test("已排好時列出方案與學分，並附範圍限制", () => {
   assert.ok(reply.answer.includes("Plan A"));
   assert.ok(reply.answer.includes("21 學分"));
   assert.ok(reply.answer.includes("訊號與系統"));
+  assert.ok(reply.answer.includes("以畢業缺口為主要排序依據"));
+  assert.ok(reply.answer.includes("報表的必修未修有列這門課"));
   assert.equal(reply.visual.kind, "metrics");
   assert.equal(reply.visual.metrics?.[0]?.value, 21);
   assert.equal(reply.visual.actions?.[0]?.href, "/workspace/ws-1");
