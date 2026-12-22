@@ -25,11 +25,48 @@ type Cell = {
   conflicting: boolean;
 };
 
+type CourseBlock = {
+  course: PlannedCourse;
+  firstPeriod: number;
+  lastPeriod: number;
+  conflictingPeriods: number[];
+};
+
+// Group the existing timetable cells for display. Give overlapping blocks separate lanes.
+function buildDayLanes(cells: Map<string, Cell[]>, day: number, periods: number[]): CourseBlock[][] {
+  const byOffering = new Map<string, CourseBlock>();
+  const blocks: CourseBlock[] = [];
+
+  for (const period of periods) {
+    for (const { course, conflicting } of cells.get(`${day}-${period}`) ?? []) {
+      const previous = byOffering.get(course.offeringId);
+      if (previous?.lastPeriod === period) continue;
+      if (previous?.lastPeriod === period - 1) {
+        previous.lastPeriod = period;
+        if (conflicting) previous.conflictingPeriods.push(period);
+      } else {
+        const block = { course, firstPeriod: period, lastPeriod: period, conflictingPeriods: conflicting ? [period] : [] };
+        byOffering.set(course.offeringId, block);
+        blocks.push(block);
+      }
+    }
+  }
+
+  const lanes: CourseBlock[][] = [[]];
+  for (const block of blocks) {
+    const lane = lanes.find((entries) => (entries.at(-1)?.lastPeriod ?? -Infinity) < block.firstPeriod);
+    if (lane) lane.push(block);
+    else lanes.push([block]);
+  }
+  return lanes;
+}
+
 export type WeeklyTimetableProps = {
   courses: PlannedCourse[];
   /** 學生標記為不可上課的星期，整欄會上灰底。 */
   unavailableWeekdays?: number[];
   selectedCourseCode?: string | null;
+  selectedOfferingId?: string | null;
   onSelectCourse?: (course: PlannedCourse) => void;
 };
 
@@ -37,6 +74,7 @@ export function WeeklyTimetable({
   courses,
   unavailableWeekdays = [],
   selectedCourseCode,
+  selectedOfferingId,
   onSelectCourse,
 }: WeeklyTimetableProps) {
   const scheduled = courses.filter((course) => !course.scheduleUnknown);
@@ -78,25 +116,39 @@ export function WeeklyTimetable({
     { length: maxPeriod - minPeriod + 1 },
     (_, index) => minPeriod + index,
   );
+  const days = weekdays.map((day) => ({ day, lanes: buildDayLanes(cells, day, periods) }));
+  const laneCount = days.reduce((count, { lanes }) => count + lanes.length, 0);
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[32rem] border-separate border-spacing-1 text-xs">
+      <div className="cf-inner-inset flex flex-wrap items-center gap-x-3 gap-y-2 p-2.5 text-xs">
+        <span className="font-semibold">{courses.length} 門課</span>
+        <span className="flex items-center gap-1"><span aria-hidden="true" className="h-3 w-3 rounded border border-primary/35 bg-accent" />已安排</span>
+        <span className="flex items-center gap-1"><span aria-hidden="true" className="h-3 w-3 rounded border border-destructive bg-destructive/20" />衝堂</span>
+        <span className="flex items-center gap-1"><Icons.lock aria-hidden="true" className="h-3.5 w-3.5 text-accent-foreground" />已鎖定</span>
+        <span className="flex items-center gap-1"><span aria-hidden="true" className="h-3 w-3 rounded border bg-muted" />不排課日</span>
+      </div>
+      <div className="cf-table-scroll" role="region" aria-label="每週課表，可左右捲動" tabIndex={0}>
+        <table className="w-full table-fixed border-separate border-spacing-1 text-xs" style={{ minWidth: `${Math.max(32, 3 + laneCount * 5.25)}rem` }}>
+          <colgroup><col className="w-12" /></colgroup>
+          {days.map(({ day, lanes }) => <colgroup key={day} span={lanes.length} />)}
           <thead>
             <tr>
-              <th className="w-10" />
-              {weekdays.map((day) => (
+              <th scope="col" className="w-12 rounded-md bg-muted p-1">節次</th>
+              {days.map(({ day, lanes }) => (
                 <th
                   key={day}
+                  scope="colgroup"
+                  colSpan={lanes.length}
                   className={cn(
                     "rounded-md px-1 py-1 font-medium",
                     unavailableWeekdays.includes(day)
-                      ? "bg-muted text-muted-foreground line-through"
-                      : "text-muted-foreground",
+                      ? "bg-muted text-muted-foreground"
+                      : "bg-accent text-accent-foreground",
                   )}
                 >
-                  {WEEKDAY_LABELS[day - 1]}
+                  週{WEEKDAY_LABELS[day - 1]}
+                  {unavailableWeekdays.includes(day) && <span className="block">不排課</span>}
                 </th>
               ))}
             </tr>
@@ -104,58 +156,42 @@ export function WeeklyTimetable({
           <tbody>
             {periods.map((period) => (
               <tr key={period}>
-                <th className="w-10 pr-1 text-right align-top text-[11px] font-normal text-muted-foreground">
-                  {period}
+                <th scope="row" className="w-12 rounded-md bg-muted p-1 text-center text-xs font-medium text-muted-foreground">
+                  第 {period} 節
                 </th>
-                {weekdays.map((day) => {
-                  const list = cells.get(`${day}-${period}`) ?? [];
-                  const blocked = unavailableWeekdays.includes(day);
-
-                  if (list.length === 0) {
-                    return (
-                      <td
-                        key={day}
-                        className={cn(
-                          "h-9 rounded-md border border-dashed",
-                          blocked ? "bg-muted/60" : "bg-card",
-                        )}
-                      />
-                    );
+                {days.flatMap(({ day, lanes }) => lanes.map((lane, laneIndex) => {
+                  const key = `${day}-${laneIndex}`;
+                  const block = lane.find(({ firstPeriod, lastPeriod }) => firstPeriod <= period && period <= lastPeriod);
+                  if (!block) {
+                    return <td key={key} className={cn("h-10 rounded-md border border-dashed", unavailableWeekdays.includes(day) ? "bg-muted/60" : "bg-card")} />;
                   }
+                  if (block.firstPeriod !== period) return null;
 
+                  const { course, firstPeriod, lastPeriod, conflictingPeriods } = block;
+                  const active = selectedOfferingId ? selectedOfferingId === course.offeringId : selectedCourseCode === course.courseCode;
+                  const periodLabel = firstPeriod === lastPeriod ? `第 ${firstPeriod} 節` : `第 ${firstPeriod}–${lastPeriod} 節`;
                   return (
-                    <td key={day} className="h-9 align-top">
-                      <div className="flex h-full flex-col gap-0.5">
-                        {list.map((cell) => {
-                          const active =
-                            selectedCourseCode === cell.course.courseCode;
-                          return (
-                            <button
-                              key={`${cell.course.offeringId}-${period}`}
-                              type="button"
-                              onClick={() => onSelectCourse?.(cell.course)}
-                              title={`${cell.course.courseCode} ${cell.course.courseName}`}
-                              className={cn(
-                                "flex-1 overflow-hidden rounded-md border px-1 py-0.5 text-left leading-tight transition",
-                                cell.conflicting
-                                  ? "border-destructive bg-destructive/15 text-destructive"
-                                  : "border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-200",
-                                active && "ring-2 ring-primary ring-offset-1",
-                              )}
-                            >
-                              <span className="block truncate font-medium">
-                                {cell.course.courseName}
-                              </span>
-                              {cell.course.locked ? (
-                                <Icons.lock className="mt-0.5 inline h-2.5 w-2.5" />
-                              ) : null}
-                            </button>
-                          );
-                        })}
-                      </div>
+                    <td key={key} rowSpan={lastPeriod - firstPeriod + 1} className={cn(
+                      "relative h-10 rounded-md border align-top",
+                      conflictingPeriods.length > 0 ? "border-destructive bg-destructive/10 text-destructive" : "border-primary/35 bg-accent text-accent-foreground",
+                      active && "ring-2 ring-primary",
+                    )}>
+                      <button
+                        type="button"
+                        onClick={() => onSelectCourse?.(course)}
+                        title={`${course.courseCode} ${course.courseName}`}
+                        aria-pressed={active}
+                        disabled={!onSelectCourse}
+                        className="block w-full rounded-md px-1.5 py-1.5 text-start leading-snug enabled:after:absolute enabled:after:inset-0"
+                      >
+                        <span className="block font-semibold [overflow-wrap:anywhere]">{course.courseName}</span>
+                        <span className="mt-0.5 block text-[10px]">{periodLabel}</span>
+                        {course.locked && <span className="mt-0.5 flex items-center gap-1 text-[10px]"><Icons.lock aria-hidden="true" className="h-3 w-3 shrink-0" />已鎖定</span>}
+                        {conflictingPeriods.length > 0 && <span className="mt-0.5 block text-[10px]">第 {conflictingPeriods.join("、")} 節衝堂</span>}
+                      </button>
                     </td>
                   );
-                })}
+                }))}
               </tr>
             ))}
           </tbody>
@@ -165,7 +201,7 @@ export function WeeklyTimetable({
       <p className="text-[11px] text-muted-foreground">
         左欄是節次，不是鐘點時間 ——
         官方作息時間表尚未確認，所以這裡不換算成幾點幾分。
-        紅色表示同一節有兩門課（衝堂）。
+        紅色標示有衝堂的課程，區塊內列出重疊節次。
       </p>
 
       {unscheduled.length > 0 ? (
@@ -180,6 +216,7 @@ export function WeeklyTimetable({
                 <button
                   type="button"
                   className="text-left underline-offset-2 hover:underline"
+                  disabled={!onSelectCourse}
                   onClick={() => onSelectCourse?.(course)}
                 >
                   {course.courseCode} {course.courseName}

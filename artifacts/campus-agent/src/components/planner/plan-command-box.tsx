@@ -20,7 +20,7 @@
  *   4. **模型跟對話頁共用同一個選擇。** 同一位同學在兩個頁面不該面對兩套
  *      「現在用哪個模型」。這裡只顯示用了哪一家，要換在對話頁換。
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useInterpretPlanEdit } from "@workspace/api-client-react";
 import type { CoursePlan, PlanEditCourseRef } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -46,18 +46,21 @@ type Result = {
   removed: PlanEditCourseRef[];
   /** 這一次修改之前的 selection，給復原用。 */
   previous: PlannerSelection[] | null;
+  applied: PlannerSelection[] | null;
 };
 
 export function PlanCommandBox({
   workspaceId,
   plan,
   busy,
+  onPendingChange,
   onApply,
   className,
 }: {
   workspaceId: string;
   plan: CoursePlan;
   busy: boolean;
+  onPendingChange: (pending: boolean) => void;
   /** 套用一份 selection；回傳的 Promise 在伺服器回應後 resolve。 */
   onApply: (selection: PlannerSelection[]) => Promise<void>;
   className?: string;
@@ -67,13 +70,23 @@ export function PlanCommandBox({
   const [input, setInput] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [working, setWorking] = useState(false);
+  const inFlight = useRef(false);
 
-  const pending = interpret.isPending || busy;
+  const pending = working || busy;
   const selected = modelPicker.selected;
+  const canUndo = result?.previous && result.applied && result.applied.length === plan.courses.length &&
+    result.applied.every((entry) => plan.courses.some((course) => course.offeringId === entry.offeringId && course.locked === entry.locked));
 
-  const submit = () => {
+  const setCommandPending = (value: boolean) => {
+    inFlight.current = value;
+    setWorking(value);
+    onPendingChange(value);
+  };
+
+  const submit = async () => {
     const message = input.trim();
-    if (!message || pending) return;
+    if (!message || pending || inFlight.current) return;
 
     const previous: PlannerSelection[] = plan.courses.map((course) => ({
       offeringId: course.offeringId,
@@ -81,70 +94,60 @@ export function PlanCommandBox({
     }));
 
     setError(null);
-    interpret.mutate(
-      {
+    setResult(null);
+    setCommandPending(true);
+    try {
+      const data = await interpret.mutateAsync({
         id: workspaceId,
         planId: plan.planId,
         data: { message, modelProvider: modelPicker.provider },
-      },
-      {
-        onSuccess: async (data) => {
-          setInput("");
-          const base: Result = {
-            note: data.note,
-            understood: data.understood,
-            changed: data.changed,
-            added: data.added,
-            removed: data.removed,
-            previous: null,
-          };
-
-          if (!data.changed) {
-            setResult(base);
-            return;
-          }
-
-          try {
-            await onApply(
-              data.selection.map((entry) => ({
-                offeringId: entry.offeringId,
-                locked: entry.locked,
-              })),
-            );
-            setResult({ ...base, previous });
-          } catch {
-            // 套用失敗的原因（409／404）由 useCoursePlanner 的錯誤列說明，
-            // 這裡只負責不要留下一則「已經改好了」的假訊息。
-            setResult(null);
-          }
-        },
-        onError: (err) => {
-          setResult(null);
-          setError(
-            serverMessage(
-              err,
-              "指令沒有送出去。請確認 API 伺服器還在運行，或直接在上面的週課表點選修改。",
-            ),
-          );
-        },
-      },
-    );
+      });
+      const applied = data.changed ? data.selection.map(({ offeringId, locked }) => ({ offeringId, locked })) : null;
+      if (applied) {
+        try {
+          await onApply(applied);
+        } catch {
+          // The workspace shows the validation or version error.
+          return;
+        }
+      }
+      setInput("");
+      setResult({
+        note: data.note,
+        understood: data.understood,
+        changed: data.changed,
+        added: data.added,
+        removed: data.removed,
+        previous: applied ? previous : null,
+        applied,
+      });
+    } catch (err) {
+      setError(serverMessage(err, "指令沒有送出去。請確認 API 伺服器還在運行，或直接在上面的週課表點選修改。"));
+    } finally {
+      setCommandPending(false);
+    }
   };
 
-  const undo = () => {
+  const undo = async () => {
     const previous = result?.previous;
-    if (!previous || pending) return;
-    void onApply(previous)
-      .then(() => setResult(null))
-      .catch(() => undefined);
+    if (!previous || !canUndo || pending || inFlight.current) return;
+    setCommandPending(true);
+    try {
+      await onApply(previous);
+      setResult(null);
+    } catch {
+      // The workspace reports the error and keeps the current plan visible.
+    } finally {
+      setCommandPending(false);
+    }
   };
 
   return (
-    <div className={cn("rounded-lg border bg-card p-3", className)}>
+    <div className={cn("cf-inner-card p-4", className)}>
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-1">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <h2 className="cf-inner-section-title">
           用一句話改課表
-        </p>
+        </h2>
         {selected ? (
           <span className="text-[11px] text-muted-foreground">
             解讀指令：{selected.label}
@@ -153,26 +156,27 @@ export function PlanCommandBox({
         ) : null}
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <input
           type="text"
           value={input}
           maxLength={400}
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.nativeEvent.isComposing) submit();
+            if (event.key === "Enter" && !event.nativeEvent.isComposing && event.keyCode !== 229) void submit();
           }}
           placeholder="例如：把星期五的課移掉"
-          className="min-w-0 flex-1 rounded-md border bg-background px-2.5 py-1.5 text-xs outline-none focus:ring-1 focus:ring-ring"
+          className="cf-inner-input min-w-0 flex-1 px-3 text-sm"
           disabled={pending}
           aria-label="用一句話修改這份課表"
         />
-        <Button size="sm" onClick={submit} disabled={pending || !input.trim()}>
-          {interpret.isPending ? (
+        <Button className="cf-inner-cta" onClick={() => void submit()} disabled={pending || !input.trim()}>
+          {working ? (
             <Icons.activity className="h-3.5 w-3.5 animate-pulse" />
           ) : (
             <Icons.send className="h-3.5 w-3.5" />
           )}
+          {working ? "處理中…" : "修改草稿"}
         </Button>
       </div>
 
@@ -214,8 +218,9 @@ export function PlanCommandBox({
                 variant="ghost"
                 size="sm"
                 className="h-6 px-2 text-[11px]"
-                onClick={undo}
-                disabled={pending}
+                onClick={() => void undo()}
+                disabled={pending || !canUndo}
+                title={canUndo ? undefined : "課表已有其他變更，無法復原這次指令"}
               >
                 <Icons.refresh className="mr-1 h-3 w-3" />
                 復原
@@ -226,6 +231,13 @@ export function PlanCommandBox({
           {result.note ? (
             <p className="mt-1 whitespace-pre-line text-muted-foreground">{result.note}</p>
           ) : null}
+
+          {result.changed && (result.added.length > 0 || result.removed.length > 0) && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {result.added.length > 0 && <span className="rounded-full bg-card px-2 py-1">新增 {result.added.length} 門</span>}
+              {result.removed.length > 0 && <span className="rounded-full bg-card px-2 py-1">移除 {result.removed.length} 門</span>}
+            </div>
+          )}
 
           {result.changed ? (
             <p className="mt-1 text-muted-foreground">

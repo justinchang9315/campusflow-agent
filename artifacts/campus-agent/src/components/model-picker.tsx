@@ -105,9 +105,9 @@ export function ModelPickerBar({
   const unavailable = providers.filter((item) => !item.available);
 
   return (
-    <div className="mb-2 space-y-1">
+    <div className="cf-model-picker mb-2 space-y-1">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] text-muted-foreground">回答用的模型</span>
+        <span className="text-xs font-semibold">回答用的模型</span>
 
         {providers.map((item) => {
           const active = provider ? provider === item.provider : item.isDefault;
@@ -115,12 +115,13 @@ export function ModelPickerBar({
             <button
               key={item.provider}
               type="button"
+              aria-pressed={active}
               disabled={disabled || !item.available}
               // 點目前的預設 = 回到「跟隨伺服器預設」，不必另外做一顆重設按鈕
               onClick={() => setProvider(item.isDefault && active ? null : item.provider)}
               title={item.available ? item.privacyNote : (item.unavailableReason ?? "")}
               className={cn(
-                "rounded-full border bg-card px-2.5 py-1 text-[11px] text-muted-foreground transition-colors",
+                "cf-inner-chip rounded-full border bg-card px-2.5 py-1 text-xs text-muted-foreground transition-colors",
                 item.available && "hover:border-primary/40 hover:text-foreground",
                 active && "border-primary bg-primary/5 text-primary",
                 !item.available && "cursor-not-allowed opacity-45",

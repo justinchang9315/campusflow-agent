@@ -43,6 +43,30 @@ const SEVERITY_STYLE: Record<
   },
 };
 
+export function PlanWarningSummary({ warnings }: { warnings: PlanWarning[] }) {
+  const important = warnings.filter(({ severity }) => severity !== "info");
+  if (important.length === 0) return null;
+
+  const blocking = important.filter(({ severity }) => severity === "blocking");
+  const preview = (blocking.length > 0 ? blocking : important)[0]!;
+  const attentionCount = important.length - blocking.length;
+
+  return (
+    <details className={cn("rounded-xl border px-3 py-2.5", SEVERITY_STYLE[preview.severity].box)}>
+      <summary className="cursor-pointer text-sm font-semibold">
+        方案警告（{important.length} 項）
+        <span className="ms-2 text-xs font-normal">
+          {blocking.length > 0 && `${blocking.length} 項必須解決`}
+          {blocking.length > 0 && attentionCount > 0 && " · "}
+          {attentionCount > 0 && `${attentionCount} 項請注意`}
+        </span>
+        <span className="mt-1.5 block text-xs font-normal">{preview.message}</span>
+      </summary>
+      <PlanWarningList warnings={important} className="mt-3" />
+    </details>
+  );
+}
+
 export function PlanWarningList({
   warnings,
   className,
@@ -51,15 +75,23 @@ export function PlanWarningList({
   className?: string;
 }) {
   if (warnings.length === 0) return null;
+  const severities = ["blocking", "warning", "info"] as const;
+  const ordered = [...warnings].sort((a, b) => severities.indexOf(a.severity) - severities.indexOf(b.severity));
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      {warnings.map((warning) => {
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="警告分類">
+        {severities.map((severity) => {
+          const count = warnings.filter((warning) => warning.severity === severity).length;
+          return count > 0 && <span key={severity} className={cn("rounded-full border px-2 py-1 text-xs font-medium", SEVERITY_STYLE[severity].box)}>{SEVERITY_STYLE[severity].label} {count}</span>;
+        })}
+      </div>
+      {ordered.map((warning, index) => {
         const style = SEVERITY_STYLE[warning.severity];
         const Icon = style.icon;
         return (
           <div
-            key={warning.code}
+            key={`${warning.code}-${index}`}
             className={cn("rounded-lg border p-2.5 text-xs", style.box)}
           >
             <p className="flex items-start gap-1.5">
@@ -92,11 +124,7 @@ export function PlanMissingData({ items }: { items: string[] }) {
   if (items.length === 0) return null;
 
   return (
-    <div className="rounded-lg border bg-card p-3">
-      <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-        <Icons.shieldQuestion className="h-3.5 w-3.5" />
-        系統無法判定（{items.length} 項）
-      </p>
+    <div>
       <ul className="flex flex-col gap-1.5 text-xs text-muted-foreground">
         {items.map((item) => (
           <li key={item} className="flex gap-1.5">
@@ -116,11 +144,7 @@ export function PlanSourceList({ sources }: { sources: PlanSource[] }) {
   if (sources.length === 0) return null;
 
   return (
-    <div className="rounded-lg border bg-card p-3">
-      <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-        <Icons.searchCode className="h-3.5 w-3.5" />
-        依據來源
-      </p>
+    <div>
       <ul className="flex flex-col gap-1.5 text-xs">
         {sources.map((source) => (
           <li key={source.id}>
@@ -132,7 +156,7 @@ export function PlanSourceList({ sources }: { sources: PlanSource[] }) {
                 href={source.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="underline-offset-2 hover:underline"
+                className="text-accent-foreground underline underline-offset-2"
               >
                 {source.title}
               </a>

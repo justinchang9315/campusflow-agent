@@ -118,12 +118,12 @@ export function WorkspaceTimer({ className }: { className?: string }) {
       </div>
 
       <AlertDialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
+        <AlertDialogContent className="cf-inner cf-inner-dialog">
+          <AlertDialogHeader className="cf-dialog-header">
+            <AlertDialogTitle className="cf-inner-heading">
               私人修課摘要再 {formatRemaining(remainingSeconds)} 就會被清除
             </AlertDialogTitle>
-            <AlertDialogDescription>
+            <AlertDialogDescription className="cf-inner-warning p-3">
               到期後個人化的選課建議會停止，一般校務問答不受影響。
               {canExtend
                 ? "需要繼續規劃請按「延長 1 小時」；時間不會自動延長。"
@@ -133,9 +133,9 @@ export function WorkspaceTimer({ className }: { className?: string }) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>知道了</AlertDialogCancel>
+            <AlertDialogCancel className="cf-inner-cta">知道了</AlertDialogCancel>
             {canExtend ? (
-              <AlertDialogAction onClick={extend} disabled={isMutating}>
+              <AlertDialogAction className="cf-inner-cta" onClick={extend} disabled={isMutating}>
                 延長 1 小時
               </AlertDialogAction>
             ) : null}

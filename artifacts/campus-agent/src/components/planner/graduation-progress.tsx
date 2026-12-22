@@ -29,11 +29,11 @@ export function GraduationProgress({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <div className="rounded-lg border bg-card p-3">
-        <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <div className="cf-inner-card cf-planner-surface p-3">
+        <h2 className="cf-inner-section-title mb-3">
           <Icons.graduationCap className="h-3.5 w-3.5" />
           畢業缺口
-        </p>
+        </h2>
 
         {gaps.length === 0 ? (
           <p className="text-xs text-muted-foreground">
@@ -41,26 +41,26 @@ export function GraduationProgress({
             這表示系統不知道規定額度，不表示你已經修完。
           </p>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className="divide-y">
             {gaps.map((gap) => {
               const pct =
                 gap.required > 0
-                  ? Math.min(100, (gap.earned / gap.required) * 100)
+                  ? Math.max(0, Math.min(100, (gap.earned / gap.required) * 100))
                   : 0;
               const done = gap.remaining === 0;
               return (
-                <div key={gap.courseType}>
-                  <div className="mb-1 flex items-baseline justify-between gap-2">
+                <div key={gap.courseType} className="py-2">
+                  <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2">
                     <p className="text-xs font-medium">{gap.label}</p>
                     <p className="shrink-0 text-xs tabular-nums">
-                      <span className="font-semibold">{gap.earned}</span>
+                      <span className="text-lg font-semibold text-accent-foreground">{gap.earned}</span>
                       <span className="text-muted-foreground">
                         {" / "}
                         {gap.required}
                       </span>
                     </p>
                   </div>
-                  <div className="mb-1 h-1.5 overflow-hidden rounded-full bg-muted">
+                  <div className="mb-2 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={gap.label} aria-valuenow={Math.round(pct)} aria-valuetext={`已取得 ${gap.earned} 學分，規定 ${gap.required} 學分`} aria-valuemin={0} aria-valuemax={100}>
                     <div
                       className={cn(
                         "h-full rounded-full transition-all",
@@ -69,9 +69,8 @@ export function GraduationProgress({
                       style={{ width: `${pct}%` }}
                     />
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className={cn("text-xs", done ? "text-accent-foreground" : "text-muted-foreground")}>
                     {done ? "已達規定額度。" : `還差 ${gap.remaining} 學分。`}
-                    {gap.note ? ` ${gap.note}` : ""}
                   </p>
                 </div>
               );
@@ -79,38 +78,41 @@ export function GraduationProgress({
           </div>
         )}
 
-        <p className="mt-3 border-t pt-2 text-[11px] text-muted-foreground">
-          只列出這份開課目錄排得出課的類別。通識、共同必修、院必修、外語與體育
-          不在目錄裡，它們的差額要看畢業資格審查報表。
-        </p>
+        <details className="mt-2 border-t pt-2 text-xs text-muted-foreground">
+          <summary className="cursor-pointer font-medium text-accent-foreground">計算依據與適用範圍</summary>
+          <p className="mt-2">每條進度以該類別的規定學分為基準。只列出這份開課目錄排得出課的類別。通識、共同必修、院必修、外語與體育不在目錄裡，它們的差額要看畢業資格審查報表。</p>
+          {gaps.some((gap) => gap.note) && (
+            <ul className="mt-2 list-disc space-y-1 ps-4">
+              {gaps.filter((gap) => gap.note).map((gap) => <li key={gap.courseType}>{gap.label}：{gap.note}</li>)}
+            </ul>
+          )}
+        </details>
       </div>
 
-      <div className="rounded-lg border bg-card p-3">
-        <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <div className="cf-inner-card cf-planner-surface p-3">
+        <h2 className="cf-inner-section-title mb-3">
           <Icons.target className="h-3.5 w-3.5" />
           本學期學分
-        </p>
+        </h2>
         <p className="text-sm">
-          <span className="text-2xl font-bold tabular-nums">{totalCredits}</span>
+          <span className="text-2xl font-bold tabular-nums text-accent-foreground">{totalCredits}</span>
           <span className="ml-1 text-xs text-muted-foreground">學分</span>
         </p>
-        {creditLimit ? (
-          <p className="mt-1 text-[11px] text-muted-foreground">
-            學則範圍 {creditLimit.minCredits}～{creditLimit.maxCredits} 學分
-            （依 {creditLimit.sourceSemester} 選課公告）。
-            符合超修資格並經核可可再加 {creditLimit.overloadExtraCredits} 學分，
-            系統看不到你的學業平均與核可紀錄，所以不會替你假設。
-          </p>
-        ) : (
-          <p className="mt-1 text-[11px] text-muted-foreground">
-            年級無法確定，所以沒有檢查學則的學分上下限。
-          </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {creditLimit ? `學則範圍 ${creditLimit.minCredits}～${creditLimit.maxCredits} 學分` : "年級無法確定，未檢查學分上下限。"}
+        </p>
+        {(creditLimit || creditTargetReason) && (
+          <details className="mt-2 border-t pt-2 text-xs text-muted-foreground">
+            <summary className="cursor-pointer font-medium text-accent-foreground">學分上限與目標依據</summary>
+            {creditLimit && (
+              <p className="mt-2">
+                依 {creditLimit.sourceSemester} 選課公告。符合超修資格並經核可可再加 {creditLimit.overloadExtraCredits} 學分，
+                系統看不到你的學業平均與核可紀錄，所以不會替你假設。
+              </p>
+            )}
+            {creditTargetReason && <p className="mt-2">{creditTargetReason}</p>}
+          </details>
         )}
-        {creditTargetReason ? (
-          <p className="mt-1 text-[11px] text-muted-foreground">
-            {creditTargetReason}
-          </p>
-        ) : null}
       </div>
     </div>
   );

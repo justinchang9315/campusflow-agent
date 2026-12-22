@@ -77,11 +77,11 @@ export default function Login() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
-      <div className="w-full max-w-sm">
-        <div className="mb-7 text-center">
-          <MascotAvatar className="mx-auto mb-3 h-16 w-16" />
-          <h1 className="text-xl font-semibold tracking-tight">
+    <main className="cf-inner flex min-h-dvh items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <MascotAvatar className="cf-inner-logo mb-4 h-14 w-14" />
+          <h1 className="cf-inner-heading tracking-tight">
             {PRODUCT_NAME} · {MASCOT_NAME}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -89,13 +89,14 @@ export default function Login() {
           </p>
         </div>
 
-        <div className="rounded-xl border bg-card p-5 shadow-sm">
+        <div className="cf-inner-card p-5 sm:p-6">
           {/* 登入 / 註冊切換 */}
-          <div className="mb-5 flex gap-1 rounded-lg bg-muted p-1">
+          <div className="cf-auth-switch mb-5 flex gap-1 bg-muted">
             {(['login', 'register'] as const).map((value) => (
               <button
                 key={value}
                 onClick={() => setMode(value)}
+                aria-pressed={mode === value}
                 className={cn(
                   'flex-1 rounded-md py-1.5 text-sm font-medium transition-colors',
                   mode === value
@@ -115,6 +116,7 @@ export default function Login() {
               </label>
               <Input
                 id="username"
+                className="cf-inner-input"
                 autoComplete="username"
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
@@ -129,6 +131,7 @@ export default function Login() {
                 </label>
                 <Input
                   id="displayName"
+                  className="cf-inner-input"
                   value={displayName}
                   onChange={(event) => setDisplayName(event.target.value)}
                   placeholder="例如 陳同學"
@@ -142,6 +145,7 @@ export default function Login() {
               </label>
               <Input
                 id="password"
+                className="cf-inner-input"
                 type="password"
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 value={password}
@@ -153,18 +157,18 @@ export default function Login() {
               />
             </div>
 
-            <Button className="mt-1.5 w-full" onClick={submit} disabled={pending}>
+            <Button className="cf-inner-cta mt-1.5 w-full" onClick={submit} disabled={pending}>
               {pending ? '處理中…' : mode === 'login' ? '登入' : '建立帳號'}
             </Button>
           </div>
         </div>
 
-        <p className="mt-4 text-center text-[11px] leading-relaxed text-muted-foreground">
+        <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground">
           密碼以 scrypt 加鹽雜湊儲存，session 使用 httpOnly cookie。
           <br />
           目前為小規模試用版本，請勿使用你在其他服務的真實密碼。
         </p>
       </div>
-    </div>
+    </main>
   );
 }

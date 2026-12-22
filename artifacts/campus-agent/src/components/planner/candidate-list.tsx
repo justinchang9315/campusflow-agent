@@ -1,15 +1,15 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type {
   CandidateCourse,
   ExcludedCandidate,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Icons } from "@/components/icons";
 import {
   RequirementTagBadges,
   formatMeetings,
 } from "@/components/planner/requirement-tags";
-import { cn } from "@/lib/utils";
 
 /**
  * 候選課程清單與「為什麼沒有推薦它」（11_18Agent.md §12.2）。
@@ -35,57 +35,98 @@ const EXCLUSION_LABELS: Record<ExcludedCandidate["code"], string> = {
 
 export function CandidateList({
   candidates,
-  excluded,
   selectedOfferingIds,
   onAdd,
   disabled,
 }: {
   candidates: CandidateCourse[];
-  excluded: ExcludedCandidate[];
   selectedOfferingIds: string[];
   onAdd: (candidate: CandidateCourse) => void;
   disabled?: boolean;
 }) {
-  const [showExcluded, setShowExcluded] = useState(false);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<"all" | "available" | "blocked">("all");
   const selected = new Set(selectedOfferingIds);
   const available = candidates.filter(
     (candidate) => !selected.has(candidate.offeringId),
   );
+  const query = search.trim().toLowerCase();
+  const visible = available.filter((candidate) => {
+    const blocked = candidate.blockedReasons.length > 0;
+    const matches = [candidate.courseName, candidate.courseCode, candidate.classCode, candidate.category]
+      .some((value) => value?.toLowerCase().includes(query));
+    return (!query || matches) && (filter === "all" || blocked === (filter === "blocked"));
+  });
 
   return (
-    <div className="flex flex-col gap-3">
-      <div>
-        <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          <Icons.listChecks className="h-3.5 w-3.5" />
-          候選課程（{available.length}）
-        </p>
+    <>
+      <h2 className="cf-inner-section-title mb-2">
+        <Icons.listChecks aria-hidden="true" className="h-3.5 w-3.5" />
+        候選課程（{available.length}）
+      </h2>
 
+      {(available.length > 0 || search || filter !== "all") && (
+        <div className="mb-2 space-y-2">
+          <Input
+            type="search"
+            aria-label="搜尋候選課程"
+            placeholder="搜尋課名、課號或類別"
+            className="h-9 rounded-lg bg-card"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              resultsRef.current?.scrollTo({ top: 0 });
+            }}
+          />
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="候選課程篩選">
+            {([["all", "全部"], ["available", "可加入"], ["blocked", "受限制"]] as const).map(([value, label]) => (
+              <Button
+                key={value}
+                type="button"
+                variant="outline"
+                size="sm"
+                className="cf-inner-chip rounded-md px-2 text-xs"
+                aria-pressed={filter === value}
+                onClick={() => {
+                  setFilter(value);
+                  resultsRef.current?.scrollTo({ top: 0 });
+                }}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground" role="status">顯示 {visible.length} / {available.length} 門</p>
+        </div>
+      )}
+
+      <div ref={resultsRef} className="cf-planner-candidate-results" role="region" aria-label="候選課程結果，可垂直捲動" tabIndex={0}>
         {available.length === 0 ? (
           <p className="text-xs text-muted-foreground">
             沒有其他候選課程了。想看更多選擇的話，可以放寬不可上課時段或調高學分。
           </p>
+        ) : visible.length === 0 ? (
+          <div className="border-t py-2 text-sm">
+            找不到符合條件的課程。
+            <Button variant="link" size="sm" onClick={() => { setSearch(""); setFilter("all"); }}>清除篩選</Button>
+          </div>
         ) : (
-          <ul className="flex flex-col gap-1.5">
-            {available.map((candidate) => {
+          <ul className="divide-y border-t">
+            {visible.map((candidate) => {
               const blocked = candidate.blockedReasons.length > 0;
               return (
-                <li
-                  key={candidate.offeringId}
-                  className={cn(
-                    "rounded-lg border p-2 text-xs",
-                    blocked ? "border-dashed bg-muted/40" : "bg-card",
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+                <li key={candidate.offeringId} className="py-2 text-sm">
+                  <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+                    <div className="min-w-0 flex-1 basis-28">
                       <p className="font-medium">
                         {candidate.courseName}
-                        <span className="ml-1.5 font-mono text-[10px] text-muted-foreground">
+                        <span className="block font-mono text-xs text-muted-foreground">
                           {candidate.courseCode}-{candidate.classCode}
                         </span>
                       </p>
                       <p className="text-[11px] text-muted-foreground">
-                        {candidate.credits === null
+                        {candidate.credits == null
                           ? "學分未知"
                           : `${candidate.credits} 學分`}
                         {" · "}
@@ -103,12 +144,12 @@ export function CandidateList({
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-6 shrink-0 px-2 text-[11px]"
+                        className="h-8 shrink-0 gap-1 rounded-md px-2 text-xs"
                         onClick={() => onAdd(candidate)}
                         disabled={disabled}
                       >
-                        <Icons.plus className="mr-1 h-3 w-3" />
-                        加入
+                        <Icons.plus aria-hidden="true" className="h-3 w-3" />
+                        加入方案
                       </Button>
                     )}
                   </div>
@@ -118,11 +159,14 @@ export function CandidateList({
                     className="mt-1.5"
                   />
 
-                  {candidate.scoreReasons.length > 0 ? (
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      {candidate.scoreReasons[0]}
-                    </p>
-                  ) : null}
+                  {candidate.scoreReasons.length > 0 && (
+                    <details className="mt-1 text-xs text-muted-foreground">
+                      <summary className="cursor-pointer font-medium text-accent-foreground">推薦理由（{candidate.scoreReasons.length}）</summary>
+                      <ul className="mt-1 list-disc space-y-1 ps-4">
+                        {candidate.scoreReasons.map((reason, index) => <li key={index}>{reason}</li>)}
+                      </ul>
+                    </details>
+                  )}
 
                   {blocked ? (
                     <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
@@ -137,43 +181,22 @@ export function CandidateList({
           </ul>
         )}
       </div>
+    </>
+  );
+}
 
-      {excluded.length > 0 ? (
-        <div className="rounded-lg border bg-card p-2.5">
-          <button
-            type="button"
-            className="flex w-full items-center justify-between gap-2 text-xs font-medium"
-            onClick={() => setShowExcluded((value) => !value)}
-          >
-            <span className="flex items-center gap-1.5 text-muted-foreground">
-              <Icons.eye className="h-3.5 w-3.5" />
-              為什麼沒有推薦某些課（{excluded.length}）
-            </span>
-            <Icons.chevronDown
-              className={cn(
-                "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform",
-                showExcluded && "rotate-180",
-              )}
-            />
-          </button>
-
-          {showExcluded ? (
-            <ul className="mt-2 flex flex-col gap-1 text-[11px]">
-              {excluded.map((item) => (
-                <li key={item.offeringId} className="flex flex-col">
-                  <span>
-                    <span className="mr-1 rounded bg-muted px-1 py-0.5 text-[10px]">
-                      {EXCLUSION_LABELS[item.code]}
-                    </span>
-                    {item.courseCode} {item.courseName}
-                  </span>
-                  <span className="text-muted-foreground">{item.reason}</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
+export function ExcludedCourseList({ excluded }: { excluded: ExcludedCandidate[] }) {
+  return (
+    <ul className="divide-y">
+      {excluded.map((item) => (
+        <li key={item.offeringId} className="py-2 text-xs">
+          <p className="font-medium">
+            <span className="me-1 rounded bg-muted px-1.5 py-0.5">{EXCLUSION_LABELS[item.code]}</span>
+            {item.courseCode} {item.courseName}
+          </p>
+          <p className="mt-1 text-muted-foreground">{item.reason}</p>
+        </li>
+      ))}
+    </ul>
   );
 }
