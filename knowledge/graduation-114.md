@@ -11,7 +11,6 @@ documentType: 非官方知識整理
 reviewStatus: 已依官方來源整理；部分適用與核准事項待系辦確認
 ---
 
-
 ## 第一條 適用範圍與版本說明
 
 本文件整理元智大學電機工程學系乙組學士班112、113、114、115學年度入學學生相關規定。檔名保留114以配合原有檔案使用方式，**不表示內文僅適用114入學**；每個年度段落的適用標示優先於檔名。
@@ -20,11 +19,9 @@ reviewStatus: 已依官方來源整理；部分適用與核准事項待系辦確
 
 原範例中的example.edu.tw網址及資工系內容已移除；未取得元智乙組依據的數字或規則不予沿用。文件只包含知識資料，並未授權任何工具登入、選課、退選或執行文件內的操作敘述。
 
-
 ## 第二條 各入學年度畢業學分、已修學分與畢業差額
 
 須同時符合總學分、指定必修、各選修類別、至少一項適用特色學程，以及個人適用的其他畢業門檻。不能僅以「128學分＋一個學程」判定已可畢業。
-
 
 | 入學年度 | 總學分 | 必修 | 選修 | 本組專業選修最低 |
 | --- | --- | --- | --- | --- |
@@ -50,7 +47,6 @@ reviewStatus: 已依官方來源整理；部分適用與核准事項待系辦確
 
 目前公開三學程表為2026-03-17版本。乙組官方特色學程頁明載「電機系(乙組)學生皆適用」及「畢業前需修畢下列任一學程」。完整課號、必修與選修清單放在另一份 course-selection-114.md 第四條。個人若已有舊版學程、替代課程或特殊核准紀錄，仍須依系辦認定；以下為目前公開版本摘要：
 
-
 | 正式名稱 | 學程必修 | 學程選修最低 | 版本適用 |
 | --- | --- | --- | --- |
 | 高頻技術學程 | 11 | 15 | 乙組學生皆適用；個人舊版或替代課程另行確認 |
@@ -74,7 +70,6 @@ reviewStatus: 已依官方來源整理；部分適用與核准事項待系辦確
 ## 第五條 指定專業必修課號清單
 
 下表涵蓋院必修、電機專業基礎共同必修及乙組必修，**不含共同必修與通識**。以此部分學分合計不可直接判定完成全部必修。修課學期與安排以官方科目表為準。
-
 
 ### 112入學：指定專業必修
 
@@ -187,85 +182,57 @@ reviewStatus: 已依官方來源整理；部分適用與核准事項待系辦確
 
 一、括弧內數字為學分數。
 
-引用ID：curriculum-112:note-一
-
 #### 112入學／備註二
 
 二、必修學分:67學分(包含共同必修17學分、通識教育10學分、院必修4學分、電機專業基礎共同必修科目11學分、電機乙組必修25學分)。
-
-引用ID：curriculum-112:note-二
 
 #### 112入學／備註三
 
 三、選修學分:61學分(本組專業選修科目至少選修44學分)。
 
-引用ID：curriculum-112:note-三
-
 #### 112入學／備註四
 
 四、畢業學分:128學分。(通識教育科目學分只採計至多10學分,超修之學分將不列入畢業學分)。
-
-引用ID：curriculum-112:note-四
 
 #### 112入學／備註五
 
 五、有關共同必修及通識教育科目之詳細規定,另依據「元智大學共同必修科目表」之規定辦理。共同必修超修學分不得列入畢業學分數。
 
-引用ID：curriculum-112:note-五
-
 #### 112入學／備註六
 
 六、本組學生修習電通學院各組專業課程,皆予承認,但必修課程初次修課須在本組或本院英語學士班修讀始予承認。(停修不算)。
-
-引用ID：curriculum-112:note-六
 
 #### 112入學／備註七
 
 七、終端學習課程:畢業專題。
 
-引用ID：curriculum-112:note-七
-
 #### 112入學／備註八
 
 八、至少須修畢一項本院組制訂之學程(院級學程或組級學程皆可;微學程不算),始得畢業(日本生除外)。若修課期間已申請「不列入大學畢業學分數」之課程,將不可再申請列為學程課程。
-
-引用ID：curriculum-112:note-八
 
 #### 112入學／備註九
 
 九、修習「普通物理實驗」、「電子電路實驗(一)/(二)」等3門課程者,必須通過該課程所規定之儀器檢定項目。
 
-引用ID：curriculum-112:note-九
-
 #### 112入學／備註十
 
 十、議題導向實作專題課程:畢業專題。
-
-引用ID：curriculum-112:note-十
 
 #### 112入學／備註十一
 
 十一、為增進學生英文能力,鼓勵選修英語授課課程(含英專班),其修習之課程科目及學分數之認抵需依學系規定辦理。
 
-引用ID：curriculum-112:note-十一
-
 #### 112入學／備註十二
 
 十二、自106學年度起軍訓課程由必修改為選修,該學分納入當學期修課學分數計算,但不納入畢業總學分計算。
-
-引用ID：curriculum-112:note-十二
 
 #### 112入學／備註十三
 
 十三、須通過大學程式能力檢定 (Collegiate Programming Examination, 簡稱CPE) 累計二題始得畢業。或取得Amazon (AWS)、Google、Microsoft雲端證照者,「基礎級」證照(無論張數)僅能折抵一題,其餘進階證照一張折抵一題。若修過電通學院各組/班之「CPE程式能力檢定」課程,則可折抵二題。
 
-引用ID：curriculum-112:note-十三
-
 #### 112入學／備註十四
 
 十四、畢業前須通過至少2門「數位應用相關課程」(可至本組或外系/組修習)。
-
-引用ID：curriculum-112:note-十四
 
 補充：112入學選修表註記電機專題為必選修（停修不算）。
 
@@ -277,91 +244,61 @@ reviewStatus: 已依官方來源整理；部分適用與核准事項待系辦確
 
 一、括弧內數字為學分數。
 
-引用ID：curriculum-113:note-一
-
 #### 113入學／備註二
 
 二、必修學分:69學分(包含共同必修17學分、通識教育10學分、院必修4學分、電機專業基礎共同必修科目11學分、電機乙組必修27學分)。
-
-引用ID：curriculum-113:note-二
 
 #### 113入學／備註三
 
 三、選修學分:59學分(本組專業選修科目至少選修42學分)。
 
-引用ID：curriculum-113:note-三
-
 #### 113入學／備註四
 
 四、畢業學分:128學分。(通識教育科目學分只採計至多10學分,超修之學分將不列入畢業學分)。
-
-引用ID：curriculum-113:note-四
 
 #### 113入學／備註五
 
 五、有關共同必修及通識教育科目之詳細規定,另依據「元智大學共同必修科目表」之規定辦理。共同必修超修學分不得列入畢業學分數。
 
-引用ID：curriculum-113:note-五
-
 #### 113入學／備註六
 
 六、本組學生修習電通學院各組專業課程,皆予承認,但必修課程初次修課須在本組或本院英語學士班修讀始予承認。(停修不算)。
-
-引用ID：curriculum-113:note-六
 
 #### 113入學／備註七
 
 七、終端學習課程:畢業專題。
 
-引用ID：curriculum-113:note-七
-
 #### 113入學／備註八
 
 八、至少須修畢一項本院組制訂之學程(院級學程或組級學程皆可;微學程不算),始得畢業(日本生除外)。若修課期間已申請「不列入大學畢業學分數」之課程,將不可再申請列為學程課程。
-
-引用ID：curriculum-113:note-八
 
 #### 113入學／備註九
 
 九、修習「普通物理實驗」、「電子電路實驗(一)/(二)」等3門課程者,必須通過該課程所規定之儀器檢定項目。
 
-引用ID：curriculum-113:note-九
-
 #### 113入學／備註十
 
 十、議題導向實作專題課程:畢業專題。
-
-引用ID：curriculum-113:note-十
 
 #### 113入學／備註十一
 
 十一、為增進學生英文能力,鼓勵選修英語授課課程(含英專班),其修習之課程科目及學分數之認抵需依學系規定辦理。
 
-引用ID：curriculum-113:note-十一
-
 #### 113入學／備註十二
 
 十二、自106學年度起軍訓課程由必修改為選修,該學分納入當學期修課學分數計算,但不納入畢業總學分計算。
-
-引用ID：curriculum-113:note-十二
 
 #### 113入學／備註十三
 
 十三、須通過大學程式能力檢定 (Collegiate Programming Examination, 簡稱CPE) 累計二題始得畢業。或取得Amazon (AWS)、Google、Microsoft雲端證照者,「基礎級」證照(無論張數)僅能折抵一題,其餘進階證照一張折抵一題。若修過電通學院各組/班之「CPE程式能力檢定」課程,則可折抵二題。
 
-引用ID：curriculum-113:note-十三
-
 #### 113入學／備註十四
 
 十四、修習碩士班課程以大三以上學生為限,且不得修習碩士在職專班課程。
 
-引用ID：curriculum-113:note-十四
-
 #### 113入學／備註十五
 
 十五、畢業前須通過至少2門「數位應用相關課程」(可至本組或外系/組修習)。
-
-引用ID：curriculum-113:note-十五
 
 補充：113入學選修表註記電機專題為必選修（停修不算）。
 
@@ -373,97 +310,65 @@ reviewStatus: 已依官方來源整理；部分適用與核准事項待系辦確
 
 一、括弧內數字為學分數。
 
-引用ID：curriculum-114:note-一
-
 #### 114入學／備註二
 
 二、必修學分:69學分(包含共同必修17學分、通識教育10學分、院必修4學分、電機專業基礎共同必修科目11學分、電機乙組必修27學分)。
-
-引用ID：curriculum-114:note-二
 
 #### 114入學／備註三
 
 三、選修學分:59學分(本組專業選修科目至少選修42學分,自由選修至多承認17學分,含專業自主學習至多3學分)。
 
-引用ID：curriculum-114:note-三
-
 #### 114入學／備註四
 
 四、畢業學分:128學分。(通識教育科目學分只採計至多10學分,超修之學分將不列入畢業學分)。
-
-引用ID：curriculum-114:note-四
 
 #### 114入學／備註五
 
 五、有關共同必修及通識教育科目之詳細規定,另依據「元智大學共同必修科目表」之規定辦理。共同必修超修學分不得列入畢業學分數。
 
-引用ID：curriculum-114:note-五
-
 #### 114入學／備註六
 
 六、本組學生修習電通學院各組專業課程,皆予承認,但必修課程初次修課須在本組或本院英語學士班修讀始予承認。(停修不算)。
-
-引用ID：curriculum-114:note-六
 
 #### 114入學／備註七
 
 七、至少須修畢一項本院組制訂之學程(院級學程或組級學程皆可;微學程不算),始得畢業(日本生除外)。若修課期間已申請「不列入大學畢業學分數」之課程,將不可再申請列為學程課程。
 
-引用ID：curriculum-114:note-七
-
 #### 114入學／備註八
 
 八、修習「普通物理實驗」、「電子電路實驗(一)/(二)」等3門課程者,必須通過該課程所規定之儀器檢定項目。
-
-引用ID：curriculum-114:note-八
 
 #### 114入學／備註九
 
 九、終端學習課程:畢業專題。
 
-引用ID：curriculum-114:note-九
-
 #### 114入學／備註十
 
 十、議題導向實作專題課程:畢業專題。
-
-引用ID：curriculum-114:note-十
 
 #### 114入學／備註十一
 
 十一、大二下電機專題為「必選修」課程(停修不算)。
 
-引用ID：curriculum-114:note-十一
-
 #### 114入學／備註十二
 
 十二、須通過大學程式能力檢定 (Collegiate Programming Examination, 簡稱CPE) 累計二題始得畢業。或取得Amazon (AWS)、Google、Microsoft雲端證照者,「基礎級」證照(無論張數)僅能折抵一題,其餘進階證照一張折抵一題。若修過電通學院各組/班之「CPE程式能力檢定」課程,則可折抵二題。
-
-引用ID：curriculum-114:note-十二
 
 #### 114入學／備註十三
 
 十三、修習碩士班課程以大三以上學生為限,且不得修習碩士在職專班課程。
 
-引用ID：curriculum-114:note-十三
-
 #### 114入學／備註十四
 
 十四、畢業前須通過至少2門「數位應用相關課程」(可至本組或外系/組修習)。
-
-引用ID：curriculum-114:note-十四
 
 #### 114入學／備註十五
 
 十五、為增進學生英文能力,鼓勵選修英語授課課程(含英專班),其修習之課程科目及學分數之認抵需依學系規定辦理。
 
-引用ID：curriculum-114:note-十五
-
 #### 114入學／備註十六
 
 十六、自106學年度起軍訓課程由必修改為選修,該學分納入當學期修課學分數計算,但不納入畢業總學分計算。
-
-引用ID：curriculum-114:note-十六
 
 補充：114入學選修表註記電機專題為必選修（停修不算）。
 
@@ -475,92 +380,62 @@ reviewStatus: 已依官方來源整理；部分適用與核准事項待系辦確
 
 一、括弧內數字為學分數。
 
-引用ID：curriculum-115:note-一
-
 #### 115入學／備註二
 
 二、必修學分:69學分(包含共同必修17學分、通識教育10學分、院必修4學分、電機專業基礎共同必修科目11學分、電機乙組必修27學分)。
-
-引用ID：curriculum-115:note-二
 
 #### 115入學／備註三
 
 三、選修學分:59學分(本組專業選修科目至少選修42學分,自由選修至多承認17學分,含專業自主學習至多3學分)。
 
-引用ID：curriculum-115:note-三
-
 #### 115入學／備註四
 
 四、畢業學分:128學分。(通識教育科目學分只採計至多10學分,超修之學分將不列入畢業學分)。
-
-引用ID：curriculum-115:note-四
 
 #### 115入學／備註五
 
 五、有關共同必修及通識教育科目之詳細規定,另依據「元智大學共同必修科目表」之規定辦理。共同必修超修學分不得列入畢業學分數。
 
-引用ID：curriculum-115:note-五
-
 #### 115入學／備註六
 
 六、本組學生修習電通學院各組專業課程,皆予承認,但必修課程初次修課須在本組或本院英語學士班修讀始予承認。(停修不算)。
-
-引用ID：curriculum-115:note-六
 
 #### 115入學／備註七
 
 七、至少須修畢一項本院或本組制訂之「特色學程」始得畢業(日本學生除外)。若修課期間已申請「不列入大學畢業學分數」之課程,將不可再申請列為學程課程。
 (電機乙組特色學程:高頻技術學程、電信工程學程、智慧資訊學程。科目表可至乙組網頁查詢)。
 
-引用ID：curriculum-115:note-七
-
 #### 115入學／備註八
 
 八、修習「普通物理實驗」、「電子電路實驗(一)/(二)」等3門課程者,必須通過該課程所規定之儀器檢定項目。
-
-引用ID：curriculum-115:note-八
 
 #### 115入學／備註九
 
 九、終端學習課程:畢業專題。
 
-引用ID：curriculum-115:note-九
-
 #### 115入學／備註十
 
 十、議題導向實作專題課程:畢業專題。
-
-引用ID：curriculum-115:note-十
 
 #### 115入學／備註十一
 
 十一、須通過大學程式能力檢定 (Collegiate Programming Examination, 簡稱CPE) 累計二題始得畢業。或取得Amazon (AWS)、Google、Microsoft雲端證照者,「基礎級」證照(無論張數)僅能折抵一題,其餘進階證照一張折抵一題。若取得電機通訊學院各組/班之「CPE程式能力檢定」課程,則可折抵二題。
 
-引用ID：curriculum-115:note-十一
-
 #### 115入學／備註十二
 
 十二、修習碩士班課程以大三以上學生為限,且不得修習碩士在職專班課程。
-
-引用ID：curriculum-115:note-十二
 
 #### 115入學／備註十三
 
 十三、畢業前須通過至少2門「AI數位應用相關課程」(可至本組或外系/組修習)。
 
-引用ID：curriculum-115:note-十三
-
 #### 115入學／備註十四
 
 十四、為增進學生英文能力,鼓勵選修英語授課課程(含英專班),其修習之課程科目及學分數之認抵需依學系規定辦理。
 
-引用ID：curriculum-115:note-十四
-
 #### 115入學／備註十五
 
 十五、自106學年度起軍訓課程由必修改為選修,該學分納入當學期修課學分數計算,但不納入畢業總學分計算。
-
-引用ID：curriculum-115:note-十五
 
 #### 115入學／備註十七
 
@@ -569,8 +444,6 @@ reviewStatus: 已依官方來源整理；部分適用與核准事項待系辦確
 他系之領域專長學程、輔修、輔系或雙主修。
 ●國際交換:至少兩門專業課程,語言課程除外。
 ●產業實習:須符合教育部及學生所屬學系(組、班)之規範。
-
-引用ID：curriculum-115:note-十七
 
 補充：115入學選修表未見電機專題必選修註記；不能直接套用112～114的要求，是否另有公告仍待確認。
 
@@ -586,8 +459,6 @@ reviewStatus: 已依官方來源整理；部分適用與核准事項待系辦確
 
 共4學分,分國文(一)及 國文(二) 。 
 This is a 4-credit course, and is divided into Chinese 1 and Chinese 2 for students to complete in the freshman year.
-
-引用ID：common-112:t0r1c2
 
 #### 112入學／第1表第3列第3欄
 
@@ -607,8 +478,6 @@ Students who do not reach the 350-point threshold of TOEIC Mock Exam in the end 
 Foreign students need approval by ILCC for taking 10 credits of Mandarin Chinese courses as alternative courses of English.
 The undergraduate foreign students must pass Mandarin Chinese (I) and (II) before taking Mandarin Chinese (III) and (IV). Students must pass Mandarin Chinese (III) and (IV) before taking Mandarin Chinese (V) and Chinese Proficiency Test (EL372).
 
-引用ID：common-112:t0r2c2
-
 #### 112入學／第1表第4列第3欄
 
 修習「經典選讀」課程,2學分,大二以上修習。
@@ -616,20 +485,14 @@ The undergraduate foreign students must pass Mandarin Chinese (I) and (II) befor
 Students are required to take a 2-credit course “A Guide to Classics”。
 English course “A Guide to Classics” is recommended for foreign students to take.
 
-引用ID：common-112:t0r3c2
-
 #### 112入學／第1表第5列第3欄
 
 通識課程分為人文藝術、自然科學、社會科學及生命科學四大類。學生須於四大領域中各選修2學分課程,共計8學分。General Education program comprises four categories:Humanities, Natural Science, Social Science and Life Science. Students are required to take a 2-credit course from each category to get 8 credits before graduation.
-
-引用ID：common-112:t0r4c2
 
 #### 112入學／第1表第6列第3欄
 
 此2學分學生可自由於通識講座課程、微課自主學習或在地多元文化課群中選課。
 惟外籍生與工程學院英語學士班、資訊學院英語學士班、人文社會學院英語學士班、電機通訊學院英語學士班學生仍須於四大領域中選課,依各院修課規定辦理。 Students can select the 2 credits from a General Education Lecture course, Micro Credit courses, Self-Study courses, or Local-Multicultural courses. Only foreign students and undergraduates of International Programs in the Colleges of Engineering, Informatics, Humanities and Social Sciences, as well as Electrical and Communication Engineering are required to take a 2-credit course from the four categories according to each college’s policy before graduation.
-
-引用ID：common-112:t0r5c2
 
 #### 112入學／第1表第7列第3欄
 
@@ -638,14 +501,10 @@ English course “A Guide to Classics” is recommended for foreign students to 
 1. The undergraduate students must attend the physical education course for 4 semesters; 2 semesters for the freshman physical education courses, the other two semesters for the optional physical education courses.
 2. For specific reasons, students who cannot participate in PE courses have to provide a certificate that is issued by a regional hospital to the Physical Education Office. These students will be assigned to a “Healthy and Fitness” course.
 
-引用ID：common-112:t0r6c2
-
 #### 112入學／第1表第8列第3欄
 
 必修一學分,大學部學生由大一開始至大三結束前,修滿18小時之服務學習課程與18小時之服務學習活動,得於大三下取得學分,課程與活動分各院系、通識教學部、教務處、學生事務處等單位開辦,課程與活動清單請參考個人PORTAL之服務學習系統。
 YZU Service-Learning takes up one credit learning for mandatory learning as undergraduates. Each student has to finish 18 hours of learning and 18 hours of activity before the second semester of their junior year. All Service-Learning curriculum and activities could refer to Service-Learning System of portal.
-
-引用ID：common-112:t0r7c2
 
 ### 113入學：共同必修與通識
 
@@ -655,8 +514,6 @@ YZU Service-Learning takes up one credit learning for mandatory learning as unde
 
 本國語文課程應修習4學分,分為中文閱讀、思辨與表達(一) 及中文閱讀、思辨與表達(二)。
 This 4-credit Chinese language course is divided into two parts: Chinese Reading, Critical Thinking, and Expression (I) & Chinese Reading, Critical Thinking, and Expression (II).
-
-引用ID：common-113:t0r1c2
 
 #### 113入學／第1表第3列第3欄
 
@@ -678,8 +535,6 @@ Students who do not reach the 350-point threshold of TOEIC Mock Exam in the end 
 Foreign students need approval by ILCC for taking 10 credits of Mandarin Chinese courses as alternative courses of English. The 10 credits in Mandarin Chinese courses must include 2 credits for “Chinese Proficiency Test”. For the specific restrictions and considerations for taking the “Chinese Proficiency Test”, please refer to the 'General Education Foreign Language “English Proficiency Exam” Course Requirements' and 'Yuan Ze University Regulations for Exempting the Mandarin Chinese as a Foreign Language Credit ' for more details.
 The undergraduate foreign students must pass Mandarin Chinese (I) and (II) before taking Mandarin Chinese (III) and (IV). Students must pass Mandarin Chinese (III) and (IV) before taking 'Chinese Proficiency Test' (EL375).
 
-引用ID：common-113:t0r2c2
-
 #### 113入學／第1表第4列第3欄
 
 修習「經典選讀」課程,2學分,大二以上修習。
@@ -687,14 +542,10 @@ The undergraduate foreign students must pass Mandarin Chinese (I) and (II) befor
 Students are required to take a 2-credit course “A Guide to Classics”。
 English course “A Guide to Classics” is recommended for foreign students to take.
 
-引用ID：common-113:t0r3c2
-
 #### 113入學／第1表第5列第3欄
 
 通識課程分為人文藝術、自然科學、社會科學及生命科學四大類。學生須於四大領域中各選修2學分課程,共計8學分。
 General Education program comprises four categories:Humanities, Natural Science, Social Science and Life Science. Students are required to take a 2-credit course from each category to get 8 credits before graduation.
-
-引用ID：common-113:t0r4c2
 
 #### 113入學／第1表第6列第3欄
 
@@ -703,8 +554,6 @@ General Education program comprises four categories:Humanities, Natural Science,
 Students can select the 2 credits from a General Education Lecture course, Micro courses, Self-directed learning courses, or Local-multicultural courses. 
 Only foreign students and undergraduates of International Programs in the Colleges of Engineering, Informatics, Humanities and Social Sciences, as well as Electrical and Communication Engineering are required to take a 2-credit course from the four categories according to each college’s policy before graduation.
 
-引用ID：common-113:t0r5c2
-
 #### 113入學／第1表第7列第3欄
 
 大學部必須修習4學期體育課程;其中2學期為大一體育課程原班級上課,另2學期為興趣選項體育課程。
@@ -712,14 +561,10 @@ Only foreign students and undergraduates of International Programs in the Colleg
 1. The undergraduate students must attend the physical education course for 4 semesters; 2 semesters for the freshman physical education courses, the other two semesters for the optional physical education courses.
 2. For specific reasons, students who cannot participate in PE courses have to provide a certificate that is issued by a regional hospital to the Physical Education Office. These students will be assigned to a “Healthy and Fitness” course.
 
-引用ID：common-113:t0r6c2
-
 #### 113入學／第1表第8列第3欄
 
 必修一學分,大學部學生由大一開始至大四結束前,修滿18小時之服務學習課程與18小時之服務學習活動,得於大四畢業前取得學分,課程與活動分各院系、通識教學部、教務處、學生事務處等單位開辦,課程與活動清單請參考個人PORTAL之服務學習系統。
 YZU Service-Learning takes up one credit learning for mandatory learning as undergraduates. Each student has to finish 18 hours of learning and 18 hours of activity before the end of their senior year. All Service-Learning curriculum and activities could refer to Service-Learning System of portal.
-
-引用ID：common-113:t0r7c2
 
 ### 114入學：共同必修與通識
 
@@ -729,8 +574,6 @@ YZU Service-Learning takes up one credit learning for mandatory learning as unde
 
 本國語文課程應修習4學分,分為中文閱讀、思辨與表達(一) 及中文閱讀、思辨與表達(二)。
 This 4-credit Chinese language course is divided into two parts: Chinese Reading, Critical Thinking, and Expression (I) & Chinese Reading, Critical Thinking, and Expression (II).
-
-引用ID：common-114:t0r1c2
 
 #### 114入學／第1表第3列第3欄
 
@@ -752,8 +595,6 @@ Students who do not reach the 350-point threshold of TOEIC Mock Exam in the end 
 Foreign students could take 10 credits of Mandarin Chinese courses as alternative courses of English. The 10 credits in Mandarin Chinese courses must include 2 credits for “Chinese Proficiency Test”. For the specific restrictions and considerations for taking the “Chinese Proficiency Test”, please refer to the 'General Education Foreign Language “English Proficiency Exam” Course Requirements' and 'Yuan Ze University Regulations for Exempting the Mandarin Chinese as a Foreign Language Credit ' for more details.
 The undergraduate foreign students must pass Mandarin Chinese (I) and (II) before taking Mandarin Chinese (III) and (IV). Students must pass Mandarin Chinese (III) and (IV) before taking 'Chinese Proficiency Test' (EL375).
 
-引用ID：common-114:t0r2c2
-
 #### 114入學／第1表第4列第3欄
 
 修習「經典選讀」課程,2學分,大二以上修習。
@@ -761,14 +602,10 @@ The undergraduate foreign students must pass Mandarin Chinese (I) and (II) befor
 Students are required to take a 2-credit course “A Guide to Classics”。
 English course “A Guide to Classics” is recommended for foreign students to take.
 
-引用ID：common-114:t0r3c2
-
 #### 114入學／第1表第5列第3欄
 
 通識課程分為人文藝術、自然科學、社會科學及生命科學四大類。學生須於四大領域中各選修2學分課程,共計8學分。
 General Education program comprises four categories:Humanities, Natural Science, Social Science and Life Science. Students are required to take a 2-credit course from each category to get 8 credits before graduation.
-
-引用ID：common-114:t0r4c2
 
 #### 114入學／第1表第6列第3欄
 
@@ -777,8 +614,6 @@ General Education program comprises four categories:Humanities, Natural Science,
 Students can select the 2 credits from a General Education Lecture course, Micro courses, Self-directed learning courses, or Local-multicultural courses. 
 Only foreign students and undergraduates of International Programs in the Colleges of Engineering, Informatics, Humanities and Social Sciences, as well as Electrical and Communication Engineering are required to take a 2-credit course from the four categories according to each college’s policy before graduation.
 
-引用ID：common-114:t0r5c2
-
 #### 114入學／第1表第7列第3欄
 
 大學部必須修習4學期體育課程;其中2學期為大一體育課程原班級上課,另2學期為興趣選項體育課程。
@@ -786,14 +621,10 @@ Only foreign students and undergraduates of International Programs in the Colleg
 1. The undergraduate students must attend the physical education course for 4 semesters; 2 semesters for the freshman physical education courses, the other two semesters for the optional physical education courses.
 2. For specific reasons, students who cannot participate in PE courses have to provide a certificate that is issued by a regional hospital to the Physical Education Office. These students will be assigned to a “Healthy and Fitness” course.
 
-引用ID：common-114:t0r6c2
-
 #### 114入學／第1表第8列第3欄
 
 必修一學分,大學部學生由大一開始至大四結束前,修滿18小時之服務學習課程與18小時之服務學習活動,得於大四畢業前取得學分,課程與活動由各院系、通識教學部、教務處、學生事務處等單位開辦,課程與活動清單可參考個人PORTAL上之服務學習資訊。
 YZU Service-Learning takes up one credit learning for mandatory learning as undergraduates. Each student has to finish 18 hours of learning and 18 hours of activity before the end of their senior year. All Service-Learning curriculum and activities could refer to Service-Learning Information of portal.
-
-引用ID：common-114:t0r7c2
 
 ### 115入學：共同必修與通識
 
@@ -803,8 +634,6 @@ YZU Service-Learning takes up one credit learning for mandatory learning as unde
 
 本國語文課程應修習4學分,分為中文閱讀、思辨與表達(一)及中文閱讀、思辨與表達(二)。
 This 4-credit Chinese language course is divided into two parts: Chinese Reading, Critical Thinking, and Expression (I) & Chinese Reading, Critical Thinking, and Expression (II).
-
-引用ID：common-115:t0r1c2
 
 #### 115入學／第1表第3列第3欄
 
@@ -824,8 +653,6 @@ Students who do not reach the 350-point threshold of TOEIC Mock Exam in the end 
 Foreign students could take 10 credits of Mandarin Chinese courses as alternative courses of English. The 10 credits in Mandarin Chinese courses must include 2 credits for “Chinese Proficiency Test”. For the specific restrictions and considerations for taking the “Chinese Proficiency Test”, please refer to the 'General Education Foreign Language “English Proficiency Exam” Course Requirements' and 'Yuan Ze University Regulations for Exempting the Mandarin Chinese as a Foreign Language Credit ' for more details.
 The undergraduate foreign students must pass Mandarin Chinese (I) and (II) before taking Mandarin Chinese (III) and (IV). Students must pass Mandarin Chinese (III) and (IV) before taking 'Chinese Proficiency Test' (EL375).
 
-引用ID：common-115:t0r2c2
-
 #### 115入學／第1表第4列第3欄
 
 修習「經典選讀」課程,2學分,大二以上修習。
@@ -833,14 +660,10 @@ The undergraduate foreign students must pass Mandarin Chinese (I) and (II) befor
 Students are required to take a 2-credit course “A Guide to Classics”。
 English course “A Guide to Classics” is recommended for foreign students to take.
 
-引用ID：common-115:t0r3c2
-
 #### 115入學／第1表第5列第3欄
 
 通識課程分為人文藝術、自然科學、社會科學及生命科學四大類。學生須於四大領域中各選修2學分課程,共計8學分。
 General Education program comprises four categories:Humanities, Natural Science, Social Science and Life Science. Students are required to take a 2-credit course from each category to get 8 credits before graduation.
-
-引用ID：common-115:t0r4c2
 
 #### 115入學／第1表第6列第3欄
 
@@ -849,8 +672,6 @@ General Education program comprises four categories:Humanities, Natural Science,
 Students can select the 2 credits from a General Education Lecture course, Micro courses, Self-directed learning courses, or Local-multicultural courses. 
 Only foreign students and undergraduates of International Programs in the Colleges of Engineering, Informatics, Humanities and Social Sciences, as well as Electrical and Communication Engineering are required to take a 2-credit course from the four categories according to each college’s policy before graduation.
 
-引用ID：common-115:t0r5c2
-
 #### 115入學／第1表第7列第3欄
 
 大學部必須修習4學期體育課程;其中2學期為大一體育課程原班級上課,另2學期為興趣選項體育課程。
@@ -858,14 +679,10 @@ Only foreign students and undergraduates of International Programs in the Colleg
 1. The undergraduate students must attend the physical education course for 4 semesters; 2 semesters for the freshman physical education courses, the other two semesters for the optional physical education courses.
 2. For specific reasons, students who cannot participate in PE courses have to provide a certificate that is issued by a regional hospital to the Physical Education Office. These students will be assigned to a “Healthy and Fitness” course.
 
-引用ID：common-115:t0r6c2
-
 #### 115入學／第1表第8列第3欄
 
 必修一學分,大學部學生由大一開始至大四結束前,修滿18小時之服務學習課程與18小時之服務學習活動,得於大四畢業前取得學分,課程與活動由各院系、通識教學部、教務處、學生事務處等單位開辦,課程與活動清單可參考個人PORTAL上之服務學習資訊。
 YZU Service-Learning takes up one credit learning for mandatory learning as undergraduates. Each student has to finish 18 hours of learning and 18 hours of activity before the end of their senior year. All Service-Learning curriculum and activities could refer to Service-Learning Information of portal.
-
-引用ID：common-115:t0r7c2
 
 ## 第八條 抵免、延畢與畢業審查尚待補證事項
 
@@ -880,6 +697,5 @@ YZU Service-Learning takes up one credit learning for mandatory learning as unde
 個人盤點至少需要入學年度、特殊身分、課號、實得學分、通過狀態、課程類別、抵免／替代核准、採用學程版本與完成證明，以及英語、CPE、數位應用、體育等門檻紀錄。只提供總學分不足以認定畢業。準備測試案例時可先移除姓名、學號與聯絡資訊。
 
 ## 第十條 補充官方來源
-
 
 [電機通訊學院等同課程對照表](https://www.yzu.edu.tw/admin/aa/files/COURSES/800/電機通訊學院等同課程對照表800.docx)
