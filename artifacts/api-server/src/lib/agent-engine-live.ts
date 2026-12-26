@@ -56,6 +56,9 @@ import {
 } from "./rag/ungrounded";
 import type { ConversationTurn } from "./conversation-context";
 import type { StudentContextBlock } from "./student-context";
+import { buildAnswerFollowUps } from "./answer-follow-ups";
+import { lookupCourseOfferings } from "./course-catalog/offerings";
+import type { PlanningPreferences } from "./course-planner/types";
 import {
   renderPlanningReply,
   type PlanningSnapshot,
@@ -113,6 +116,7 @@ export async function createRunLive(input: {
   history?: ConversationTurn[];
   /** 已確認的私人修課摘要；沒有上傳資料時為一般的未知學生背景。 */
   studentContext?: StudentContextBlock;
+  planningPreferences?: PlanningPreferences | null;
   /**
    * 取得目前的選課規劃狀態。
    *
@@ -214,6 +218,23 @@ export async function createRunLive(input: {
   }
 
   // --- 關卡 3：意圖分類 -------------------------------------------------
+  const readOnlyFollowUp = input.scenarioId === "follow-up-query";
+  const planningRequested = !readOnlyFollowUp && inferCoursePlanningRequest(input.request);
+  if (risk === "L0" && !planningRequested) {
+    try {
+      const reply = await lookupCourseOfferings(input.request, history, input.planningPreferences);
+      if (reply) {
+        run.modelProvider = null;
+        run.answer = reply.answer;
+        run.visual = reply.visual;
+        run.outcome = "已查詢開課清單。";
+        trace.push(event("tool", "course_catalog · 開課查詢", "按學期查詢已收錄的課程及班別。"));
+        return saveRun(run, input.userId);
+      }
+    } catch (error) {
+      logger.error({ err: error }, "Course catalog lookup failed");
+    }
+  }
   let intent: IntentResult = {
     lane: "CAMPUS_RULE",
     action: null,
@@ -231,7 +252,6 @@ export async function createRunLive(input: {
    *
    * 與問候快捷同一層：純樣式比對，不花任何呼叫。
    */
-  const planningRequested = inferCoursePlanningRequest(input.request);
   if (planningRequested) {
     intent = {
       lane: "COURSE_PLANNING",
@@ -248,7 +268,7 @@ export async function createRunLive(input: {
     );
   }
 
-  if (!planningRequested && config.intentClassifier) {
+  if (!readOnlyFollowUp && !planningRequested && config.intentClassifier) {
     intent = await classifyIntent(input.request, history, selection);
     trace.push(
       event(
@@ -396,12 +416,13 @@ export async function createRunLive(input: {
 
       // 相似度低到連「是不是校務問題」都不成立，而且分類器沒意見 →
       // 當成一般問題處理，用較輕的標示。
-      if (!intent.classified && score < config.rag.offtopicScore) {
+      const offtopicScore = config.rag.providerOfftopicScore[selection.embedding];
+      if (!intent.classified && Math.max(score, result.expandedTopScore) < offtopicScore) {
         trace.push(
           event(
             "tool",
             "lookup_qa · OUT_OF_SCOPE",
-            `最高相似度 ${score.toFixed(3)} 低於服務範圍門檻 ${config.rag.offtopicScore}。`,
+            `最高相似度 ${Math.max(score, result.expandedTopScore).toFixed(3)} 低於服務範圍門檻 ${offtopicScore}。`,
             "warning",
           ),
         );
@@ -425,7 +446,7 @@ export async function createRunLive(input: {
         event(
           "tool",
           "lookup_qa · QA_MISS",
-          `最高相似度 ${score.toFixed(3)} 低於門檻 ${config.rag.minScore}，知識庫沒有可引用的條文。`,
+          `原始相似度 ${score.toFixed(3)}，擴展相似度 ${result.expandedTopScore.toFixed(3)}。${result.reason}`,
           "warning",
         ),
         event(
@@ -437,7 +458,7 @@ export async function createRunLive(input: {
       );
       return ungroundedRun(run, input, trace, {
         mode: "campus-miss",
-        reason: `RAG 最高相似度 ${score.toFixed(3)} 低於門檻 ${config.rag.minScore}，沒有找到正規解答。`,
+        reason: `${result.reason}（原始相似度 ${score.toFixed(3)}）`,
         selection,
       });
     }
@@ -450,7 +471,7 @@ export async function createRunLive(input: {
       event(
         "tool",
         "lookup_qa · OK",
-        `命中 ${result.citations.length} 筆條目，最高相似度 ${result.topScore.toFixed(3)}。`,
+        `命中 ${result.citations.length} 筆條目，原始相似度 ${result.topScore.toFixed(3)}，擴展相似度 ${result.expandedTopScore.toFixed(3)}。${result.reason}`,
       ),
       event("answer", "已生成有依據的回答", result.answer),
       event("guard", "來源檢核通過", `回答附 qa_id 與適用學年度：\n${sources}`),
@@ -470,10 +491,26 @@ export async function createRunLive(input: {
       );
     }
     run.outcome = "完成具來源的回答；標示為非正式預審。";
-    run.answer = result.answer;
+    const citedSemesters = [...new Set(result.citations
+      .filter((citation) => citation.qaId.startsWith("DEPT-OFFERING-") && /^\d{2,3}-[12]$/.test(citation.effectiveYear))
+      .map((citation) => citation.effectiveYear))];
+    const nextSteps = citedSemesters.length === 1 && !readOnlyFollowUp
+      ? ["course_catalog", ...result.nextSteps]
+      : result.nextSteps;
+    const followUps = buildAnswerFollowUps(
+      nextSteps,
+      input.request,
+      history.map((turn) => turn.user),
+      input.planningPreferences?.targetSemester,
+      citedSemesters.length === 1 ? citedSemesters[0] : undefined,
+    );
+    run.answer = followUps.length
+      ? `${result.answer}\n\n需要我接著查下面其中一項嗎？`
+      : result.answer;
     run.visual = {
       kind: "slide",
       title: "引用來源",
+      followUps,
       summary: `檢索 ${result.citations.length} 筆條目，最高相似度 ${result.topScore.toFixed(3)}。`,
       bullets: result.citations.map(
         (c) =>
@@ -483,7 +520,7 @@ export async function createRunLive(input: {
         ...result.citations.map((c) => ({
           qaId: c.qaId,
           title: c.title,
-          url: null,
+          url: c.source || null,
           effectiveYear: c.effectiveYear,
         })),
         // 用到私人摘要時一併列出來源，使用者才看得出哪一句是依據他自己的
@@ -611,7 +648,7 @@ async function ungroundedRun(
     summary: options.reason,
     bullets: campusMiss
       ? [
-          `RAG 檢索：沒有任何條目達到門檻 ${config.rag.minScore}`,
+          "RAG 檢索：未確認足以支持回答的條文",
           "回答來源：語言模型的一般認知，不是校內規章",
           "引用條文：0 筆（沒有可引用的依據）",
           ...(personalCitations.length > 0

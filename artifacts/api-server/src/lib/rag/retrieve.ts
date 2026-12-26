@@ -1,15 +1,12 @@
 /**
  * 檢索 + 有依據的回答。
  *
- * 相似度門檻先決定是否允許回答；命中後再把「事實草稿」與「自然語氣」分層，
+ * 混合檢索與重排確認證據；命中後再把「事實草稿」與「自然語氣」分層，
  * 避免為了語氣好讀而改動學分、日期或引用。
  */
-import { config } from "../config";
 import type { ConversationTurn } from "../conversation-context";
 import { buildRetrievalQuestion } from "../conversation-context";
-import { embed } from "../llm/provider";
 import {
-  embeddingIndexOf,
   resolveSelection,
   type ModelSelection,
 } from "../llm/selection";
@@ -18,8 +15,8 @@ import {
   type StudentContextBlock,
 } from "../student-context";
 import { generateGroundedAnswer } from "./grounded-answer";
-import { rerank } from "./rerank";
-import { requireEmbeddingIndex, search } from "./store";
+import { retrieveEvidence } from "./retrieval";
+import { GROUNDING_FOOTER } from "./grounded-answer-utils";
 
 export type Citation = {
   qaId: string;
@@ -39,13 +36,16 @@ export type Citation = {
 export type PersonalSource = { qaId: string; title: string };
 
 export type RetrievalResult =
-  | { status: "QA_MISS"; topScore: number; citations: [] }
+  | { status: "QA_MISS"; topScore: number; expandedTopScore: number; reason: string; citations: [] }
   | {
       status: "OK";
       answer: string;
       citations: Citation[];
       topScore: number;
+      expandedTopScore: number;
+      reason: string;
       personalSources: PersonalSource[];
+      nextSteps: string[];
     };
 
 export async function retrieveAndAnswer(
@@ -54,55 +54,62 @@ export async function retrieveAndAnswer(
   studentContext: StudentContextBlock = defaultStudentContextBlock(),
   selection: ModelSelection = resolveSelection(),
 ): Promise<RetrievalResult> {
-  // 先擋掉「選的模型還沒建索引」：這比查出一堆無意義的相似度好得多
-  requireEmbeddingIndex(embeddingIndexOf(selection));
-
   const retrievalQuestion = buildRetrievalQuestion(question, history);
-  const query = await embed([retrievalQuestion], "query", selection.embedding);
-
-  // 開重排時先取較多候選；門檻仍用向量分數最大值判定（召回），
-  // 重排只負責決定哪幾段進 evidence（精度）。
-  const candidateCount = config.rag.rerank
-    ? Math.max(config.rag.topK, config.rag.rerankCandidates)
-    : config.rag.topK;
-
-  const candidates = search(query.vectors[0]!, candidateCount, query);
-  const topScore = candidates[0]?.score ?? 0;
-
-  if (topScore < config.rag.minScore) {
-    return { status: "QA_MISS", topScore, citations: [] };
+  const { hits, topScore, expandedTopScore, reason } = await retrieveEvidence(retrievalQuestion, selection);
+  if (hits.length === 0) {
+    return { status: "QA_MISS", topScore, expandedTopScore, reason, citations: [] };
   }
 
-  const hits = config.rag.rerank
-    ? (await rerank(retrievalQuestion, candidates, config.rag.topK, selection)).chunks
-    : candidates.slice(0, config.rag.topK);
+  // 即時名額查詢有明確的公開資料限制時，直接引用限制條文說明查不到的原因。
+  const limitation = /(?:目前|剩餘|剩下|還有|剩).{0,12}名額/.test(question)
+    ? hits.find((hit) => hit.docId.startsWith("DEPT-OFFERING-") &&
+        hit.text.includes("訪客查詢不提供選課人數與人數上限"))
+    : undefined;
+  const result = limitation
+    ? {
+      answer: `公開課程查詢沒有提供選課人數與人數上限，因此無法確認目前剩餘名額。請至當期個人 Portal 查詢。[${limitation.id}]\n\n${GROUNDING_FOOTER}`,
+      nextSteps: ["course_catalog"],
+    }
+    : await generateGroundedAnswer({
+      question,
+      history,
+      studentContext,
+      selection,
+      evidence: hits.map((hit) => ({
+        id: hit.id,
+        effectiveYear: hit.effectiveYear,
+        text: hit.text,
+      })),
+    });
+  if (result === null) {
+    return { status: "QA_MISS", topScore, expandedTopScore, reason: "事實整理確認目前證據不足以回答。", citations: [] };
+  }
+  const { answer, nextSteps } = result;
 
-  const answer = await generateGroundedAnswer({
-    question,
-    history,
-    studentContext,
-    selection,
-    evidence: hits.map((hit) => ({
-      id: hit.id,
-      effectiveYear: hit.effectiveYear,
-      text: hit.text,
-    })),
-  });
+  const citations = hits.filter((hit) => answer.includes(`[${hit.id}]`)).map((hit) => ({
+    qaId: hit.id,
+    title: hit.title,
+    source: hit.source,
+    effectiveYear: hit.effectiveYear,
+    score: Number(hit.score.toFixed(4)),
+  }));
+  const semesters = [...new Set(citations.map((item) => item.effectiveYear)
+    .filter((year) => /^\d{2,3}-[12]$/.test(year)))];
+  const scopeNote = semesters.length
+    ? `\n\n引用資料適用學期：${semesters.join("、")}。其他學期的規定與開課資訊須另行確認。`
+    : "";
 
   return {
     status: "OK",
-    answer,
+    answer: answer + scopeNote,
     topScore,
-    personalSources: studentContext.personalCitations.map((citation) => ({
+    expandedTopScore,
+    reason,
+    nextSteps,
+    personalSources: studentContext.personalCitations.filter((citation) => answer.includes(`[${citation.id}]`)).map((citation) => ({
       qaId: citation.id,
       title: citation.title,
     })),
-    citations: hits.map((hit) => ({
-      qaId: hit.id,
-      title: hit.title,
-      source: hit.source,
-      effectiveYear: hit.effectiveYear,
-      score: Number(hit.score.toFixed(4)),
-    })),
+    citations,
   };
 }

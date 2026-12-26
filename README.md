@@ -77,7 +77,8 @@ Copy-Item .env.example .env
 | `FREE_TEXT_MODE` | `live` = 自由輸入走真實 LLM；`disabled` = 完全離線 |
 | `AGENT_MODE` | 情境按鈕用的。`mock` = 固定測試資料，不花 API 額度 |
 | `PAID_RUNS_PER_DAY` | 每人 24 小時內可用付費模型（OpenAI／Gemini）幾次，預設 20，`0` = 不限。對話與課表指令共用同一個額度；自架模型不計入。同學可以自己選模型，但帳是你在付 |
-| `RAG_MIN_SCORE` | 決定回答標示為「有依據」還是「未經 RAG 確認」。**目前沒有 eval 證據**，見 `封測待辦清單.md` §5.1 |
+| `RAG_MIN_SCORE` | 語意候選門檻，另以關鍵字檢索與重排確認依據。可用 `RAG_MIN_SCORE_OPENAI`、`RAG_MIN_SCORE_GEMINI`、`RAG_MIN_SCORE_OLLAMA` 分別設定；見 `封測待辦清單.md` §5 |
+| `RERANK_CANDIDATES` | 混合檢索後交給模型審核的候選數量，預設 40 |
 | `SEED_DEMO_USERS` | 共用或正式環境必須維持 `false` |
 | — | **註冊的帳號／密碼格式限制目前為了測試而放寬**，開放給同學前要還原，見 `封測待辦清單.md` §1 |
 | `CAMPUSFLOW_DB_PATH` | 留空用 `.data/campus-agent.sqlite`。上線必須指向持久化磁碟 |
@@ -169,8 +170,11 @@ Get-NetTCPConnection -LocalPort 5000,5173 -State Listen |
 node .tools\pnpm\bin\pnpm.cjs --filter @workspace/api-server run test
 ```
 
-334 項測試，不呼叫任何 API（含 27 項 HTTP 層測試，用 `app.listen(0)` 取隨機埠，
-以及 11 項用 repo 裡真實 115-2 開課目錄跑的規劃器回歸測試）。
+396 項測試（含 44 項 HTTP 層測試，用 `app.listen(0)` 取隨機埠，以及 11 項用
+repo 裡真實 115-2 開課目錄跑的規劃器回歸測試）。目前沒有任何一項會呼叫 API，
+但這靠的是沒有測試走到即時問答那條路線，不是靠設定擋住 —— `test-env.ts`
+沒有覆寫 `AGENT_MODE`，所以新測試若讓請求落到 RAG 或無依據回答，會真的
+呼叫 `.env` 裡設定的供應商。
 測試會把 `CAMPUSFLOW_DB_PATH` 覆寫為 `:memory:`、`LOG_LEVEL` 覆寫為 `silent`
 （`src/lib/test-env.ts`，必須是測試檔的第一個 import），所以不會污染開發資料庫，
 HTTP 測試的請求日誌也不會蓋掉測試結果。

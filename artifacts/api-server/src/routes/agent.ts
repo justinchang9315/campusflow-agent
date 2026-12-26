@@ -34,8 +34,12 @@ import {
   touchConversation,
 } from "../lib/conversations";
 import { requireAuth } from "../middlewares/require-auth";
-import { getStudentContextForSession } from "../lib/student-records/session-store";
+import { getStudentContextForWorkspace } from "../lib/student-records/session-store";
 import { buildPlanningSnapshot } from "../lib/course-planner/conversation";
+import { buildRetrievalQuestion } from "../lib/conversation-context";
+import { findActiveWorkspaceBySession } from "../lib/agent-workspace/repository";
+import { findPreferences } from "../lib/course-planner/preferences";
+import { withPlanningPreferences } from "../lib/student-context";
 
 const router: IRouter = Router();
 
@@ -154,16 +158,21 @@ router.post("/agent/runs", async (req, res) => {
       )
     : [];
 
+  const workspace = useLive ? findActiveWorkspaceBySession(req.sessionToken!) : null;
+  const preferences = workspace ? findPreferences(workspace.id) : null;
   const run = useLive
     ? await createRunLive({
         ...input,
         history,
         // 問題一併傳進去：私人摘要會依這次的問題切段檢索，
         // 不相關的修課紀錄不會離開伺服器行程（見 personal-index.ts）。
-        studentContext: getStudentContextForSession(
-          req.sessionToken!,
-          input.request,
+        studentContext: withPlanningPreferences(
+          getStudentContextForWorkspace(workspace, {
+            question: buildRetrievalQuestion(input.request, history),
+          }),
+          preferences,
         ),
+        planningPreferences: preferences,
         // thunk：只有走到排課路線時才會解析。它會查資料庫，而且在條件
         // 齊備時會真的跑一次規劃器 —— 那個成本不該由每一則訊息負擔。
         planning: () => buildPlanningSnapshot(req.sessionToken!),

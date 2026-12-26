@@ -24,12 +24,19 @@ knowledge.zip
 # 開發紀錄、舊的平台說明與設計文件：留在本機，不進版控。
 #
 # 11_17.md     單日的開發紀錄，結論已寫進 封測待辦清單.md 第 0 節。
+# 2026-12-26.md 同上，單日紀錄。開課查詢與檢索改寫的結果已寫進
+#              README.md 的環境變數表與 .env.example 的註解。
 # replit.md    README.md 之前的專案說明。它的「Run & Operate」已經過時
 #              （例如叫人用 `pnpm --filter @workspace/api-server run dev`，
 #              而那個 script 內部鏈了 pnpm，實際上跑不起來），留著只會
 #              讓 clone 下來的人照一份錯的指令走。
+# 執行指令.md  本機的操作指令，含 .tools 下的 node 路徑與哪幾條 package
+#              script 在這台機器上跑不起來。那些是本機環境的結論，不是
+#              專案的，進版控會變成下一份過時的 Run & Operate。
 11_17.md
+2026-12-26.md
 replit.md
+執行指令.md
 
 # 規格、驗收條件與待辦（2026-12-10 移出版控）。
 #

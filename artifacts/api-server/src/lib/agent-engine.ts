@@ -9,6 +9,7 @@
 import { randomUUID } from "node:crypto";
 import { config, type ProviderName } from "./config";
 import { database } from "./sqlite";
+import type { CourseBrowseContext } from "./conversation-context";
 
 type Risk = "L0" | "L1" | "L2";
 type TraceStatus = "ok" | "warning" | "blocked" | "pending";
@@ -64,6 +65,8 @@ export type AgentVisual = {
     href: string;
     hint?: string | null;
   }>;
+  followUps?: Array<{ label: string; request: string }>;
+  courseBrowse?: CourseBrowseContext;
   sources?: Array<{
     qaId: string;
     title: string;

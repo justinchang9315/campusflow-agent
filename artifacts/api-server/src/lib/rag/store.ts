@@ -237,7 +237,8 @@ function diversify(scored: ScoredChunk[]): ScoredChunk[] {
   return [...best.values()].sort((a, b) => b.score - a.score);
 }
 
-export function search(queryVector: number[], topK: number, model: EmbeddingModel): ScoredChunk[] {
+/** 完整相似度排序，供混合檢索在去重與截取候選前進行字面比對。 */
+export function scoreChunks(queryVector: number[], model: EmbeddingModel): ScoredChunk[] {
   const index = requireEmbeddingIndex(model);
   if (queryVector.length !== index.dimensions) {
     throw new Error(
@@ -285,5 +286,9 @@ export function search(queryVector: number[], topK: number, model: EmbeddingMode
     });
   }
 
-  return diversify(scored.sort((a, b) => b.score - a.score)).slice(0, topK);
+  return scored.sort((a, b) => b.score - a.score);
+}
+
+export function search(queryVector: number[], topK: number, model: EmbeddingModel): ScoredChunk[] {
+  return diversify(scoreChunks(queryVector, model)).slice(0, topK);
 }

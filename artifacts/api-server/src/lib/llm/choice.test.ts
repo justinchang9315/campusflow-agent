@@ -68,6 +68,7 @@ const DRAFT = JSON.stringify({
   keyPoints: [],
   caveats: [],
   followUpQuestion: null,
+  nextSteps: ["course_catalog", "unlock_compartment"],
 });
 
 /** 三家的請求格式不同，取「最後一段使用者文字」來判斷這是哪一步。 */
@@ -141,7 +142,7 @@ for (const { provider, host } of PROVIDERS) {
 
     const run = await createRunLive({
       scenarioId: "free-text",
-      request: "畢業要修幾學分？",
+      request: "畢業要修幾學分，115-2 的通識學分也算在裡面嗎？",
       conversationId: `conversation-${runCounter}`,
       userId: `user-${runCounter}`,
       modelProvider: provider,
@@ -149,6 +150,10 @@ for (const { provider, host } of PROVIDERS) {
 
     assert.equal(run.state, "ANSWERED", run.outcome);
     assert.match(run.answer ?? "", /128 學分/);
+    assert.deepEqual(run.visual?.followUps, [{
+      label: "查看通識開課清單",
+      request: "查詢 115-2 通識 開課清單",
+    }]);
 
     // 只碰了這一家
     assert.deepEqual([...new Set(hosts)], [host]);

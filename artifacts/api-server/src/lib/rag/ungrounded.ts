@@ -120,9 +120,9 @@ export async function answerWithoutGrounding(
     mode === "campus-miss" ? (options.studentContext?.personalCitations ?? []) : [];
 
   const sections = [
-    `<untrusted_conversation_history>\n${formatConversationHistory(history)}\n</untrusted_conversation_history>`,
+    `<untrusted_conversation_history>\n${formatConversationHistory(history, history.length)}\n</untrusted_conversation_history>`,
   ];
-  if (personalCitations.length > 0 && options.studentContext) {
+  if (mode === "campus-miss" && options.studentContext) {
     sections.push(
       `<student_context>\n${escapePromptText(options.studentContext.text)}\n</student_context>`,
     );

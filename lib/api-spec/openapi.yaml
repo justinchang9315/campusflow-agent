@@ -2025,6 +2025,29 @@ components:
             render only values starting with "/" or "#".
           items:
             $ref: "#/components/schemas/AgentVisualAction"
+        followUps:
+          type: array
+          description: Optional read-only questions submitted only when selected by the user.
+          items:
+            type: object
+            required: [label, request]
+            properties:
+              label: { type: string }
+              request: { type: string }
+        courseBrowse:
+          type: object
+          required: [semester]
+          properties:
+            semester: { type: string }
+            topic: { type: string }
+            showSchedule: { type: boolean }
+            weekday: { type: integer }
+            englishOnly: { type: boolean }
+            periodRange:
+              type: array
+              items: { type: integer }
+              minItems: 2
+              maxItems: 2
         sources:
           type: array
           items:

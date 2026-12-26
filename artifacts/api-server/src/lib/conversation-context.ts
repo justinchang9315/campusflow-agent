@@ -6,6 +6,17 @@
 export type ConversationTurn = {
   user: string;
   assistant: string;
+  courseBrowse?: CourseBrowseContext;
+  followUpRequests?: string[];
+};
+
+export type CourseBrowseContext = {
+  semester: string;
+  topic?: string;
+  showSchedule?: boolean;
+  weekday?: number;
+  englishOnly?: boolean;
+  periodRange?: [number, number];
 };
 
 const FOLLOW_UP_PATTERN =
@@ -49,13 +60,17 @@ export function buildRetrievalQuestion(
   turns: ConversationTurn[],
 ): string {
   const current = question.trim();
-  const previous = turns.at(-1)?.user.trim();
-  if (!previous) return current;
 
   const looksLikeFollowUp =
     FOLLOW_UP_PATTERN.test(current) ||
     (current.length <= 12 && /(呢|剛剛|剛才|前面)/.test(current));
-  if (!looksLikeFollowUp) return current;
 
-  return `前一個問題：${previous.slice(0, 500)}\n目前追問：${current}`;
+  if (!looksLikeFollowUp || turns.length === 0) return current;
+  const recent = turns.slice(-3);
+  const context: string[] = [];
+  for (const turn of recent.reverse()) {
+    context.unshift(compact(turn.user, 200));
+    if (!FOLLOW_UP_PATTERN.test(turn.user.trim())) break;
+  }
+  return `前文問題：${context.join("／")}\n目前追問：${current}`;
 }

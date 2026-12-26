@@ -21,6 +21,8 @@ export * from './agentTraceEvent';
 export * from './agentTraceEventStatus';
 export * from './agentVisual';
 export * from './agentVisualAction';
+export * from './agentVisualCourseBrowse';
+export * from './agentVisualFollowUpsItem';
 export * from './agentVisualKind';
 export * from './agentVisualMetric';
 export * from './agentVisualSource';

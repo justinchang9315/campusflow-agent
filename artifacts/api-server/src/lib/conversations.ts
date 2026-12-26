@@ -187,7 +187,16 @@ export function listRecentConversationTurns(
           run.state === "UNVERIFIED") &&
         run.answer
       ) {
-        turns.push({ user: run.request, assistant: run.answer });
+        const usesPersonalData =
+          /MY-RECORD#\d+/.test(run.answer) ||
+          run.visual?.sources?.some((source) => source.qaId.startsWith("MY-RECORD#")) ||
+          run.trace?.some((item) => item.title.startsWith("course_planner ·"));
+        turns.push({
+          user: run.request,
+          assistant: usesPersonalData ? "（先前的個人化結果需依目前已授權的資料重新確認。）" : run.answer,
+          courseBrowse: run.visual?.courseBrowse,
+          followUpRequests: run.visual?.followUps?.map((item) => item.request),
+        });
       }
     } catch {
       // 舊資料若損壞就略過，不讓短期記憶拖垮新請求。

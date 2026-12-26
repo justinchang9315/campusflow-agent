@@ -8,6 +8,7 @@ export type GroundedDraft = {
   keyPoints: GroundedStatement[];
   caveats: string[];
   followUpQuestion: string | null;
+  nextSteps?: string[];
 };
 
 export const GROUNDING_FOOTER =
@@ -93,6 +94,9 @@ export function parseGroundedDraft(
   if (followUpQuestion === undefined) {
     return { draft: null, error: "追問欄位格式不正確" };
   }
+  const nextSteps = Array.isArray(record.nextSteps)
+    ? record.nextSteps.filter((item): item is string => typeof item === "string").slice(0, 3)
+    : undefined;
 
   return {
     draft: {
@@ -100,6 +104,7 @@ export function parseGroundedDraft(
       keyPoints: keyPoints as GroundedStatement[],
       caveats: caveats.map((item) => item.trim()).filter(Boolean),
       followUpQuestion,
+      nextSteps,
     },
     error: null,
   };

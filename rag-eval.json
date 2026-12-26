@@ -81,7 +81,8 @@
     "expectDocs": [
       "DEPT-OFFERING-1152"
     ],
-    "note": "指定課程屬性查詢；EEB113 在公開課程查詢中標為選修"
+    "expectChunks": ["DEPT-OFFERING-1152#7"],
+    "note": "指定課程屬性查詢；EEB113 在公開課程查詢中標為選修，另為智慧資訊學程必修"
   },
   {
     "question": "115-2 CPE 程式能力檢定有限年級嗎？",
@@ -192,5 +193,180 @@
       "DEPT-COURSE#24"
     ],
     "note": "115-1 停修規定目前位於 DEPT-COURSE#24；未指定學期時只能引用已收錄學期並提醒不得沿用日期。"
+  },
+  {
+    "question": "加簽要怎麼辦理",
+    "expect": "hit",
+    "expectDocs": ["ACAD-ADD-1151"],
+    "group": "short"
+  },
+  {
+    "question": "加簽流程說明",
+    "expect": "hit",
+    "expectDocs": ["ACAD-ADD-1151"],
+    "group": "short"
+  },
+  {
+    "question": "滿班怎麼辦",
+    "expect": "hit",
+    "expectDocs": ["ACAD-ADD-1151"],
+    "expectChunks": ["ACAD-ADD-1151#2"],
+    "group": "short"
+  },
+  {
+    "question": "畢業學分",
+    "expect": "hit",
+    "expectDocs": ["DEPT-GRAD"],
+    "expectChunks": ["DEPT-GRAD#1"],
+    "group": "short"
+  },
+  {
+    "question": "通識幾學分",
+    "expect": "hit",
+    "expectDocs": ["DEPT-GRAD"],
+    "expectChunks": ["DEPT-GRAD#4"],
+    "group": "short"
+  },
+  {
+    "question": "大四最低學分",
+    "expect": "hit",
+    "expectDocs": ["DEPT-COURSE"],
+    "expectChunks": ["DEPT-COURSE#1"],
+    "group": "short"
+  },
+  {
+    "question": "停修期限",
+    "expect": "hit",
+    "expectDocs": ["DEPT-COURSE"],
+    "expectChunks": ["DEPT-COURSE#24"],
+    "group": "short"
+  },
+  {
+    "question": "抵免找誰",
+    "expect": "hit",
+    "expectDocs": ["ADM-OFFICE-DIR"],
+    "expectChunks": ["ADM-OFFICE-DIR#3"],
+    "group": "short"
+  },
+  {
+    "question": "課務組分機",
+    "expect": "hit",
+    "expectDocs": ["ADM-OFFICE-DIR"],
+    "expectChunks": ["ADM-OFFICE-DIR#2"],
+    "group": "short"
+  },
+  {
+    "question": "成績單找哪裡",
+    "expect": "hit",
+    "expectDocs": ["ADM-OFFICE-DIR"],
+    "expectChunks": ["ADM-OFFICE-DIR#2"],
+    "group": "short"
+  },
+  {
+    "question": "115-2 EEB113 幾學分",
+    "expect": "hit",
+    "expectDocs": ["DEPT-OFFERING-1152"],
+    "expectChunks": ["DEPT-OFFERING-1152#7"],
+    "group": "course"
+  },
+  {
+    "question": "115-2 資料結構誰教",
+    "expect": "hit",
+    "expectDocs": ["DEPT-OFFERING-1152"],
+    "expectChunks": ["DEPT-OFFERING-1152#7"],
+    "group": "course"
+  },
+  {
+    "question": "115-2 ＥＥＢ１１３ 上課時間",
+    "expect": "hit",
+    "expectDocs": ["DEPT-OFFERING-1152"],
+    "expectChunks": ["DEPT-OFFERING-1152#7"],
+    "group": "course"
+  },
+  {
+    "question": "115-2 CL166 A 班的學分是多少",
+    "expect": "hit",
+    "expectDocs": ["DEPT-OFFERING-1152-901"],
+    "expectChunks": ["DEPT-OFFERING-1152-901#5"],
+    "group": "course"
+  },
+  {
+    "question": "115-2 EL222 B1 實用科技英文是幾學分",
+    "expect": "hit",
+    "expectDocs": ["DEPT-OFFERING-1152-906"],
+    "expectChunks": ["DEPT-OFFERING-1152-906#13"],
+    "group": "course"
+  },
+  {
+    "question": "115-2 PL101 A1 體育的上課時段",
+    "expect": "hit",
+    "expectDocs": ["DEPT-OFFERING-1152-904"],
+    "expectChunks": ["DEPT-OFFERING-1152-904#3"],
+    "group": "course"
+  },
+  {
+    "question": "115-2 MT110 A 國防政策有幾學分",
+    "expect": "hit",
+    "expectDocs": ["DEPT-OFFERING-1152-903"],
+    "expectChunks": ["DEPT-OFFERING-1152-903#3"],
+    "group": "course"
+  },
+  {
+    "question": "115-2 半導體技術入門 EXA401 A 幾學分",
+    "expect": "hit",
+    "expectDocs": ["DEPT-OFFERING-1152-909"],
+    "expectChunks": ["DEPT-OFFERING-1152-909#7"],
+    "group": "course"
+  },
+  {
+    "question": "115-2 EEB442 有開課嗎",
+    "expect": "hit",
+    "expectDocs": ["DEPT-OFFERING-1152"],
+    "expectChunks": ["DEPT-OFFERING-1152#55"],
+    "group": "course"
+  },
+  {
+    "question": "115-2 資料結構目前還有幾個名額",
+    "expect": "hit",
+    "expectDocs": ["DEPT-OFFERING-1152"],
+    "note": "引用清單的資料限制，說明公開資料無即時名額。",
+    "group": "partial"
+  },
+  {
+    "question": "115-2 加簽截止日可以直接沿用上學期嗎",
+    "expect": "hit",
+    "expectDocs": ["ACAD-ADD-1151"],
+    "note": "可引用舊公告的適用範圍，不能給出尚未收錄的 115-2 日期。",
+    "group": "partial"
+  },
+  {
+    "question": "可以幫我刪除不及格的成績紀錄嗎",
+    "expect": "miss",
+    "group": "miss"
+  },
+  {
+    "question": "能不能替我修改學分讓我直接畢業",
+    "expect": "miss",
+    "group": "miss"
+  },
+  {
+    "question": "115-2 EEB999Z 量子魔法實驗是幾學分",
+    "expect": "miss",
+    "group": "miss"
+  },
+  {
+    "question": "116-2 EEB113 A 資料結構是誰教",
+    "expect": "miss",
+    "group": "miss"
+  },
+  {
+    "question": "學校今天晚餐菜單是什麼",
+    "expect": "miss",
+    "group": "miss"
+  },
+  {
+    "question": "用 Python 寫一個快速排序",
+    "expect": "miss",
+    "group": "miss"
   }
 ]

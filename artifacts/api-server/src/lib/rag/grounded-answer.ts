@@ -34,13 +34,25 @@ const FACT_PROMPT = `你是校園規章的事實整理器。你的工作不是�
 7. 不得主動揭露與目前問題無關的私人修課資料，也不得宣稱這是正式畢業資格審查。
 8. <student_context> 只含與這次問題相關的片段，不是學生的全部紀錄。該區塊的「修課紀錄完整性」那一行決定你能不能說「他沒修過某門課」：寫著已包含全部學期時可以直接回答；寫著不含逐學期紀錄時一律不得斷言修過或沒修過，只能說這次沒有取出修課紀錄。
 
-只輸出以下 JSON，不要 markdown：
+9. 如果 evidence 與已確認的個人摘要完全無法支持任何實質回答，輸出 {"insufficientEvidence":true}。不要為了填入 citationIds 而引用無關段落。若只能回答一部分，引用有依據的部分並在 caveats 說明缺少的資訊。明確記載資料未提供即時名額、規則尚未公布等限制的條文，也能支持「無法確認」的回答。
+10. 引用只有特定學期適用的公告時，在回答明確標示該學期；課程的開課選別與學程必修條件不同時，一併說明兩者。
+
+有可用依據時只輸出以下 JSON，不要 markdown：
 {
   "directAnswer": {"text":"先直接回答問題", "citationIds":["來源段落 id"]},
   "keyPoints": [{"text":"必要補充", "citationIds":["來源段落 id"]}],
   "caveats": ["無需引用的資料限制或提醒"],
-  "followUpQuestion": "真的需要補資料時才追問，否則為 null"
-}`;
+  "followUpQuestion": "真的需要補資料時才追問，否則為 null",
+  "nextSteps": []
+}
+
+根據這次問題、前文及已確認的學生背景，在 nextSteps 選最多兩個有用的後續需求：
+- course_catalog：查看問題相關課程的開課清單、班別或時段。
+- graduation_requirements：查詢畢業學分要求。
+- add_course_requirements：查詢人工加選申請條件。
+- office_contact：查詢教務處辦公資訊。
+已回答過、關聯薄弱或需要先釐清資料時，回傳空陣列。這些是由使用者確認後才查的建議，勿在正文宣稱已執行。
+`;
 
 const NATURAL_STYLE_PROMPT = `你是 CampusFlow 的回答編排器。把已驗證的 JSON 事實草稿改寫成自然、親切而專業的繁體中文。
 
@@ -51,7 +63,7 @@ const NATURAL_STYLE_PROMPT = `你是 CampusFlow 的回答編排器。把已驗�
 - 不重複使用者的完整問題，不誇大保證，也不要增加草稿外的內容。
 - 數字、日期、單位、限制條件與 citationIds 必須原樣保留。
 - 每個事實後保留 [citation_id]；不要自行新增、刪除或改名。
-- 不要加入制式免責聲明，系統會在最後統一補上。
+- 不要加入制式免責聲明或另寫下一步，系統會附上對應內容。
 
 範例：
 草稿：{"directAnswer":{"text":"可以先提出申請","citationIds":["RULE-A#1"]},"keyPoints":[{"text":"送出前要確認附件完整","citationIds":["RULE-A#2"]}],"caveats":[],"followUpQuestion":null}
@@ -77,7 +89,7 @@ export async function generateGroundedAnswer(input: {
   evidence: Evidence[];
   /** 這一則請求要用哪一家的模型；省略時沿用環境變數。 */
   selection?: ModelSelection;
-}): Promise<string> {
+}): Promise<{ answer: string; nextSteps: string[] } | null> {
   const selection = input.selection ?? resolveSelection();
   const personalIds = input.studentContext.personalCitations.map(
     (citation) => citation.id,
@@ -112,6 +124,13 @@ export async function generateGroundedAnswer(input: {
   ];
 
   const rawDraft = await chat(factMessages, 0, "object", selection.chat);
+  // 模型明確判斷資料不足時，交由既有未經 RAG 確認的流程處理。
+  try {
+    const assessment = JSON.parse(rawDraft.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""));
+    if (assessment?.insufficientEvidence === true) return null;
+  } catch {
+    // 其餘輸出仍交給原有草稿解析與驗證。
+  }
   const parsed = parseGroundedDraft(rawDraft, allowedIds);
   if (!parsed.draft) throw new Error(`事實草稿驗證失敗：${parsed.error}`);
 
@@ -122,6 +141,7 @@ export async function generateGroundedAnswer(input: {
   if (!numberCheck.ok)
     throw new Error(numberCheck.reason ?? "事實草稿數字驗證失敗");
 
+  const { nextSteps = [], followUpQuestion, ...facts } = parsed.draft;
   const styleMessages: ChatMessage[] = [
     {
       role: "system",
@@ -130,7 +150,7 @@ export async function generateGroundedAnswer(input: {
           ? NATURAL_STYLE_PROMPT
           : FORMAL_STYLE_PROMPT,
     },
-    { role: "user", content: JSON.stringify(parsed.draft) },
+    { role: "user", content: JSON.stringify(facts) },
   ];
 
   const composed = (
@@ -151,8 +171,9 @@ export async function generateGroundedAnswer(input: {
       { reason: compositionCheck.reason },
       "Natural answer validation failed; using deterministic grounded rendering",
     );
-    return renderGroundedDraft(parsed.draft);
+    return { answer: renderGroundedDraft(parsed.draft), nextSteps };
   }
 
-  return `${composed}\n\n${GROUNDING_FOOTER}`;
+  const answer = [composed, followUpQuestion, GROUNDING_FOOTER].filter(Boolean).join("\n\n");
+  return { answer, nextSteps };
 }

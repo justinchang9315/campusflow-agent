@@ -103,6 +103,11 @@ export const ListConversationRunsParams = zod.object({
   "id": zod.coerce.string()
 })
 
+export const listConversationRunsResponseVisualOneCourseBrowsePeriodRangeMin = 2;
+export const listConversationRunsResponseVisualOneCourseBrowsePeriodRangeMax = 2;
+
+
+
 export const ListConversationRunsResponseItem = zod.object({
   "id": zod.string(),
   "conversationId": zod.string(),
@@ -137,6 +142,18 @@ export const ListConversationRunsResponseItem = zod.object({
   "href": zod.string().describe('In-app path, always server-chosen'),
   "hint": zod.string().nullish()
 })).optional().describe('Next-step links chosen by the server. href is never produced by the model: these buttons navigate the user, so letting a model pick the destination would hand navigation to generated text. Clients must render only values starting with "/" or "#".'),
+  "followUps": zod.array(zod.object({
+  "label": zod.string(),
+  "request": zod.string()
+})).optional().describe('Optional read-only questions submitted only when selected by the user.'),
+  "courseBrowse": zod.object({
+  "semester": zod.string(),
+  "topic": zod.string().optional(),
+  "showSchedule": zod.boolean().optional(),
+  "weekday": zod.number().int().optional(),
+  "englishOnly": zod.boolean().optional(),
+  "periodRange": zod.array(zod.number().int()).min(listConversationRunsResponseVisualOneCourseBrowsePeriodRangeMin).max(listConversationRunsResponseVisualOneCourseBrowsePeriodRangeMax).optional()
+}).optional(),
   "sources": zod.array(zod.object({
   "qaId": zod.string(),
   "title": zod.string(),
@@ -1048,6 +1065,11 @@ export const ListModelProvidersResponse = zod.object({
 })
 
 
+export const listAgentRunsResponseVisualOneCourseBrowsePeriodRangeMin = 2;
+export const listAgentRunsResponseVisualOneCourseBrowsePeriodRangeMax = 2;
+
+
+
 export const ListAgentRunsResponseItem = zod.object({
   "id": zod.string(),
   "conversationId": zod.string(),
@@ -1082,6 +1104,18 @@ export const ListAgentRunsResponseItem = zod.object({
   "href": zod.string().describe('In-app path, always server-chosen'),
   "hint": zod.string().nullish()
 })).optional().describe('Next-step links chosen by the server. href is never produced by the model: these buttons navigate the user, so letting a model pick the destination would hand navigation to generated text. Clients must render only values starting with "/" or "#".'),
+  "followUps": zod.array(zod.object({
+  "label": zod.string(),
+  "request": zod.string()
+})).optional().describe('Optional read-only questions submitted only when selected by the user.'),
+  "courseBrowse": zod.object({
+  "semester": zod.string(),
+  "topic": zod.string().optional(),
+  "showSchedule": zod.boolean().optional(),
+  "weekday": zod.number().int().optional(),
+  "englishOnly": zod.boolean().optional(),
+  "periodRange": zod.array(zod.number().int()).min(listAgentRunsResponseVisualOneCourseBrowsePeriodRangeMin).max(listAgentRunsResponseVisualOneCourseBrowsePeriodRangeMax).optional()
+}).optional(),
   "sources": zod.array(zod.object({
   "qaId": zod.string(),
   "title": zod.string(),
@@ -1126,6 +1160,11 @@ export const CreateAgentRunBody = zod.object({
   "modelProvider": zod.string().nullish().describe('這一則訊息要用哪一家的模型：ollama、openai 或 gemini。 省略或 null 時用伺服器預設。允許值由 /models 回報， 不可用的值會被拒絕而不是悄悄換成預設 —— 同學看到的回答 必須真的來自他選的那個模型。\n')
 })
 
+export const createAgentRunResponseVisualOneCourseBrowsePeriodRangeMin = 2;
+export const createAgentRunResponseVisualOneCourseBrowsePeriodRangeMax = 2;
+
+
+
 export const CreateAgentRunResponse = zod.object({
   "id": zod.string(),
   "conversationId": zod.string(),
@@ -1160,6 +1199,18 @@ export const CreateAgentRunResponse = zod.object({
   "href": zod.string().describe('In-app path, always server-chosen'),
   "hint": zod.string().nullish()
 })).optional().describe('Next-step links chosen by the server. href is never produced by the model: these buttons navigate the user, so letting a model pick the destination would hand navigation to generated text. Clients must render only values starting with "/" or "#".'),
+  "followUps": zod.array(zod.object({
+  "label": zod.string(),
+  "request": zod.string()
+})).optional().describe('Optional read-only questions submitted only when selected by the user.'),
+  "courseBrowse": zod.object({
+  "semester": zod.string(),
+  "topic": zod.string().optional(),
+  "showSchedule": zod.boolean().optional(),
+  "weekday": zod.number().int().optional(),
+  "englishOnly": zod.boolean().optional(),
+  "periodRange": zod.array(zod.number().int()).min(createAgentRunResponseVisualOneCourseBrowsePeriodRangeMin).max(createAgentRunResponseVisualOneCourseBrowsePeriodRangeMax).optional()
+}).optional(),
   "sources": zod.array(zod.object({
   "qaId": zod.string(),
   "title": zod.string(),
@@ -1200,6 +1251,11 @@ export const DecideAgentRunBody = zod.object({
   "decision": zod.enum(['APPROVE', 'DENY'])
 })
 
+export const decideAgentRunResponseVisualOneCourseBrowsePeriodRangeMin = 2;
+export const decideAgentRunResponseVisualOneCourseBrowsePeriodRangeMax = 2;
+
+
+
 export const DecideAgentRunResponse = zod.object({
   "id": zod.string(),
   "conversationId": zod.string(),
@@ -1234,6 +1290,18 @@ export const DecideAgentRunResponse = zod.object({
   "href": zod.string().describe('In-app path, always server-chosen'),
   "hint": zod.string().nullish()
 })).optional().describe('Next-step links chosen by the server. href is never produced by the model: these buttons navigate the user, so letting a model pick the destination would hand navigation to generated text. Clients must render only values starting with "/" or "#".'),
+  "followUps": zod.array(zod.object({
+  "label": zod.string(),
+  "request": zod.string()
+})).optional().describe('Optional read-only questions submitted only when selected by the user.'),
+  "courseBrowse": zod.object({
+  "semester": zod.string(),
+  "topic": zod.string().optional(),
+  "showSchedule": zod.boolean().optional(),
+  "weekday": zod.number().int().optional(),
+  "englishOnly": zod.boolean().optional(),
+  "periodRange": zod.array(zod.number().int()).min(decideAgentRunResponseVisualOneCourseBrowsePeriodRangeMin).max(decideAgentRunResponseVisualOneCourseBrowsePeriodRangeMax).optional()
+}).optional(),
   "sources": zod.array(zod.object({
   "qaId": zod.string(),
   "title": zod.string(),

@@ -7,6 +7,8 @@
  */
 import type { AgentDelivery } from './agentDelivery';
 import type { AgentVisualAction } from './agentVisualAction';
+import type { AgentVisualCourseBrowse } from './agentVisualCourseBrowse';
+import type { AgentVisualFollowUpsItem } from './agentVisualFollowUpsItem';
 import type { AgentVisualKind } from './agentVisualKind';
 import type { AgentVisualMetric } from './agentVisualMetric';
 import type { AgentVisualSource } from './agentVisualSource';
@@ -25,6 +27,9 @@ export interface AgentVisual {
   bullets?: string[];
   /** Next-step links chosen by the server. href is never produced by the model: these buttons navigate the user, so letting a model pick the destination would hand navigation to generated text. Clients must render only values starting with "/" or "#". */
   actions?: AgentVisualAction[];
+  /** Optional read-only questions submitted only when selected by the user. */
+  followUps?: AgentVisualFollowUpsItem[];
+  courseBrowse?: AgentVisualCourseBrowse;
   sources?: AgentVisualSource[];
   delivery?: AgentDelivery | null;
 }

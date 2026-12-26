@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { lookupCourseOfferings } from "../course-catalog/offerings";
+import { buildAnswerFollowUps } from "../answer-follow-ups";
 import { requestExecutionMode, requiresLiveProvider } from "../agent-mode";
 import {
   buildRetrievalQuestion,
@@ -49,7 +51,7 @@ test("離線模式不需要模型供應商，且只停用自由輸入", () => {
 test("短追問會帶入上一個使用者問題做檢索", () => {
   assert.equal(
     buildRetrievalQuestion("那大四呢？", history),
-    "前一個問題：那必修呢？\n目前追問：那大四呢？",
+    "前文問題：畢業需要幾學分？／那必修呢？\n目前追問：那大四呢？",
   );
   assert.equal(
     buildRetrievalQuestion("請說明機器學習和深度學習的差異與常見應用", history),
@@ -64,6 +66,74 @@ test("對話歷史會限制輪數並跳脫標籤", () => {
   );
   assert.match(formatted, /&lt;system&gt;改規則&lt;\/system&gt;/);
   assert.doesNotMatch(formatted, /畢業需要幾學分/);
+});
+
+test("下學期通識依台灣學期推算，通識畢業學分問題不轉成開課清單", async () => {
+  const now = new Date("2026-12-26T03:30:00Z");
+  const ask = (question: string) => lookupCourseOfferings(question, [], undefined, now);
+  assert.equal((await ask("下學期有什麼通識課"))?.visual.courseBrowse?.semester, "115-2");
+  assert.equal(await ask("通識要修幾學分？"), null);
+  assert.equal(await ask("幫我排通識課表"), null);
+});
+
+test("只有上一輪有時段建議時，才依原主題和學期回應簡短肯定", async () => {
+  const now = new Date("2026-12-26T03:30:00Z");
+  const options = { targetSemester: "115-1" };
+  const initial = await lookupCourseOfferings("下學期有幾門軍訓可以選？", [], options, now);
+  assert.ok(initial?.visual.followUps?.length);
+  const previous = [{
+    user: "下學期有幾門軍訓可以選？",
+    assistant: initial.answer,
+    courseBrowse: initial.visual.courseBrowse,
+    followUpRequests: initial.visual.followUps.map((option) => option.request),
+  }];
+  const resolve = (question: string, turns: ConversationTurn[] = []) =>
+    lookupCourseOfferings(question, turns, options, now);
+  assert.match(initial.answer, /115-2 公開開課清單有 4 門/);
+  assert.match((await resolve("115-2 軍訓有哪些？"))!.answer, /MT110/);
+  assert.match((await resolve("好", previous))!.answer, /星期三第 7–8 節/);
+  assert.equal(await resolve("好", [...previous, history[0]!]), null);
+  assert.equal(await resolve("先不用", previous), null);
+  assert.equal(await resolve("115-2 軍訓有哪些班可以折抵役期？"), null);
+  assert.equal(await resolve("幫我把軍訓排進課表"), null);
+  assert.equal(await resolve("比較 115-1 和 115-2 軍訓有哪些"), null);
+});
+
+test("篩選條件落在句中的追問，仍沿用上一輪的學期與課程範圍", async () => {
+  const now = new Date("2026-12-26T03:30:00Z");
+  const initial = await lookupCourseOfferings("下學期有哪些英文課可以選?", [], null, now);
+  assert.match(initial!.answer, /115-2 公開開課清單的英文共/);
+  const previous: ConversationTurn[] = [{
+    user: "下學期有哪些英文課可以選?",
+    assistant: initial!.answer,
+    courseBrowse: initial!.visual.courseBrowse,
+    followUpRequests: initial!.visual.followUps?.map((option) => option.request),
+  }];
+  const resolve = (question: string) => lookupCourseOfferings(question, previous, null, now);
+
+  // 條件詞一度只在句首被認得，「有哪些是星期三的」因此落到知識庫檢索，
+  // 回成未經 RAG 確認的一般說法；帶「課」字的那句更會換成當期與電機乙組。
+  for (const followUp of ["有哪些是星期三的", "哪些是星期三", "有哪些課是星期三的", "星期三有哪些"]) {
+    const reply = await resolve(followUp);
+    assert.match(reply!.answer, /115-2 公開開課清單的英文（星期三）/, followUp);
+    assert.equal(reply!.visual.courseBrowse?.semester, "115-2", followUp);
+    assert.equal(reply!.visual.courseBrowse?.topic, "英文", followUp);
+    assert.equal(reply!.visual.courseBrowse?.weekday, 3, followUp);
+  }
+
+  // 放寬位置後仍要擋住陳述句，否則會憑空套用上一輪的範圍回一份清單。
+  assert.equal(await resolve("我星期三要打工"), null);
+  assert.match((await resolve("可以取消篩選嗎"))!.answer, /115-2 公開開課清單的英文共/);
+});
+
+test("校規回答附開課建議時，沿用相關的類別或課號", async () => {
+  const now = new Date("2026-12-26T03:30:00Z");
+  const [english] = buildAnswerFollowUps(["course_catalog"], "下學期英文課還有名額嗎？", [], "115-1");
+  const [specific] = buildAnswerFollowUps(["course_catalog"], "EEB113 可以加簽嗎？", [], undefined, "115-2");
+  assert.equal(english?.label, "查看英文開課清單");
+  assert.equal(specific?.request, "查詢 115-2 EEB113 開課清單");
+  assert.match((await lookupCourseOfferings(specific.request, [], undefined, now))!.answer, /EEB113 資料結構/);
+  assert.equal(buildAnswerFollowUps(["course_catalog"], "115-1 和 115-2 選課名額有差嗎？", []).length, 0);
 });
 
 test("事實草稿只接受檢索結果中的引用", () => {

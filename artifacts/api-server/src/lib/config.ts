@@ -118,14 +118,24 @@ export const config = {
 
   rag: {
     topK: num("RAG_TOP_K", 4),
-    // 低於此分視為「有依據」不成立。校務問題改走 UNVERIFIED：仍然回答，
-    // 但全程標示未經 RAG 確認（見 11_18Agent.md §20.3）。
+    // 語意候選門檻，字面搜尋可補足低分查詢，再交重排確認證據。
     minScore: num("RAG_MIN_SCORE", 0.43),
     // 低於此分連「是不是校務查詢」都不成立 → UNGROUNDED，較輕的標示。
     offtopicScore: num("RAG_OFFTOPIC_SCORE", 0.32),
     // 重排：先取較多候選，再請模型依「哪段真的答得了」挑出 topK
     rerank: str("RERANK", "true") !== "false",
-    rerankCandidates: num("RERANK_CANDIDATES", 20),
+    rerankCandidates: boundedInteger("RERANK_CANDIDATES", 40, 1, 100),
+    // 依 embedding 供應商覆寫門檻。不同模型的 cosine 分布必須各自驗證。
+    providerMinScore: {
+      openai: num("RAG_MIN_SCORE_OPENAI", num("RAG_MIN_SCORE", 0.43)),
+      gemini: num("RAG_MIN_SCORE_GEMINI", num("RAG_MIN_SCORE", 0.43)),
+      ollama: num("RAG_MIN_SCORE_OLLAMA", num("RAG_MIN_SCORE", 0.43)),
+    },
+    providerOfftopicScore: {
+      openai: num("RAG_OFFTOPIC_SCORE_OPENAI", num("RAG_OFFTOPIC_SCORE", 0.32)),
+      gemini: num("RAG_OFFTOPIC_SCORE_GEMINI", num("RAG_OFFTOPIC_SCORE", 0.32)),
+      ollama: num("RAG_OFFTOPIC_SCORE_OLLAMA", num("RAG_OFFTOPIC_SCORE", 0.32)),
+    },
   },
 
   // 意圖分類器：用一次 LLM 呼叫判斷請求該走哪條路線。

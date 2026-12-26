@@ -65,6 +65,28 @@ export type StudentContextBlock = {
   personalCitations: PersonalCitation[];
 };
 
+export function withPlanningPreferences(
+  context: StudentContextBlock,
+  preferences: {
+    targetSemester: string;
+    currentGrade: number;
+    desiredCredits: number | null;
+    unavailableWeekdays: readonly number[];
+  } | null,
+): StudentContextBlock {
+  if (!preferences || context.personalCitations.length === 0) return context;
+  const { targetSemester, currentGrade, desiredCredits, unavailableWeekdays } = preferences;
+  return {
+    ...context,
+    text: [
+      context.text,
+      "以下是學生自行設定的規劃偏好，只用於理解目標或提出下一步，不是校規：",
+      `目標學期：${targetSemester}，年級：${currentGrade}，目標學分：${desiredCredits ?? "未指定"}。`,
+      `不排課的星期代碼：${unavailableWeekdays.length ? unavailableWeekdays.join("、") : "未指定"}（1 為星期一）。`,
+    ].join("\n"),
+  };
+}
+
 /** 沒有上傳資料時的背景：只有系組與「年度未知」的告知。 */
 export function defaultStudentContextBlock(): StudentContextBlock {
   return { text: buildStudentContext(), personalCitations: [] };

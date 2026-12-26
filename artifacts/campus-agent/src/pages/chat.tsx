@@ -327,27 +327,55 @@ function ConversationChat({ conversationId }: { conversationId: string }) {
     setInput(text);
   };
 
-  const submit = async (scenarioId: string, request: string) => {
+  const submitRequest = async (submittedInput: string, fromComposer: boolean) => {
     if (sending.current || createRun.isPending || createConversation.isPending) return;
+    const request = submittedInput.trim();
+    if (!request) {
+      toast.error("請先輸入請求內容");
+      return;
+    }
+
     sending.current = true;
     setPendingRequest(request);
+    if (fromComposer) updateInput("");
+    inputRef.current?.focus();
 
     try {
       const run = await createRun.mutateAsync({
         data: {
-          scenarioId,
+          // 服務領域只做介面引導，不改寫學生輸入。
+          scenarioId: fromComposer ? "custom" : "follow-up-query",
           request,
           conversationId,
           // null = 讓伺服器用預設；選了就一定用那一家，不會被悄悄換掉
           modelProvider: modelPicker.provider,
         },
       });
-      if (readChatDraft(conversationId) === input) updateInput("");
       if (run.visual) {
         setSelectedRunId(run.id);
-        setPanelOpen(true);
+
+        // 引用來源一律不主動彈出，不分螢幕寬度。
+        // 不是每個同學都在意出處，把側欄推到他面前只是擋路；要看的人有
+        // 回答下方那顆「查看 N 筆引用來源」。有依據的問答一定帶這張 slide
+        // （agent-engine-live.ts 的 lookup_qa 分支），所以不擋的話等於每問
+        // 一題都彈一次。
+        //
+        // 其他 visual 仍然自動展開，因為它們不是出處：
+        //   BLOCKED / AWAITING_APPROVAL / UNGROUNDED 的 slide 是「這個回答
+        //   有問題」的警示，不該等使用者自己去點；flow 與 metrics 則是回答
+        //   的另一種檢視，不展開就看不到。
+        const sourcesOnly =
+          run.visual.kind === "slide" && run.state === "ANSWERED";
+
+        // 窄螢幕的工作區是 `fixed inset-0` 的全螢幕覆蓋（見本檔最下方），
+        // 自動展開會蓋掉學生剛拿到的回答 —— 他得先按關閉才讀得到。
+        const sideBySide = window.matchMedia("(min-width: 1024px)").matches;
+
+        if (!sourcesOnly && sideBySide) setPanelOpen(true);
       }
     } catch (error) {
+      // 送出失敗時恢復原問題，但保留等待期間已輸入的新草稿。
+      if (fromComposer && !readChatDraft(conversationId)) updateInput(submittedInput);
       toast.error(serverMessage(error, "請求失敗，請確認 API 伺服器是否運行中"));
     } finally {
       sending.current = false;
@@ -356,14 +384,7 @@ function ConversationChat({ conversationId }: { conversationId: string }) {
     }
   };
 
-  const submitCustom = () => {
-    if (!input.trim()) {
-      toast.error("請先輸入請求內容");
-      return;
-    }
-    // 服務領域只做介面引導，不冒充使用者意圖，也不改寫學生輸入。
-    void submit("custom", input.trim());
-  };
+  const submitCustom = () => void submitRequest(input, true);
 
   const navigationBusy = createRun.isPending || createConversation.isPending;
   const startNewConversation = () => {
@@ -657,6 +678,21 @@ function ConversationChat({ conversationId }: { conversationId: string }) {
                           onOpenStudentRecords={openRecords}
                           className="mt-3"
                         />
+                        {run.visual?.followUps?.length ? (
+                          <div className="mt-3 flex flex-wrap gap-2" aria-label="後續查詢建議">
+                            {run.visual.followUps.map((item) => (
+                              <Button
+                                key={item.request}
+                                size="sm"
+                                variant="outline"
+                                disabled={navigationBusy || !!pendingRequest}
+                                onClick={() => void submitRequest(item.request, false)}
+                              >
+                                {item.label}
+                              </Button>
+                            ))}
+                          </div>
+                        ) : null}
 
                         {/* 工具列 */}
                         <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-2.5">
@@ -678,7 +714,9 @@ function ConversationChat({ conversationId }: { conversationId: string }) {
                                     ? "開啟數據面板"
                                     : run.visual.kind === "delivery"
                                       ? "開啟配送進度"
-                                      : "開啟重點說明"}
+                                      : run.visual.sources?.length
+                                        ? `查看 ${run.visual.sources.length} 筆引用來源`
+                                        : "開啟重點說明"}
                               </>
                             ) : (
                               <>

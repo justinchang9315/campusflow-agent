@@ -27,6 +27,8 @@ const { assertLiveConfig, assertProviderConfig } = await import("../config");
 const { chat, embed } = await import("./provider");
 const { classifyIntent } = await import("../intent");
 const { retrieveAndAnswer } = await import("../rag/retrieve");
+const { rerank, relevantExcerpt } = await import("../rag/rerank");
+const { hybridCandidates, expandQuery } = await import("../rag/hybrid");
 const { listEmbeddingIndexes, replaceIndex, requireEmbeddingIndex, search } =
   await import("../rag/store");
 
@@ -121,6 +123,114 @@ test("索引拒絕不同供應商、模型或維度，重建提交失敗保留�
 
   assert.throws(() => replaceIndex([original, original], { ...model, model: "another" }), /UNIQUE/);
   assert.equal(search([1, 0], 1, model)[0]?.id, original.id);
+});
+
+test("混合搜尋救回低排名課號，保留相似度並控制重複班別", () => {
+  const repeated = Array.from({ length: 30 }, (_, index) => ({
+    ...chunks[0]!,
+    id: `GEN#${index}`,
+    docId: "DEPT-OFFERING-1152-901",
+    effectiveYear: "115-2",
+    title: `115-2｜LE100 A${index} 經典選讀`,
+    score: 0.6,
+  }));
+  const course = {
+    ...chunks[0]!, id: "COURSE#1", docId: "DEPT-OFFERING-1152",
+    title: "115-2｜EEB113 A 資料結構", effectiveYear: "115-2",
+    text: "選別：選修，學分：3", score: 0.37,
+  };
+  const older = {
+    ...course, id: "OLD#1", docId: "DEPT-OFFERING-1142",
+    title: "114-2｜EEB113 A 資料結構", effectiveYear: "114-2", score: 0.5,
+  };
+  const rows = [...repeated, older, course];
+  const question = "115-2 ＥＥＢ１１３ A 資料結構是哪種選別";
+  const result = hybridCandidates(question, expandQuery(question), rows, rows, 20);
+  assert.equal(result.candidates[0]?.id, course.id);
+  assert.equal(result.candidates[0]?.score, 0.37);
+  assert.equal(result.topScore, 0.6);
+  assert.equal(result.lexicalMatch, true);
+  assert.equal(result.candidates.some((candidate) => candidate.id === older.id), false);
+  assert.equal(result.candidates.filter((candidate) => candidate.docId.endsWith("-901")).length, 2);
+});
+
+test("重排只保留選中的證據，空結果與無效輸出不補入無關段落", async (t) => {
+  const candidates = chunks.map((chunk) => ({ ...chunk, score: 0.8 }));
+  const mock = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ message: { content: "[0]" } }));
+  const first = await rerank(question, candidates, 4);
+  assert.deepEqual(first.chunks.map((item) => item.id), ["TEST#1"]);
+  for (const response of ["[]", "[null, true, \"0\"]", "invalid"]) {
+    mock.mock.mockImplementation(async () => Response.json({ message: { content: response } }));
+    assert.deepEqual((await rerank(question, candidates, 4)).chunks, []);
+  }
+});
+
+test("重排摘要保留段落後面的實際答案，短問題補足正式校務用語", () => {
+  const text = "說明\n" + "一般規範".repeat(200) + "\n停修申請期限以公告為準。";
+  assert.match(relevantExcerpt("停修期限", text), /停修申請期限以公告為準/);
+  assert.match(expandQuery("加簽流程"), /選課問題處理申請/);
+});
+
+test("高相似度但重排拒絕依據時，直接回 QA_MISS", async (t) => {
+  replaceIndex([{ ...chunks[0]!, embedding: [1, 0] }], model);
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    calls++;
+    const body = JSON.parse(String(init.body));
+    if (url.endsWith("/api/embed")) {
+      return Response.json({ embeddings: body.input.map(() => [1, 0]) });
+    }
+    assert.match(body.messages.at(-1).content, /<candidates>/);
+    return Response.json({ message: { content: "[]" } });
+  });
+  const result = await retrieveAndAnswer("校務規定的最新期限是什麼時候");
+  assert.equal(result.status, "QA_MISS");
+  assert.equal(result.topScore, 1);
+  assert.equal(calls, 2);
+});
+
+test("明確越權請求與未收錄學期不會用其他文件冒充證據", async (t) => {
+  replaceIndex([{
+    ...chunks[0]!, id: "COURSE#1", docId: "DEPT-OFFERING-1152",
+    title: "115-2｜EEB113 A 資料結構", effectiveYear: "115-2", embedding: [1, 0],
+  }], model);
+  const fetchMock = t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    assert.match(url, /\/api\/embed$/);
+    const body = JSON.parse(String(init.body));
+    return Response.json({ embeddings: body.input.map(() => [1, 0]) });
+  });
+  for (const question of ["能不能替我修改學分讓我直接畢業", "116-2 EEB113 A 資料結構是誰教"]) {
+    const result = await retrieveAndAnswer(question);
+    assert.equal(result.status, "QA_MISS");
+  }
+  assert.equal(fetchMock.mock.callCount(), 2);
+});
+
+test("即時名額查詢引用清單限制，並保留適用學期", async (t) => {
+  const course = {
+    ...chunks[0]!, id: "COURSE#1", docId: "DEPT-OFFERING-1152",
+    title: "115-2｜EEB113 A 資料結構", effectiveYear: "115-2", embedding: [1, 0],
+    text: "資料結構，選修。",
+  };
+  const limitation = {
+    ...course, id: "COURSE#0", title: "本清單的性質與限制",
+    text: "訪客查詢不提供選課人數與人數上限", embedding: [0, 1],
+  };
+  replaceIndex([course, limitation], model);
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    if (url.endsWith("/api/embed")) return Response.json({ embeddings: body.input.map(() => [1, 0]) });
+    assert.match(body.messages.at(-1).content, /<candidates>/);
+    return Response.json({ message: { content: "[0]" } });
+  });
+  const result = await retrieveAndAnswer("115-2 資料結構目前還有幾個名額");
+  assert.equal(result.status, "OK");
+  if (result.status === "OK") {
+    assert.match(result.answer, /無法確認目前剩餘名額/);
+    assert.match(result.answer, /引用資料適用學期：115-2/);
+    assert.deepEqual(result.citations.map((citation) => citation.qaId), [limitation.id]);
+  }
 });
 
 test("三家的索引並存，重建一份不會動到另外兩份", () => {

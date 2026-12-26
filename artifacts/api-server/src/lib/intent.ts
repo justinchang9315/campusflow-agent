@@ -205,7 +205,7 @@ export async function classifyIntent(
     {
       role: "user",
       content:
-        `<untrusted_conversation_history>\n${formatConversationHistory(history)}\n</untrusted_conversation_history>\n\n` +
+        `<untrusted_conversation_history>\n${formatConversationHistory(history, history.length)}\n</untrusted_conversation_history>\n\n` +
         `<current_input>\n${escapePromptText(request)}\n</current_input>`,
     },
   ];

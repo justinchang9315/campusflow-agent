@@ -901,6 +901,24 @@ export const AgentVisualKind = {
   delivery: 'delivery',
 } as const;
 
+export type AgentVisualFollowUpsItem = {
+  label: string;
+  request: string;
+};
+
+export type AgentVisualCourseBrowse = {
+  semester: string;
+  topic?: string;
+  showSchedule?: boolean;
+  weekday?: number;
+  englishOnly?: boolean;
+  /**
+     * @minItems 2
+     * @maxItems 2
+     */
+  periodRange?: number[];
+};
+
 /**
  * 側邊工作區的內容。flow 畫流程圖，metrics 畫缺口儀表，slide 畫重點條列。
  */
@@ -914,6 +932,9 @@ export interface AgentVisual {
   bullets?: string[];
   /** Next-step links chosen by the server. href is never produced by the model: these buttons navigate the user, so letting a model pick the destination would hand navigation to generated text. Clients must render only values starting with "/" or "#". */
   actions?: AgentVisualAction[];
+  /** Optional read-only questions submitted only when selected by the user. */
+  followUps?: AgentVisualFollowUpsItem[];
+  courseBrowse?: AgentVisualCourseBrowse;
   sources?: AgentVisualSource[];
   delivery?: AgentDelivery | null;
 }

@@ -745,6 +745,164 @@ test("沒有修課紀錄時，回答附一顆開啟上傳對話框的按鈕", as
   assert.ok(run.answer.includes("圖片"), "要說明為什麼不是圖片");
 });
 
+test("通識查詢完整計數，延伸按鈕經確認後執行並保留學期", async () => {
+  const { cookie } = await signIn();
+  const conversation = await call("POST", "/conversations", { cookie, body: {} });
+  assert.equal(conversation.status, 201);
+  const conversationId = conversation.body["id"];
+  const ask = (request: string, scenarioId = "custom") =>
+    call("POST", "/agent/runs", { cookie, body: { scenarioId, request, conversationId } });
+  const initial = await ask("115-2 有哪些通識課？");
+  assert.equal(initial.status, 201, initial.text);
+  assert.match(String(initial.body["answer"]), /77 門、122 個班別/);
+  assert.match(String(initial.body["answer"]), /以下是部分課程/);
+  const visual = initial.body["visual"] as {
+    courseBrowse?: { semester: string };
+    followUps?: Array<{ label: string; request: string }>;
+  };
+  assert.equal(visual.courseBrowse?.semester, "115-2");
+  const full = visual.followUps?.find((item) => item.label === "查看完整清單");
+  assert.ok(full);
+  const before = await call("GET", `/conversations/${conversationId}/runs`, { cookie });
+  assert.equal(before.status, 200, before.text);
+  assert.equal((JSON.parse(before.text) as unknown[]).length, 1);
+  const list = await ask(full.request, "follow-up-query");
+  assert.equal(list.status, 201, list.text);
+  assert.equal(String(list.body["answer"]).match(/^- [A-Z]+\d+/gm)?.length, 77);
+  const tuesday = await ask("那週二呢？");
+  assert.equal(tuesday.status, 201, tuesday.text);
+  assert.match(String(tuesday.body["answer"]), /115-2.*星期二/);
+  assert.doesNotMatch(String(tuesday.body["answer"]), /77 門、122 個班別/);
+  const period = await ask("第 6 到第 8 節");
+  assert.equal(period.status, 201, period.text);
+  assert.match(String(period.body["answer"]), /星期二、第 6–8 節/);
+});
+
+test("軍訓門數會詢問是否安排軍訓，按鈕和簡短肯定都能查詢同學期的各班時段", async () => {
+  const { cookie } = await signIn();
+  for (const acceptWithText of [false, true]) {
+    const conversation = await call("POST", "/conversations", { cookie, body: {} });
+    assert.equal(conversation.status, 201);
+    const conversationId = conversation.body["id"];
+    const ask = (request: string, scenarioId = "custom") =>
+      call("POST", "/agent/runs", { cookie, body: { scenarioId, request, conversationId } });
+
+    const initial = await ask("115-2 有幾門軍訓可以選？");
+    assert.equal(initial.status, 201, initial.text);
+    assert.match(String(initial.body["answer"]), /4 門軍訓選修、4 個班別/);
+    assert.match(String(initial.body["answer"]), /想把軍訓排進 115-2 的課表嗎？/);
+    assert.doesNotMatch(String(initial.body["answer"]), /規章資料的初步整理|星期三第/);
+    assert.equal(initial.body["modelProvider"], null);
+    const visual = initial.body["visual"] as {
+      followUps: Array<{ label: string; request: string }>;
+      sources: Array<{ qaId: string; effectiveYear: string }>;
+    };
+    const [followUp] = visual.followUps;
+    assert.equal(followUp?.label, "查看軍訓時段");
+    assert.equal(visual.sources[0]?.qaId, "DEPT-OFFERING-1152-903");
+    assert.equal(visual.sources[0]?.effectiveYear, "115-2");
+
+    const before = await call("GET", `/conversations/${conversationId}/runs`, { cookie });
+    assert.equal(before.status, 200, before.text);
+    assert.equal((JSON.parse(before.text) as unknown[]).length, 1);
+    const schedule = acceptWithText ? await ask("好") : await ask(followUp!.request, "follow-up-query");
+    assert.equal(schedule.status, 201, schedule.text);
+    const answer = String(schedule.body["answer"]);
+    assert.match(answer, /115-2/);
+    assert.deepEqual([...answer.matchAll(/^- (MT\d+)/gm)].map((match) => match[1]), ["MT110", "MT111", "MT112", "MT114"]);
+    assert.match(answer, /MT110 國防政策（A 班） · 星期三第 7–8 節/);
+    assert.doesNotMatch(answer, /想把軍訓排進/);
+  }
+});
+
+test("各類課程與指定課名都會提出對應的時段查詢，並保留原學期和篩選條件", async () => {
+  const { cookie } = await signIn();
+  const cases = [
+    { request: "115-2 有幾門英文課可以選？", subject: "英文", source: "DEPT-OFFERING-1152-906", code: /\b(?:EL|LC)\d+/ },
+    { request: "115-2 國文有哪些？", subject: "國文", source: "DEPT-OFFERING-1152-901", code: /\bCL(?:148|166)\b/ },
+    { request: "115-2 有哪些體育課？", subject: "體育", source: "DEPT-OFFERING-1152-904", code: /\bPL\d+/ },
+    { request: "115-2 有哪些探索跨域課程？", subject: "探索跨域", source: "DEPT-OFFERING-1152-909", code: /\bEX[A-Z]\d+/ },
+    { request: "115-2 有哪些外語課？", subject: "外語", source: "DEPT-OFFERING-1152-906", code: /\bEL\d+/ },
+    { request: "115-2 電機乙組有哪些課？", subject: "電機乙組", source: "DEPT-OFFERING-1152", code: /\bEEB\d+/ },
+    { request: "115-2 的資料結構幾學分？", subject: "資料結構", source: "DEPT-OFFERING-1152", code: /EEB113 資料結構（A 班） · 星期五第 6–8 節/ },
+    { request: "115-2 星期二有哪些英語授課通識？", subject: "通識", source: "DEPT-OFFERING-1152-901", code: /星期二第\s*\d/ },
+  ];
+  for (const [index, { request, subject, source, code }] of cases.entries()) {
+    const conversation = await call("POST", "/conversations", { cookie, body: {} });
+    assert.equal(conversation.status, 201);
+    const conversationId = conversation.body["id"];
+    const ask = (question: string, scenarioId = "custom") =>
+      call("POST", "/agent/runs", { cookie, body: { scenarioId, request: question, conversationId } });
+    const initial = await ask(request);
+    assert.equal(initial.status, 201, initial.text);
+    assert.equal(initial.body["modelProvider"], null, request);
+    assert.match(String(initial.body["answer"]), new RegExp(`想把${subject}`), request);
+    const visual = initial.body["visual"] as {
+      followUps: Array<{ label: string; request: string }>;
+      sources: Array<{ qaId: string }>;
+    };
+    assert.equal(visual.sources[0]?.qaId, source, request);
+    const proposal = visual.followUps.find((item) => /^查看.*時段$/.test(item.label));
+    assert.ok(proposal, request);
+    const confirmed = index % 2 === 0 ? await ask("好") : await ask(proposal.request, "follow-up-query");
+    assert.equal(confirmed.status, 201, confirmed.text);
+    const answer = String(confirmed.body["answer"]);
+    assert.match(answer, /115-2/, request);
+    assert.match(answer, code, request);
+    assert.doesNotMatch(answer, /想把.*排進/, request);
+    if (subject === "英文") {
+      assert.doesNotMatch(answer, /日語|法語|華語/);
+      const tuesday = await ask("那星期二呢？");
+      assert.equal(tuesday.status, 201, tuesday.text);
+      const filtered = String(tuesday.body["answer"]);
+      assert.match(filtered, /115-2 公開開課清單的英文（星期二）/);
+      assert.match(filtered, /星期二第\s*\d/);
+      assert.doesNotMatch(filtered, /想把.*排進/);
+    }
+    if (subject === "通識") assert.match(answer, /（星期二、英語授課）/);
+  }
+});
+
+test("追問「有哪些是星期三的」會沿用上一輪的英文課範圍，不轉給知識庫檢索", async () => {
+  const { cookie } = await signIn();
+  const conversation = await call("POST", "/conversations", { cookie, body: {} });
+  assert.equal(conversation.status, 201);
+  const ask = (request: string) =>
+    call("POST", "/agent/runs", { cookie, body: { scenarioId: "custom", request, conversationId: conversation.body["id"] } });
+
+  const initial = await ask("115-2 有哪些英文課可以選?");
+  assert.equal(initial.status, 201, initial.text);
+  assert.match(String(initial.body["answer"]), /115-2 公開開課清單的英文共 21 門、133 個班別/);
+
+  const filtered = await ask("有哪些是星期三的");
+  assert.equal(filtered.status, 201, filtered.text);
+  const answer = String(filtered.body["answer"]);
+  assert.match(answer, /115-2 公開開課清單的英文（星期三）/);
+  assert.equal(filtered.body["modelProvider"], null);
+  // 這句原本落到知識庫檢索，回成「沒有找到正規解答」的一般說法。
+  assert.equal(filtered.body["state"], "ANSWERED");
+  assert.doesNotMatch(answer, /未經 RAG 確認|沒有找到正規解答|以上沒有校內條文依據/);
+});
+
+test("同時詢問兩類開課時會先確認查詢範圍，缺少資料的學期會提供可查的學期", async () => {
+  const { cookie } = await signIn();
+  const conversation = await call("POST", "/conversations", { cookie, body: {} });
+  assert.equal(conversation.status, 201);
+  const ask = (request: string) =>
+    call("POST", "/agent/runs", { cookie, body: { scenarioId: "custom", request, conversationId: conversation.body["id"] } });
+  const multiple = await ask("115-2 有哪些國文和體育課？");
+  const missing = await ask("116-2 有哪些國文課？");
+  assert.equal(multiple.status, 201, multiple.text);
+  assert.equal(missing.status, 201, missing.text);
+  assert.match(String(multiple.body["answer"]), /想先看 115-2 的哪一類/);
+  assert.deepEqual((multiple.body["visual"] as { followUps: unknown[] }).followUps, [
+    { label: "查看體育開課清單", request: "查詢 115-2 體育 開課清單" },
+    { label: "查看國文開課清單", request: "查詢 115-2 國文 開課清單" },
+  ]);
+  assert.match(String(missing.body["answer"]), /尚未收錄 116-2 的國文開課清單/);
+  assert.match(String(missing.body["answer"]), /可查詢 115-2/);
+});
+
 test("條件齊備時，一句話就排出課表並附進規劃頁的連結", async () => {
   importCatalog(catalogFile(spread(10)));
   const prepared = await prepareWorkspace();
