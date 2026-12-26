@@ -85,6 +85,27 @@ paths:
                 $ref: "#/components/schemas/AuthUser"
         "401":
           description: Not signed in
+  /auth/me/language:
+    patch:
+      operationId: updateLanguage
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLanguageInput"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "400":
+          description: Unsupported language
+        "401":
+          description: Not signed in
   /conversations:
     get:
       operationId: listConversations
@@ -810,12 +831,26 @@ components:
           type: string
     AuthUser:
       type: object
-      required: [id, username, displayName, createdAt]
+      required: [id, username, displayName, language, createdAt]
       properties:
         id: { type: string }
         username: { type: string }
         displayName: { type: string }
+        language: { $ref: "#/components/schemas/Language" }
         createdAt: { type: string }
+    Language:
+      type: string
+      enum: [zh-TW, en]
+      description: >-
+        The user's preferred language for both the interface and the agent's
+        answers. Stored per account, so it follows the student across devices.
+        Evidence stays in Traditional Chinese regardless: the knowledge base is
+        not translated, only the composed reply is.
+    UpdateLanguageInput:
+      type: object
+      required: [language]
+      properties:
+        language: { $ref: "#/components/schemas/Language" }
     LoginInput:
       type: object
       required: [username, password]

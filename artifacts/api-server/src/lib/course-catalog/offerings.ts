@@ -5,32 +5,48 @@ import { fromRepoRoot } from "../paths";
 import { requestedSemesters } from "../rag/hybrid";
 import { ENGLISH_INSTRUCTION, parseCourseOfferings, resolveOfferingSemester, type MarkdownOffering } from "./offering-markdown";
 import { formatSchedule, parseScheduleCodes, WEEKDAY_LABELS } from "./time-code";
+import { DEFAULT_LANGUAGE, type Language } from "../auth";
+import { t } from "../i18n";
 
 const WEEKDAYS = "一二三四五六日";
 const MILITARY = /軍訓|軍事訓練|全民國防教育|國防課/;
 const ENGLISH_COURSE = /\b(?:English|IELTS)\b/i;
 type CourseGroup = {
+  /**
+   * 中文標籤是**正規名稱**，不隨語言改變。
+   *
+   * 它同時出現在三個地方：回答裡的顯示文字、後續查詢按鈕送出的 request
+   * 字串（`查詢 115-2 通識 開課清單`），以及 courseBrowse 的 topic。後兩者
+   * 會被本檔的正規表示式再解析一次，翻掉就接不回來了，所以只有「顯示」
+   * 這一路會換成 labelEn。
+   */
   label: string;
+  labelEn: string;
   description?: string;
+  descriptionEn?: string;
   aliases: RegExp;
   department: string;
   includes?: (course: MarkdownOffering) => boolean;
 };
 const GROUPS: readonly CourseGroup[] = [
-  { label: "通識", description: "通識教學部的通識教育課程", aliases: /通識/, department: "901",
+  { label: "通識", labelEn: "general education", description: "通識教學部的通識教育課程",
+    descriptionEn: "general education courses from the College of General Education", aliases: /通識/, department: "901",
     includes: (course: MarkdownOffering) => course.category === "通識教育課程" },
-  { label: "軍訓", description: "軍訓選修", aliases: MILITARY, department: "903",
+  { label: "軍訓", labelEn: "military training", description: "軍訓選修",
+    descriptionEn: "military training electives", aliases: MILITARY, department: "903",
     includes: (course: MarkdownOffering) => course.category === "選修" && MILITARY.test(course.name) },
-  { label: "體育", aliases: /體育/, department: "904" },
-  { label: "國文", aliases: /國文|大學中文|中文共同必修/, department: "901",
+  { label: "體育", labelEn: "physical education", aliases: /體育/, department: "904" },
+  { label: "國文", labelEn: "Chinese", aliases: /國文|大學中文|中文共同必修/, department: "901",
     includes: (course: MarkdownOffering) => course.category === "共同必修" && course.code.startsWith("CL") },
-  { label: "英文", aliases: /英文|英語/, department: "906",
+  { label: "英文", labelEn: "English", aliases: /英文|英語/, department: "906",
     includes: (course: MarkdownOffering) => ENGLISH_COURSE.test(course.englishName) },
-  { label: "外語", aliases: /外語|第二外語|語言課/, department: "906",
+  { label: "外語", labelEn: "foreign languages", aliases: /外語|第二外語|語言課/, department: "906",
     includes: (course: MarkdownOffering) => /(?:日|法|德|韓|泰|越南|西班牙|台灣原住民族)語/.test(course.name)
       || ENGLISH_COURSE.test(course.englishName) },
-  { label: "探索跨域", aliases: /探索跨域|跨域(?:課|選修|開課)/, department: "909" },
-  { label: "電機乙組", aliases: /電機(?:工程學系)?乙組|電機乙|\bEEB\b/i, department: "312" },
+  { label: "探索跨域", labelEn: "interdisciplinary exploration",
+    aliases: /探索跨域|跨域(?:課|選修|開課)/, department: "909" },
+  { label: "電機乙組", labelEn: "Electrical Engineering (Group B)",
+    aliases: /電機(?:工程學系)?乙組|電機乙|\bEEB\b/i, department: "312" },
 ];
 const scheduleRequest = /(?:上課|開課)?時段|上課時間|何時上課|哪時(?:候)?上課|什麼時候上課|哪天上課|第幾節/;
 const countRequest = /幾門|幾個班|多少(?:門|班)/;
@@ -95,6 +111,35 @@ export function buildCourseCatalogFollowUp(
   };
 }
 
+/** 顯示用的群組名稱。request 字串與 courseBrowse.topic 一律用正規中文 label。 */
+function groupName(group: CourseGroup, language: Language): string {
+  return language === "en" ? group.labelEn : group.label;
+}
+
+function groupScope(group: CourseGroup, language: Language): string {
+  if (language === "en") return group.descriptionEn ?? group.labelEn;
+  return group.description ?? group.label;
+}
+
+/**
+ * 篩選條件的顯示文字。
+ *
+ * 條件本身（「星期二」「英語授課」）在 request 字串裡是中文的，因為送回來
+ * 之後要再被解析一次；這裡只負責把它們翻成看得懂的英文來顯示。
+ */
+const FILTER_LABELS_EN: Record<string, string> = {
+  星期一: "Monday", 星期二: "Tuesday", 星期三: "Wednesday", 星期四: "Thursday",
+  星期五: "Friday", 星期六: "Saturday", 星期日: "Sunday",
+  英語授課: "English-taught", 取消篩選: "no filter",
+};
+
+function filterLabels(filters: readonly string[], language: Language): string[] {
+  if (language !== "en") return [...filters];
+  return filters.map((filter) => FILTER_LABELS_EN[filter]
+    ?? filter.replace(/^第 (\d+)(?:–(\d+))? 節$/, (_, from: string, to?: string) =>
+      to ? `periods ${from}–${to}` : `period ${from}`));
+}
+
 function normalizeCourseName(value: string): string {
   return value.normalize("NFKC").toLowerCase().replace(/[\p{P}\s]/gu, "");
 }
@@ -133,6 +178,7 @@ export async function lookupCourseOfferings(
   history: ConversationTurn[],
   preferences?: { targetSemester?: string; unavailableWeekdays?: readonly number[] } | null,
   now = new Date(),
+  language: Language = DEFAULT_LANGUAGE,
 ): Promise<{ answer: string; visual: AgentVisual } | null> {
   const lastTurn = history.at(-1);
   const current = raw.normalize("NFKC").trim();
@@ -200,11 +246,13 @@ export async function lookupCourseOfferings(
   if (requestedGroups.length > 1 && !hasCode) {
     const action = wantsSchedule ? "上課時段" : "開課清單";
     return {
-      answer: `你提到${requestedGroups.map((choice) => choice.label).join("和")}。想先看 ${semester} 的哪一類？`,
+      answer: t("offeringPickCategory", language)(
+        requestedGroups.map((choice) => groupName(choice, language)), semester),
       visual: {
         kind: "slide", title: "開課查詢",
         followUps: requestedGroups.map((choice) => ({
-          label: `查看${choice.label}${action}`, request: `查詢 ${semester} ${choice.label} ${action}`,
+          label: t("btnCategoryAction", language)(groupName(choice, language), action),
+          request: `查詢 ${semester} ${choice.label} ${action}`,
         })),
       },
     };
@@ -221,15 +269,20 @@ export async function lookupCourseOfferings(
     if (!availableGroups.length) {
       const availableTerms = [...new Set(files.map((file) => file.semester))].sort();
       return {
-        answer: `目前尚未收錄 ${semester} 的開課清單。${availableTerms.length ? "要改查已收錄的學期嗎？" : ""}`,
+        answer: t("offeringSemesterMissing", language)(semester, availableTerms.length > 0),
         visual: { kind: "slide", title: "開課查詢",
-          followUps: availableTerms.slice(-2).map((term) => ({ label: `查 ${term} 開課`, request: `查詢 ${term} 開課清單` })) },
+          followUps: availableTerms.slice(-2).map((term) => ({
+            label: t("btnSemester", language)(term, language === "en" ? "courses" : "開課"),
+            request: `查詢 ${term} 開課清單` })) },
       };
     }
     return {
-      answer: `${semester} 已收錄${availableGroups.map((choice) => choice.label).join("、")}的開課資料。你想查哪一類？也可以直接輸入課名或課號。`,
+      answer: t("offeringScopePrompt", language)(
+        semester, availableGroups.map((choice) => groupName(choice, language))),
       visual: { kind: "slide", title: "開課查詢",
-      followUps: availableGroups.map((choice) => ({ label: `查${choice.label}開課`, request: `查詢 ${semester} ${choice.label} 開課清單` })) },
+      followUps: availableGroups.map((choice) => ({
+        label: t("btnCategoryList", language)(groupName(choice, language)),
+        request: `查詢 ${semester} ${choice.label} 開課清單` })) },
     };
   }
   // 問到課名或課號時，以該課程為查詢範圍。
@@ -242,6 +295,7 @@ export async function lookupCourseOfferings(
     question, previous: relatedToPrevious && previous?.semester === semester ? previous : undefined, period,
     view: wantsSchedule || inheritedSchedule ? "schedule" : wantsCount ? "count" : "list",
     unavailableWeekdays: preferences?.unavailableWeekdays ?? [],
+    language,
   });
 }
 
@@ -256,20 +310,21 @@ function renderOfferings(input: {
   period: RegExpMatchArray | null;
   view: "schedule" | "count" | "list";
   unavailableWeekdays: readonly number[];
+  language: Language;
 }): { answer: string; visual: AgentVisual } {
-  const { semester, group, codes, documents, question, previous, period, view } = input;
-  const title = group ? `${group.label}開課清單` : "課程開課資料";
+  const { semester, group, codes, documents, question, previous, period, view, language } = input;
+  const title = group
+    ? (language === "en" ? `${group.labelEn} course list` : `${group.label}開課清單`)
+    : (language === "en" ? "Course offering data" : "課程開課資料");
   const followUps: NonNullable<AgentVisual["followUps"]> = [];
   const visual: AgentVisual = { kind: "slide", title, followUps };
   if (!documents.length) {
     const available = input.otherSemesters;
     if (group) followUps.push(...available.slice(-2).map((term) => ({
-      label: `查 ${term} ${group.label}`, request: `查詢 ${term} ${group.label} 開課清單`,
+      label: t("btnSemester", language)(term, groupName(group, language)),
+      request: `查詢 ${term} ${group.label} 開課清單`,
     })));
-    return {
-      visual,
-      answer: `目前尚未收錄 ${semester} 的${title}。${available.length ? `目前可查詢 ${available.join("、")}。要改查已收錄的學期嗎？` : ""}`,
-    };
+    return { visual, answer: t("offeringTitleMissing", language)(semester, title, available) };
   }
   const topic = group?.label ?? codes.join("/");
   const isSameTopic = previous && (previous.topic ?? "通識") === topic;
@@ -310,13 +365,16 @@ function renderOfferings(input: {
     sections.push(course);
     groups.set(course.code, sections);
   }
-  const displayName = group?.label ?? (codes.length === 1 && offerings[0] ? offerings[0].name : codes.join("、"));
-  const scope = group?.description ?? displayName;
-  const count = group?.label === "軍訓" && !filters.length
-    ? `${semester} 公開開課清單有 ${groups.size} 門軍訓選修`
-    : `${semester} 公開開課清單的${scope}${filters.length ? `（${filters.join("、")}）` : ""}共 ${groups.size} 門`;
-  const answer = [offerings.length ? `${count}、${filtered.length} 個班別。`
-    : `在已收錄的 ${semester} 開課資料中，暫未查到${scope}的班別。`];
+  // 課名與課號不翻譯：學生會拿去跟 Portal 對。
+  const displayName = group ? groupName(group, language)
+    : (codes.length === 1 && offerings[0] ? offerings[0].name : codes.join(language === "en" ? ", " : "、"));
+  const scope = group ? groupScope(group, language) : displayName;
+  const shownFilters = filterLabels(filters, language);
+  const answer = [offerings.length
+    ? (group?.label === "軍訓" && !filters.length
+      ? t("offeringCountMilitary", language)(semester, groups.size, filtered.length)
+      : t("offeringCount", language)(semester, scope, shownFilters, groups.size, filtered.length))
+    : t("offeringNone", language)(semester, scope)];
 
   const full = /完整|列出|所有|全部/.test(question);
   const option = (suffix: string, activeFilters = filters, verb = "查詢") =>
@@ -324,8 +382,8 @@ function renderOfferings(input: {
   if (view === "list" && groups.size) {
     const rows = [...groups.values()];
     if (!full && rows.length > 6) {
-      answer.push("以下是部分課程。");
-      followUps.push({ label: "查看完整清單", request: option("完整開課清單") });
+      answer.push(t("offeringPartial", language));
+      followUps.push({ label: t("btnFullList", language), request: option("完整開課清單") });
     }
     answer.push((full ? rows : rows.slice(0, 6)).map(([firstCourse, ...others]) => {
       const primary = firstCourse!;
@@ -336,36 +394,38 @@ function renderOfferings(input: {
   }
   if (view === "schedule" && filtered.length) {
     const visible = full || filtered.length <= 12 ? filtered : previewSchedule(groups, 12);
-    if (visible.length < filtered.length) answer.push(`先列出 ${visible.length} 個班別，可依星期縮小範圍。`);
+    if (visible.length < filtered.length) answer.push(t("offeringSchedulePreview", language)(visible.length));
     answer.push(visible.map((course) => {
       const name = course.name.replace(/^全民國防教育軍事訓練課程[-－]\s*/, "");
       return `- ${course.code} ${name}（${course.section} 班） · ${formatSchedule(course.schedule)}`;
     }).join("\n"));
     if (visible.length < filtered.length) {
-      followUps.push({ label: "查看全部時段", request: option("全部上課時段") });
+      followUps.push({ label: t("btnAllSchedules", language), request: option("全部上課時段") });
     }
   }
   if (!periodRange && (/上午|早上|下午|晚上|夜間/.test(question) || period)) {
-    answer.push("資料以節次表示。你可以補充想查的節次，例如「第 6 到第 8 節」。");
+    answer.push(t("offeringPeriodHint", language));
   }
   if (filtered.length && (view === "schedule" || weekday || periodRange)) {
-    answer.push(`星期與節次依公開時間代碼解讀。${weekday || periodRange ? "時間未定的班別未納入本次篩選。" : ""}`);
+    answer.push(t("offeringScheduleNote", language)(Boolean(weekday || periodRange)));
   }
 
   // 開課清單、課號與時段都來自同一份當期文件。
   const sources = (offerings.length ? inScope.filter((document) => document.courses.length) : group ? inScope : []).map((doc) => doc.source);
   if (sources.length) {
-    answer.push(`實際選課資格與即時名額請查 Portal。${sources.map((source) => `[${source.qaId}]`).join("")}`);
+    answer.push(`${t("offeringPortalNote", language)}${sources.map((source) => `[${source.qaId}]`).join("")}`);
     visual.sources = sources;
   }
   visual.courseBrowse = { semester, topic, showSchedule: view === "schedule", weekday, englishOnly, periodRange };
   const offerSchedule = view !== "schedule" && filtered.length > 0;
   if (offerSchedule) {
-    const label = group ? `查看${group.label}時段` : "查看課程時段";
+    const label = group
+      ? t("btnScheduleFor", language)(groupName(group, language))
+      : t("btnScheduleGeneric", language);
     followUps.push({ label, request: option("上課時段", filters, "查看") });
   }
   if (group?.label === "通識" && !englishOnly && filtered.some((course) => course.english)) {
-    followUps.push({ label: "查看英語授課", request: option(view === "schedule" ? "上課時段" : "開課清單", [...filters, "英語授課"]) });
+    followUps.push({ label: t("btnEnglishTaught", language), request: option(view === "schedule" ? "上課時段" : "開課清單", [...filters, "英語授課"]) });
   }
   const availableDays = new Set(filtered.flatMap((course) =>
     parseScheduleCodes(course.schedule).slots.map((slot) => slot.weekday)));
@@ -374,16 +434,22 @@ function renderOfferings(input: {
     : undefined;
   if (suggestedDay) {
     const label = WEEKDAY_LABELS[suggestedDay]!;
-    followUps.push({ label: `只看${label}`, request: option(view === "schedule" ? "上課時段" : "開課清單", [label, ...filters]) });
+    followUps.push({
+      label: t("btnWeekdayOnly", language)(filterLabels([label], language)[0]!),
+      request: option(view === "schedule" ? "上課時段" : "開課清單", [label, ...filters]) });
   }
   if (!filtered.length && offerings.length && filters.length) {
-    followUps.push({ label: "取消篩選", request: option(view === "schedule" ? "上課時段" : "開課清單", ["取消篩選"]) });
+    followUps.push({ label: t("btnClearFilters", language), request: option(view === "schedule" ? "上課時段" : "開課清單", ["取消篩選"]) });
   }
   if (offerSchedule) {
-    const subject = group ? (group.label === "軍訓" ? "軍訓" : `${group.label}課程`) : displayName;
-    answer.push(`想把${subject}排進 ${semester} 的課表嗎？我可以先列出各班的上課時段，方便你核對衝堂。`);
+    const subject = group
+      ? (language === "en"
+        ? (group.label === "軍訓" ? group.labelEn : `${group.labelEn} courses`)
+        : (group.label === "軍訓" ? "軍訓" : `${group.label}課程`))
+      : displayName;
+    answer.push(t("offeringOfferSchedule", language)(subject, semester));
   } else if (followUps.length) {
-    answer.push("想接著查看哪一項？");
+    answer.push(t("followUpPromptShort", language));
   }
   if (view !== "schedule" && (weekday || periodRange)) {
     visual.bullets = filtered.slice(0, 6).map((course) =>

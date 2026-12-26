@@ -9,10 +9,12 @@ import {
 import {
   SESSION_COOKIE,
   UsernameTakenError,
+  asLanguage,
   authenticate,
   createSession,
   createUser,
   destroySession,
+  setUserLanguage,
 } from "../lib/auth";
 import { requireAuth } from "../middlewares/require-auth";
 import { clearStudentRecords } from "../lib/student-records/session-store";
@@ -114,6 +116,27 @@ router.post("/auth/logout", (req, res) => {
 
 router.get("/auth/me", requireAuth, (req, res) => {
   res.json(GetCurrentUserResponse.parse(req.user));
+});
+
+/**
+ * 語言偏好跟著帳號走，不是只記在瀏覽器。
+ *
+ * 不接受未知的語言代碼：介面只有這兩套字串，回答的提示詞也只有這兩套，
+ * 收下一個不支援的值等於讓之後每一則回答都退回預設，而使用者以為切過了。
+ */
+router.patch("/auth/me/language", requireAuth, (req, res) => {
+  const language = asLanguage((req.body as { language?: unknown } | undefined)?.language);
+  if (!language) {
+    res.status(400).json({ message: "不支援的語言；目前只有 zh-TW 與 en。" });
+    return;
+  }
+
+  const updated = setUserLanguage(req.user!.id, language);
+  if (!updated) {
+    res.status(401).json({ message: "請重新登入。" });
+    return;
+  }
+  res.json(GetCurrentUserResponse.parse(updated));
 });
 
 export default router;

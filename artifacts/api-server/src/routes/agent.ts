@@ -173,6 +173,8 @@ router.post("/agent/runs", async (req, res) => {
           preferences,
         ),
         planningPreferences: preferences,
+        // 語言跟著帳號走：同學在哪台裝置登入，拿到的都是自己設定的語言。
+        language: req.user!.language,
         // thunk：只有走到排課路線時才會解析。它會查資料庫，而且在條件
         // 齊備時會真的跑一次規劃器 —— 那個成本不該由每一則訊息負擔。
         planning: () => buildPlanningSnapshot(req.sessionToken!),

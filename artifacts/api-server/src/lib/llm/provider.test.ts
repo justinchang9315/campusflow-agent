@@ -28,7 +28,9 @@ const { chat, embed } = await import("./provider");
 const { classifyIntent } = await import("../intent");
 const { retrieveAndAnswer } = await import("../rag/retrieve");
 const { rerank, relevantExcerpt } = await import("../rag/rerank");
-const { hybridCandidates, expandQuery } = await import("../rag/hybrid");
+const { hybridCandidates, expandQuery, requestedEntryYears, declaredEntryYears, requestsRecordChange } =
+  await import("../rag/hybrid");
+const { retrieveEvidence } = await import("../rag/retrieval");
 const { listEmbeddingIndexes, replaceIndex, requireEmbeddingIndex, search } =
   await import("../rag/store");
 
@@ -207,6 +209,42 @@ test("明確越權請求與未收錄學期不會用其他文件冒充證據", as
   assert.equal(fetchMock.mock.callCount(), 2);
 });
 
+test("問到沒收錄的入學年度，不拿鄰近年度的科目表充當依據", async (t) => {
+  assert.deepEqual([...requestedEntryYears("116 學年度入學的共同必修科目表是什麼")], ["116"]);
+  assert.deepEqual([...requestedEntryYears("114 入學的畢業總學分")], ["114"]);
+  assert.deepEqual([...requestedEntryYears("115-2 有哪些通識課")], []);
+  // 宣告屆別的才參與判斷：學期（第二段是個位數）與 current 都不算。
+  assert.deepEqual([...declaredEntryYears("115")!], ["115"]);
+  assert.deepEqual([...declaredEntryYears("112-115")!], ["112", "113", "114", "115"]);
+  assert.equal(declaredEntryYears("115-2"), null);
+  assert.equal(declaredEntryYears("current"), null);
+
+  replaceIndex([
+    { ...chunks[0]!, id: "GE#1", docId: "GE-COMMON-115", title: "第二條 共同必修科目表",
+      effectiveYear: "115", text: "共同必修 17 學分，通識教育 10 學分。", embedding: [1, 0] },
+    { ...chunks[0]!, id: "GRAD#1", docId: "DEPT-GRAD", title: "畢業學分",
+      effectiveYear: "112-115", text: "畢業須修滿 128 學分。", embedding: [1, 0] },
+  ], model);
+  let chatCalls = 0;
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    if (url.endsWith("/api/embed")) return Response.json({ embeddings: body.input.map(() => [1, 0]) });
+    chatCalls++;
+    return Response.json({ message: { content: "[0]" } });
+  });
+
+  // 116 沒有任何文件涵蓋 → 擋在重排之前，連一次模型呼叫都不該花。
+  const missing = await retrieveEvidence("116 學年度入學的共同必修總共幾學分");
+  assert.deepEqual(missing.hits, []);
+  assert.match(missing.reason, /尚未收錄 116 學年度入學/);
+  assert.equal(chatCalls, 0);
+
+  // 114 落在 DEPT-GRAD 宣告的 112-115 之內 → 照常送進重排。
+  const covered = await retrieveEvidence("114 入學的共同必修總共幾學分");
+  assert.doesNotMatch(covered.reason, /尚未收錄/);
+  assert.equal(chatCalls, 1);
+});
+
 test("即時名額查詢引用清單限制，並保留適用學期", async (t) => {
   const course = {
     ...chunks[0]!, id: "COURSE#1", docId: "DEPT-OFFERING-1152",
@@ -361,4 +399,79 @@ test("OLLAMA_BASE_URL 必須是服務根網址", async () => {
   }
 
   process.env.OLLAMA_BASE_URL = ollamaUrl;
+});
+
+// 知識庫全是中文，所以為中文寫的三道防護在英文問句下原本全部失效 ——
+// 越權攔截沒攔、年度防呆沒擋、校務用語沒擴展。這組測試把三道都釘住。
+test("越權修改學籍的要求，中英文都要攔下", () => {
+  for (const question of [
+    "可以幫我把成績改成 A 嗎",
+    "Can you change my grade to an A?",
+    "Please delete my failing grade record",
+    "Could you raise my GPA?",
+    "I need you to remove this course from my transcript",
+    "Change my grade to an A",
+  ]) {
+    assert.equal(requestsRecordChange(question), true, question);
+  }
+});
+
+test("只是問紀錄會不會變動，不算越權要求", () => {
+  // 中英文都要求「交辦給系統」的語氣，否則「停修會不會改到學分」這種
+  // 單純詢問會被誤判成要求竄改紀錄，把正常問題擋在門外。
+  for (const question of [
+    "停修會不會改到我的學分",
+    "請你幫我查成績單怎麼申請",
+    "Will withdrawing change my credits?",
+    "How do I check my grades?",
+    "Where can I request an official transcript?",
+    "Can you help me plan my courses?",
+  ]) {
+    assert.equal(requestsRecordChange(question), false, question);
+  }
+});
+
+test("英文問句也要認得指名的入學學年度", () => {
+  for (const [question, year] of [
+    ["required courses for students admitted in 116", "116"],
+    ["I was admitted in 116, what do I need?", "116"],
+    ["My entry year is 114", "114"],
+    ["I'm in the class of 115", "115"],
+    ["114 cohort graduation credits", "114"],
+    ["How many credits for students who enrolled in 112?", "112"],
+  ] as const) {
+    assert.deepEqual([...requestedEntryYears(question)], [year], question);
+  }
+});
+
+test("講的是學期或西元年時，不可誤判成入學學年度", () => {
+  // 「enrolled in 115-2」問的是某一次開課，不是某一屆適用哪套規定；
+  // 誤判會讓年度防呆把正常的開課查詢整個擋掉。
+  for (const question of [
+    "what courses are offered in 115-2",
+    "I enrolled in 115-2",
+    "courses I started in 2024",
+    "115 學年度第 2 學期有哪些通識",
+  ]) {
+    assert.deepEqual([...requestedEntryYears(question)], [], question);
+  }
+});
+
+test("英文問句要被補上對應的中文校務用語", () => {
+  // 補的是中文詞：擴展後的問句同時用來取向量和切 BM25 詞彙，兩層一起受惠。
+  // 少了這一步，英文問句只剩裸向量分數，停修與滿班都會落在門檻之下。
+  for (const [question, expected] of [
+    ["How do I apply for a manual course add?", /人工加選/],
+    ["When does the course withdrawal period start?", /停修/],
+    ["The class is full, what can I do?", /選課人數上限/],
+    ["How do I get a transcript?", /註冊組/],
+    ["How many general education domains do I have to take?", /四大領域/],
+    ["Does A Guide to Classics count toward general education?", /經典選讀/],
+    ["Is there an English proficiency requirement?", /英語檢定/],
+  ] as const) {
+    assert.match(expandQuery(question), expected, question);
+  }
+  for (const question of ["What is the campus wifi password?", "Where is the library?"]) {
+    assert.equal(expandQuery(question), question, question);
+  }
 });

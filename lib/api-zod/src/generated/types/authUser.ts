@@ -5,10 +5,12 @@
  * CampusFlow Agent prototype API
  * OpenAPI spec version: 0.1.0
  */
+import type { Language } from './language';
 
 export interface AuthUser {
   id: string;
   username: string;
   displayName: string;
+  language: Language;
   createdAt: string;
 }

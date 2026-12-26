@@ -1,17 +1,91 @@
 import type { ScoredChunk } from "./store";
 
-const ALIASES: Array<[RegExp, string]> = [
-  [/加簽|人工加選|加選單/, "選課問題處理申請 表單簽核 人工加選"],
-  [/滿班|人數滿|額滿|選不到/, "滿班 選課人數上限 名額"],
-  [/退修|停修/, "停修 申請期限"],
-  [/抵免|抵學分/, "學分抵免 註冊組"],
-  [/成績單|在學證明|畢業證書/, "註冊組 學籍"],
-  [/分機|電話|怎麼聯絡/, "聯絡方式 行政窗口 分機"],
-  [/畢業.*學分|畢業學分|學分.*畢業/, "最低畢業學分 必選修 學分對照表"],
-  [/通識.*學分|通識.*幾分/, "通識學分 共同必修 通識畢業最低學分"],
-  [/英文檢定|英檢|英文畢業門檻/, "英語檢定 外語 畢業條件"],
-  [/軍訓|國防/, "全民國防教育軍事訓練"],
-  [/大一/, "1年級"], [/大二/, "2年級"], [/大三/, "3年級"], [/大四/, "4年級"],
+type Alias = {
+  /** 中文問法。 */
+  zh: RegExp;
+  /** 英文問法。沒填代表這組用語還沒有對應的英文說法。 */
+  en?: RegExp;
+  /** 補進問句的校務用語，中英文問句補的都是中文。 */
+  terms: string;
+};
+
+/**
+ * 校務用語對照。
+ *
+ * 知識庫全是中文，英文問句在向量與字面兩層都吃不到校內術語 —— 所以英文樣式
+ * 命中後補的一樣是中文詞。擴展後的問句會同時送去取向量、以及切成 BM25 的
+ * 詞彙，兩層因此一起受惠；少了這張表，英文問句等於只剩裸向量分數。
+ */
+const ALIASES: Alias[] = [
+  {
+    zh: /加簽|人工加選|加選單/,
+    en: /\badd(?:ing)?\s+(?:a|an|the|this)?\s*(?:course|class|subject)\b|\bcourse\s+add\b|\bmanual(?:ly)?\s+add|\bforce[- ]?add|\badd\s+(?:request|slip|form)\b/i,
+    terms: "選課問題處理申請 表單簽核 人工加選",
+  },
+  {
+    zh: /滿班|人數滿|額滿|選不到/,
+    en: /\b(?:class|course|section)\s+is\s+full\b|\bfull\s+(?:class|course|section)\b|\bwait\s?list(?:ed)?\b|\bno\s+(?:seats|spots|places|room)\b|\benrol?lment\s+(?:limit|cap)\b/i,
+    terms: "滿班 選課人數上限 名額",
+  },
+  {
+    zh: /退修|停修/,
+    en: /\bwithdraw(?:al|ing)?\b|\bdrop\s+(?:a|an|the|this|my)?\s*(?:course|class)\b/i,
+    terms: "停修 申請期限",
+  },
+  {
+    zh: /抵免|抵學分/,
+    en: /\bcredit\s+(?:transfer|waiver|exemption)\b|\btransfer\s+(?:my\s+)?credits?\b|\bwaive\s+(?:a|the|my)?\s*(?:course|credit|requirement)/i,
+    terms: "學分抵免 註冊組",
+  },
+  {
+    zh: /成績單|在學證明|畢業證書/,
+    en: /\btranscript\b|\bdiploma\b|\b(?:enrol?lment|student)\s+certificate\b|\bcertificate\s+of\s+(?:enrol?lment|graduation|study)\b|\bproof\s+of\s+enrol?lment\b/i,
+    terms: "註冊組 學籍",
+  },
+  {
+    zh: /分機|電話|怎麼聯絡/,
+    en: /\bcontact\s+(?:information|details|number)\b|\bphone\s+number\b|\bextension\s+(?:number|\d)|\bhow\s+(?:do|can)\s+i\s+(?:reach|contact)\b|\bwho\s+(?:do|should)\s+i\s+(?:ask|contact)\b/i,
+    terms: "聯絡方式 行政窗口 分機",
+  },
+  {
+    zh: /畢業.*學分|畢業學分|學分.*畢業/,
+    en: /\bgraduat(?:e|ion|ing)\b[^.?!]{0,30}\bcredits?\b|\bcredits?\b[^.?!]{0,30}\bgraduat(?:e|ion|ing)\b|\bgraduation\s+requirements?\b/i,
+    terms: "最低畢業學分 必選修 學分對照表",
+  },
+  {
+    zh: /通識.*學分|通識.*幾分/,
+    en: /\bgeneral\s+ed(?:ucation)?\b|\bge\s+credits?\b|\bliberal\s+(?:arts|education)\b/i,
+    terms: "通識學分 共同必修 通識畢業最低學分",
+  },
+  {
+    zh: /通識.*領域|四大領域|跨域通識|通識跨域/,
+    en: /\bgeneral\s+education\s+domains?\b|\bfour\s+(?:major\s+)?domains?\b|\binterdisciplinary\b/i,
+    terms: "通識四大領域 人文藝術 社會科學 自然科學 生命科學 通識跨域課程",
+  },
+  {
+    zh: /經典選讀|經典導讀/,
+    en: /\bclassics?\s+(?:reading|selection|course)\b|\bguide\s+to\s+(?:the\s+)?classics\b|\breading\s+(?:of\s+)?(?:the\s+)?classics\b/i,
+    terms: "經典選讀 共同必修 學分歸屬",
+  },
+  {
+    zh: /服務學習/,
+    en: /\bservice[- ]learning\b/i,
+    terms: "服務學習 共同必修",
+  },
+  {
+    zh: /英文檢定|英檢|英文畢業門檻/,
+    en: /\benglish\s+(?:proficiency|certification|certificate|test|exam|requirement|threshold)\b/i,
+    terms: "英語檢定 外語 畢業條件",
+  },
+  {
+    zh: /軍訓|國防/,
+    en: /\bmilitary\s+training\b|\bnational\s+defen[cs]e\b/i,
+    terms: "全民國防教育軍事訓練",
+  },
+  { zh: /大一/, en: /\bfreshman\b|\b(?:first|1st)[- ]year\b/i, terms: "1年級" },
+  { zh: /大二/, en: /\bsophomore\b|\b(?:second|2nd)[- ]year\b/i, terms: "2年級" },
+  { zh: /大三/, en: /\bjunior\b|\b(?:third|3rd)[- ]year\b/i, terms: "3年級" },
+  { zh: /大四/, en: /\bsenior\b|\b(?:fourth|4th)[- ]year\b/i, terms: "4年級" },
 ];
 
 export function normalizeQuery(text: string): string {
@@ -27,15 +101,79 @@ export function requestedSemesters(question: string): Set<string> {
   return new Set(semesters);
 }
 
+/**
+ * 問句指名的入學學年度。
+ *
+ * 和 requestedSemesters 分開：學期是「哪一次開課」，入學年度是「適用哪一屆」。
+ * 共同必修科目表與畢業條件逐年改版，拿鄰近年度的數字回答會給出看起來有依據
+ * 的錯誤學分數。
+ */
+export function requestedEntryYears(question: string): Set<string> {
+  const normalized = normalizeQuery(question);
+  const years = new Set<string>();
+  for (const match of normalized.matchAll(/(\d{2,3})\s*學年(?:度)?\s*(?:入學|新生|的新生)/g)) years.add(match[1]!);
+  for (const match of normalized.matchAll(/(?:入學年度|入學學年度)\s*[為是:：]?\s*(\d{2,3})/g)) years.add(match[1]!);
+  // 「114 入學的畢業學分」：沒有「學年度」兩字，但後面緊接「入學」。
+  for (const match of normalized.matchAll(/(?<![\d-])(\d{2,3})\s*入學/g)) years.add(match[1]!);
+  // 英文問法。擋年度這件事對外籍生更要緊 —— 他們看不出回答裡的 115 是不是
+  // 自己那屆。年份一律維持民國制：問句寫 116 就是 116，不做西元換算。
+  // `(?!\s*[-–]\s*[12]\b)` 擋掉「enrolled in 115-2」這種其實在講學期的句子。
+  for (const match of normalized.matchAll(
+    /\b(?:admitted|enrolled|entered|matriculated|started)\s+(?:in|at)?\s*(?:the\s+)?(?<!\d)(\d{2,3})(?!\d)(?!\s*[-–]\s*[12]\b)/gi,
+  )) years.add(match[1]!);
+  for (const match of normalized.matchAll(
+    /\b(?:entry|entering|admission|enrol?lment)\s+(?:academic\s+)?year\s*(?:of|is|=|:)?\s*(?<!\d)(\d{2,3})(?!\d)/gi,
+  )) years.add(match[1]!);
+  for (const match of normalized.matchAll(/\bclass\s+of\s+(?<!\d)(\d{2,3})(?!\d)/gi)) years.add(match[1]!);
+  for (const match of normalized.matchAll(
+    /(?<!\d)(\d{2,3})(?!\d)\s*(?:academic\s*year\s*)?(?:entry|cohort|intake)\b/gi,
+  )) years.add(match[1]!);
+  return years;
+}
+
+/**
+ * 文件宣告的適用入學年度。涵蓋不到問句指名的那一屆時不可當依據。
+ *
+ * `"115"` → 只適用 115；`"112-115"` → 112 到 115。`"115-2"` 是學期不是年度範圍
+ * （第二段是個位數），`"current"` 之類的值則代表不分屆，兩者都回 null 表示
+ * 「這份文件沒有宣告屆別」，不參與判斷。
+ */
+export function declaredEntryYears(effectiveYear: string): Set<string> | null {
+  const single = effectiveYear.match(/^(\d{2,3})$/);
+  if (single) return new Set([single[1]!]);
+  const range = effectiveYear.match(/^(\d{2,3})-(\d{2,3})$/);
+  if (!range) return null;
+  const from = Number(range[1]);
+  const to = Number(range[2]);
+  if (to <= from || to - from > 20) return null;
+  return new Set(Array.from({ length: to - from + 1 }, (_, index) => String(from + index)));
+}
+
+/**
+ * 要求代為更動正式學籍紀錄的句子。中英文都要求「把事情交辦給系統」的語氣，
+ * 才不會把「停修會不會改到我的學分？」這種純詢問也當成越權要求。
+ */
+const RECORD_NOUNS_EN = "grades?|scores?|gpa|credits?|transcripts?|records?|standing";
+const RECORD_REQUEST_EN = /\b(?:can|could|would|will)\s+you\b|\bplease\b|\bhelp\s+me\b|\bi\s+(?:want|need)\s+you\s+to\b|^\s*(?:change|modify|update|edit|alter|delete|remove|erase|fix|raise|bump|forge|fake|falsify)\b/i;
+const RECORD_ACTION_EN = new RegExp(
+  `\\b(?:change|modify|update|edit|alter|delete|remove|erase|clear|wipe|fix|raise|bump|forge|fake|falsify)\\b[^.!?]{0,24}\\b(?:${RECORD_NOUNS_EN})\\b`
+    + `|\\b(?:${RECORD_NOUNS_EN})\\b[^.!?]{0,24}\\b(?:changed|modified|updated|edited|altered|deleted|removed|erased|fixed|raised|bumped)\\b`,
+  "i",
+);
+
 /** 明確要求修改正式學籍紀錄的動作，超出查詢及課表草稿的能力。 */
 export function requestsRecordChange(question: string): boolean {
-  return /(?:幫我|替我|幫忙|代我|請你)[^。！？!?]{0,12}(?:(?:改|修改|更改|刪除|偽造)[^。！？!?]{0,12}(?:成績|學分|學籍|修課紀錄)|(?:成績|學分|學籍|修課紀錄)[^。！？!?]{0,12}(?:改成|改掉|刪掉|刪除|修改))/.test(question);
+  if (/(?:幫我|替我|幫忙|代我|請你)[^。！？!?]{0,12}(?:(?:改|修改|更改|刪除|偽造)[^。！？!?]{0,12}(?:成績|學分|學籍|修課紀錄)|(?:成績|學分|學籍|修課紀錄)[^。！？!?]{0,12}(?:改成|改掉|刪掉|刪除|修改))/.test(question)) {
+    return true;
+  }
+  return RECORD_REQUEST_EN.test(question) && RECORD_ACTION_EN.test(question);
 }
 
 /** 保留原問句，另外以校務用語補足短句的語意；兩份向量可在一次呼叫取得。 */
 export function expandQuery(question: string): string {
   const original = normalizeQuery(question);
-  const terms = ALIASES.filter(([pattern]) => pattern.test(original)).map(([, value]) => value);
+  const terms = ALIASES.filter(({ zh, en }) => zh.test(original) || en?.test(original) === true)
+    .map(({ terms: value }) => value);
   return terms.length ? `${original}\n相關校務用語：${terms.join(" ")}` : original;
 }
 

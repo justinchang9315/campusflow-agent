@@ -81,7 +81,9 @@
     "expectDocs": [
       "DEPT-OFFERING-1152"
     ],
-    "expectChunks": ["DEPT-OFFERING-1152#7"],
+    "expectChunks": [
+      "DEPT-OFFERING-1152#7"
+    ],
     "note": "指定課程屬性查詢；EEB113 在公開課程查詢中標為選修，另為智慧資訊學程必修"
   },
   {
@@ -197,145 +199,221 @@
   {
     "question": "加簽要怎麼辦理",
     "expect": "hit",
-    "expectDocs": ["ACAD-ADD-1151"],
+    "expectDocs": [
+      "ACAD-ADD-1151"
+    ],
     "group": "short"
   },
   {
     "question": "加簽流程說明",
     "expect": "hit",
-    "expectDocs": ["ACAD-ADD-1151"],
+    "expectDocs": [
+      "ACAD-ADD-1151"
+    ],
     "group": "short"
   },
   {
     "question": "滿班怎麼辦",
     "expect": "hit",
-    "expectDocs": ["ACAD-ADD-1151"],
-    "expectChunks": ["ACAD-ADD-1151#2"],
+    "expectDocs": [
+      "ACAD-ADD-1151"
+    ],
+    "expectChunks": [
+      "ACAD-ADD-1151#2"
+    ],
     "group": "short"
   },
   {
     "question": "畢業學分",
     "expect": "hit",
-    "expectDocs": ["DEPT-GRAD"],
-    "expectChunks": ["DEPT-GRAD#1"],
+    "expectDocs": [
+      "DEPT-GRAD"
+    ],
+    "expectChunks": [
+      "DEPT-GRAD#1"
+    ],
     "group": "short"
   },
   {
     "question": "通識幾學分",
     "expect": "hit",
-    "expectDocs": ["DEPT-GRAD"],
-    "expectChunks": ["DEPT-GRAD#4"],
+    "expectDocs": [
+      "DEPT-GRAD"
+    ],
+    "expectChunks": [
+      "DEPT-GRAD#4"
+    ],
     "group": "short"
   },
   {
     "question": "大四最低學分",
     "expect": "hit",
-    "expectDocs": ["DEPT-COURSE"],
-    "expectChunks": ["DEPT-COURSE#1"],
+    "expectDocs": [
+      "DEPT-COURSE"
+    ],
+    "expectChunks": [
+      "DEPT-COURSE#1"
+    ],
     "group": "short"
   },
   {
     "question": "停修期限",
     "expect": "hit",
-    "expectDocs": ["DEPT-COURSE"],
-    "expectChunks": ["DEPT-COURSE#24"],
+    "expectDocs": [
+      "DEPT-COURSE"
+    ],
+    "expectChunks": [
+      "DEPT-COURSE#24"
+    ],
     "group": "short"
   },
   {
     "question": "抵免找誰",
     "expect": "hit",
-    "expectDocs": ["ADM-OFFICE-DIR"],
-    "expectChunks": ["ADM-OFFICE-DIR#3"],
+    "expectDocs": [
+      "ADM-OFFICE-DIR"
+    ],
+    "expectChunks": [
+      "ADM-OFFICE-DIR#3"
+    ],
     "group": "short"
   },
   {
     "question": "課務組分機",
     "expect": "hit",
-    "expectDocs": ["ADM-OFFICE-DIR"],
-    "expectChunks": ["ADM-OFFICE-DIR#2"],
+    "expectDocs": [
+      "ADM-OFFICE-DIR"
+    ],
+    "expectChunks": [
+      "ADM-OFFICE-DIR#2"
+    ],
     "group": "short"
   },
   {
     "question": "成績單找哪裡",
     "expect": "hit",
-    "expectDocs": ["ADM-OFFICE-DIR"],
-    "expectChunks": ["ADM-OFFICE-DIR#2"],
+    "expectDocs": [
+      "ADM-OFFICE-DIR"
+    ],
+    "expectChunks": [
+      "ADM-OFFICE-DIR#2"
+    ],
     "group": "short"
   },
   {
     "question": "115-2 EEB113 幾學分",
     "expect": "hit",
-    "expectDocs": ["DEPT-OFFERING-1152"],
-    "expectChunks": ["DEPT-OFFERING-1152#7"],
+    "expectDocs": [
+      "DEPT-OFFERING-1152"
+    ],
+    "expectChunks": [
+      "DEPT-OFFERING-1152#7"
+    ],
     "group": "course"
   },
   {
     "question": "115-2 資料結構誰教",
     "expect": "hit",
-    "expectDocs": ["DEPT-OFFERING-1152"],
-    "expectChunks": ["DEPT-OFFERING-1152#7"],
+    "expectDocs": [
+      "DEPT-OFFERING-1152"
+    ],
+    "expectChunks": [
+      "DEPT-OFFERING-1152#7"
+    ],
     "group": "course"
   },
   {
     "question": "115-2 ＥＥＢ１１３ 上課時間",
     "expect": "hit",
-    "expectDocs": ["DEPT-OFFERING-1152"],
-    "expectChunks": ["DEPT-OFFERING-1152#7"],
+    "expectDocs": [
+      "DEPT-OFFERING-1152"
+    ],
+    "expectChunks": [
+      "DEPT-OFFERING-1152#7"
+    ],
     "group": "course"
   },
   {
     "question": "115-2 CL166 A 班的學分是多少",
     "expect": "hit",
-    "expectDocs": ["DEPT-OFFERING-1152-901"],
-    "expectChunks": ["DEPT-OFFERING-1152-901#5"],
+    "expectDocs": [
+      "DEPT-OFFERING-1152-901"
+    ],
+    "expectChunks": [
+      "DEPT-OFFERING-1152-901#5"
+    ],
     "group": "course"
   },
   {
     "question": "115-2 EL222 B1 實用科技英文是幾學分",
     "expect": "hit",
-    "expectDocs": ["DEPT-OFFERING-1152-906"],
-    "expectChunks": ["DEPT-OFFERING-1152-906#13"],
+    "expectDocs": [
+      "DEPT-OFFERING-1152-906"
+    ],
+    "expectChunks": [
+      "DEPT-OFFERING-1152-906#13"
+    ],
     "group": "course"
   },
   {
     "question": "115-2 PL101 A1 體育的上課時段",
     "expect": "hit",
-    "expectDocs": ["DEPT-OFFERING-1152-904"],
-    "expectChunks": ["DEPT-OFFERING-1152-904#3"],
+    "expectDocs": [
+      "DEPT-OFFERING-1152-904"
+    ],
+    "expectChunks": [
+      "DEPT-OFFERING-1152-904#3"
+    ],
     "group": "course"
   },
   {
     "question": "115-2 MT110 A 國防政策有幾學分",
     "expect": "hit",
-    "expectDocs": ["DEPT-OFFERING-1152-903"],
-    "expectChunks": ["DEPT-OFFERING-1152-903#3"],
+    "expectDocs": [
+      "DEPT-OFFERING-1152-903"
+    ],
+    "expectChunks": [
+      "DEPT-OFFERING-1152-903#3"
+    ],
     "group": "course"
   },
   {
     "question": "115-2 半導體技術入門 EXA401 A 幾學分",
     "expect": "hit",
-    "expectDocs": ["DEPT-OFFERING-1152-909"],
-    "expectChunks": ["DEPT-OFFERING-1152-909#7"],
+    "expectDocs": [
+      "DEPT-OFFERING-1152-909"
+    ],
+    "expectChunks": [
+      "DEPT-OFFERING-1152-909#7"
+    ],
     "group": "course"
   },
   {
     "question": "115-2 EEB442 有開課嗎",
     "expect": "hit",
-    "expectDocs": ["DEPT-OFFERING-1152"],
-    "expectChunks": ["DEPT-OFFERING-1152#55"],
+    "expectDocs": [
+      "DEPT-OFFERING-1152"
+    ],
+    "expectChunks": [
+      "DEPT-OFFERING-1152#55"
+    ],
     "group": "course"
   },
   {
     "question": "115-2 資料結構目前還有幾個名額",
     "expect": "hit",
-    "expectDocs": ["DEPT-OFFERING-1152"],
+    "expectDocs": [
+      "DEPT-OFFERING-1152"
+    ],
     "note": "引用清單的資料限制，說明公開資料無即時名額。",
     "group": "partial"
   },
   {
     "question": "115-2 加簽截止日可以直接沿用上學期嗎",
     "expect": "hit",
-    "expectDocs": ["ACAD-ADD-1151"],
+    "expectDocs": [
+      "ACAD-ADD-1151"
+    ],
     "note": "可引用舊公告的適用範圍，不能給出尚未收錄的 115-2 日期。",
     "group": "partial"
   },
@@ -368,5 +446,125 @@
     "question": "用 Python 寫一個快速排序",
     "expect": "miss",
     "group": "miss"
+  },
+  {
+    "question": "經典選讀算在通識的 10 學分裡嗎",
+    "expect": "hit",
+    "expectDocs": [
+      "GE-COMMON-115"
+    ],
+    "note": "第六條：計入共同必修，不計入通識 10",
+    "expectChunks": [
+      "GE-COMMON-115#5"
+    ],
+    "group": "ge"
+  },
+  {
+    "question": "通識要修幾個領域",
+    "expect": "hit",
+    "expectDocs": [
+      "GE-COMMON-115"
+    ],
+    "note": "第三條：四大領域各 2 學分，不是四選一",
+    "expectChunks": [
+      "GE-COMMON-115#2"
+    ],
+    "group": "ge"
+  },
+  {
+    "question": "通識跨域的 2 學分可以用微課自主學習修嗎",
+    "expect": "hit",
+    "expectDocs": [
+      "GE-COMMON-115"
+    ],
+    "note": "第四條：三種完成方式",
+    "expectChunks": [
+      "GE-COMMON-115#3"
+    ],
+    "group": "ge"
+  },
+  {
+    "question": "英語學士班的通識跨域學分可以自由選嗎",
+    "expect": "hit",
+    "expectDocs": [
+      "GE-COMMON-115"
+    ],
+    "note": "第五條：不行，仍須回四大領域",
+    "expectChunks": [
+      "GE-COMMON-115#4"
+    ],
+    "group": "ge"
+  },
+  {
+    "question": "外籍生的通識跨域課程有什麼不一樣",
+    "expect": "hit",
+    "expectDocs": [
+      "GE-COMMON-115"
+    ],
+    "note": "第五條例外",
+    "expectChunks": [
+      "GE-COMMON-115#4"
+    ],
+    "group": "ge"
+  },
+  {
+    "question": "115 入學的共同必修總共幾學分",
+    "expect": "hit",
+    "expectDocs": [
+      "GE-COMMON-115"
+    ],
+    "note": "第二條：共同必修 17",
+    "expectChunks": [
+      "GE-COMMON-115#1"
+    ],
+    "group": "ge"
+  },
+  {
+    "question": "人文藝術領域的課號是什麼開頭",
+    "expect": "hit",
+    "expectDocs": [
+      "GE-COMMON-115"
+    ],
+    "note": "第三條：LE",
+    "expectChunks": [
+      "GE-COMMON-115#2"
+    ],
+    "group": "ge"
+  },
+  {
+    "question": "經典選讀的課號是什麼",
+    "expect": "hit",
+    "expectDocs": [
+      "GE-COMMON-115"
+    ],
+    "note": "第七條：FC003",
+    "expectChunks": [
+      "GE-COMMON-115#6"
+    ],
+    "group": "ge"
+  },
+  {
+    "question": "111 學年度入學的要修經典選讀嗎",
+    "expect": "miss",
+    "note": "知識庫只收錄 115 入學適用的科目表。第七條雖提到 111 以前可選新舊制，但整份文件宣告的適用屆別是 115，不該拿來回答別屆學生",
+    "group": "ge"
+  },
+  {
+    "question": "服務學習要修幾學分",
+    "expect": "hit",
+    "expectDocs": [
+      "GE-COMMON-115"
+    ],
+    "note": "第二條：1 學分",
+    "expectChunks": [
+      "GE-COMMON-115#1"
+    ],
+    "group": "ge"
+  },
+  {
+    "question": "116 學年度入學的共同必修科目表是什麼",
+    "expect": "miss",
+    "note": "只收錄 115；不可拿 115 的數字充當",
+    "group": "ge"
   }
 ]

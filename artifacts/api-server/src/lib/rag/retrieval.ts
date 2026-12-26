@@ -1,7 +1,17 @@
+import { DEFAULT_LANGUAGE, type Language } from "../auth";
 import { config } from "../config";
+import { t } from "../i18n";
 import { embed } from "../llm/provider";
 import { embeddingIndexOf, resolveSelection, type ModelSelection } from "../llm/selection";
-import { expandQuery, hybridCandidates, normalizeQuery, requestedSemesters, requestsRecordChange } from "./hybrid";
+import {
+  declaredEntryYears,
+  expandQuery,
+  hybridCandidates,
+  normalizeQuery,
+  requestedEntryYears,
+  requestedSemesters,
+  requestsRecordChange,
+} from "./hybrid";
 import { rerank } from "./rerank";
 import { requireEmbeddingIndex, scoreChunks, type ScoredChunk } from "./store";
 
@@ -35,6 +45,7 @@ export type EvidenceSelection = {
 export async function selectEvidence(
   query: RetrievalQuery,
   selection: ModelSelection = resolveSelection(),
+  language: Language = DEFAULT_LANGUAGE,
 ): Promise<EvidenceSelection> {
   const minScore = config.rag.providerMinScore[selection.embedding];
   const candidateCount = config.rag.rerank
@@ -48,7 +59,7 @@ export async function selectEvidence(
     candidates: hybrid.candidates,
   };
   if (requestsRecordChange(query.question)) {
-    return { ...result, hits: [], reason: "要求修改正式學籍、成績或學分紀錄，超出本系統查詢範圍。" };
+    return { ...result, hits: [], reason: t("guardRecordChange", language) };
   }
   const semesters = requestedSemesters(query.question);
   const asksCourseDetails = /誰教|教師|老師|上課|時段|教室|幾學分|選別|必修還是選修|有開課|開哪些課|名額/.test(query.question);
@@ -56,7 +67,20 @@ export async function selectEvidence(
     chunk.docId.startsWith("DEPT-OFFERING-") && semesters.has(chunk.effectiveYear));
   if (semesters.size === 1 && asksCourseDetails && !hasOffering &&
       !/畢業|加簽|停修|抵免|超修|減修|最低學分|上限|下限/.test(query.question)) {
-    return { ...result, hits: [], reason: "知識庫尚未收錄指定學期的開課資料。" };
+    return { ...result, hits: [], reason: t("guardSemesterMissing", language) };
+  }
+  // 指名某一屆，但宣告屆別的文件沒有一份涵蓋到它 —— 鄰近年度的科目表與畢業
+  // 條件長得很像，相似度一樣高，不擋就會拿別屆的學分數字充當答案。只有在
+  // 確實有「宣告屆別」的候選時才判定，否則與屆別無關的問題會被誤擋。
+  const entryYears = requestedEntryYears(query.question);
+  if (entryYears.size === 1) {
+    const scoped = query.original
+      .map((chunk) => declaredEntryYears(chunk.effectiveYear))
+      .filter((years): years is Set<string> => years !== null);
+    const requested = [...entryYears][0]!;
+    if (scoped.length > 0 && !scoped.some((years) => years.has(requested))) {
+      return { ...result, hits: [], reason: t("guardEntryYearMissing", language)(requested) };
+    }
   }
   const passesVector = Math.max(hybrid.topScore, hybrid.expandedTopScore) >= minScore;
   // 字面搜尋可以讓低相似度問題進入證據審核，但必須由重排確認內容。
@@ -83,8 +107,12 @@ export async function selectEvidence(
   return { ...result, hits, reason: outcome.note };
 }
 
-export async function retrieveEvidence(question: string, selection = resolveSelection()) {
+export async function retrieveEvidence(
+  question: string,
+  selection = resolveSelection(),
+  language: Language = DEFAULT_LANGUAGE,
+) {
   requireEmbeddingIndex(embeddingIndexOf(selection));
   const [query] = await embedRetrievalQuestions([question], selection);
-  return selectEvidence(query!, selection);
+  return selectEvidence(query!, selection, language);
 }

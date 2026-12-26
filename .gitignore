@@ -26,6 +26,8 @@ knowledge.zip
 # 11_17.md     單日的開發紀錄，結論已寫進 封測待辦清單.md 第 0 節。
 # 2026-12-26.md 同上，單日紀錄。開課查詢與檢索改寫的結果已寫進
 #              README.md 的環境變數表與 .env.example 的註解。
+# 2026-12-27.md 同上，單日紀錄。雙語問答與英文模式防護的結論，程式面
+#              已寫進 i18n.ts 與 hybrid.ts 的檔頭註解，待辦則在第五節。
 # replit.md    README.md 之前的專案說明。它的「Run & Operate」已經過時
 #              （例如叫人用 `pnpm --filter @workspace/api-server run dev`，
 #              而那個 script 內部鏈了 pnpm，實際上跑不起來），留著只會
@@ -35,6 +37,7 @@ knowledge.zip
 #              專案的，進版控會變成下一份過時的 Run & Operate。
 11_17.md
 2026-12-26.md
+2026-12-27.md
 replit.md
 執行指令.md
 

@@ -21,6 +21,7 @@ import { zhTW } from "date-fns/locale";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ModelPickerBar, useModelPicker } from "@/components/model-picker";
+import { LanguageSwitch } from "@/components/language-switch";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -808,10 +809,13 @@ function ConversationChat({ conversationId }: { conversationId: string }) {
                 panelVisible ? "max-w-2xl" : "max-w-3xl",
               )}
             >
-              <ModelPickerBar
-                picker={modelPicker}
-                disabled={createRun.isPending}
-              />
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <ModelPickerBar
+                  picker={modelPicker}
+                  disabled={createRun.isPending}
+                />
+                <LanguageSwitch />
+              </div>
 
               {/* 服務領域只切換輸入提示，不會送出預設使用者敘述 */}
               {messages.length > 0 && scenarios.length > 0 && (

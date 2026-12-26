@@ -31,6 +31,7 @@ export const RegisterResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
+  "language": zod.enum(['zh-TW', 'en']).describe('The user\'s preferred language for both the interface and the agent\'s answers. Stored per account, so it follows the student across devices. Evidence stays in Traditional Chinese regardless: the knowledge base is not translated, only the composed reply is.'),
   "createdAt": zod.string()
 })
 
@@ -48,6 +49,7 @@ export const LoginResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
+  "language": zod.enum(['zh-TW', 'en']).describe('The user\'s preferred language for both the interface and the agent\'s answers. Stored per account, so it follows the student across devices. Evidence stays in Traditional Chinese regardless: the knowledge base is not translated, only the composed reply is.'),
   "createdAt": zod.string()
 })
 
@@ -59,6 +61,20 @@ export const GetCurrentUserResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "displayName": zod.string(),
+  "language": zod.enum(['zh-TW', 'en']).describe('The user\'s preferred language for both the interface and the agent\'s answers. Stored per account, so it follows the student across devices. Evidence stays in Traditional Chinese regardless: the knowledge base is not translated, only the composed reply is.'),
+  "createdAt": zod.string()
+})
+
+
+export const UpdateLanguageBody = zod.object({
+  "language": zod.enum(['zh-TW', 'en']).describe('The user\'s preferred language for both the interface and the agent\'s answers. Stored per account, so it follows the student across devices. Evidence stays in Traditional Chinese regardless: the knowledge base is not translated, only the composed reply is.')
+})
+
+export const UpdateLanguageResponse = zod.object({
+  "id": zod.string(),
+  "username": zod.string(),
+  "displayName": zod.string(),
+  "language": zod.enum(['zh-TW', 'en']).describe('The user\'s preferred language for both the interface and the agent\'s answers. Stored per account, so it follows the student across devices. Evidence stays in Traditional Chinese regardless: the knowledge base is not translated, only the composed reply is.'),
   "createdAt": zod.string()
 })
 

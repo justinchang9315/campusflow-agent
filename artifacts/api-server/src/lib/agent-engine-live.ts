@@ -57,6 +57,8 @@ import {
 import type { ConversationTurn } from "./conversation-context";
 import type { StudentContextBlock } from "./student-context";
 import { buildAnswerFollowUps } from "./answer-follow-ups";
+import { DEFAULT_LANGUAGE, type Language } from "./auth";
+import { t } from "./i18n";
 import { lookupCourseOfferings } from "./course-catalog/offerings";
 import type { PlanningPreferences } from "./course-planner/types";
 import {
@@ -117,6 +119,8 @@ export async function createRunLive(input: {
   /** 已確認的私人修課摘要；沒有上傳資料時為一般的未知學生背景。 */
   studentContext?: StudentContextBlock;
   planningPreferences?: PlanningPreferences | null;
+  /** 介面與回答共用的語言偏好；省略時用預設（繁體中文）。 */
+  language?: Language;
   /**
    * 取得目前的選課規劃狀態。
    *
@@ -218,11 +222,13 @@ export async function createRunLive(input: {
   }
 
   // --- 關卡 3：意圖分類 -------------------------------------------------
+  const language = input.language ?? DEFAULT_LANGUAGE;
   const readOnlyFollowUp = input.scenarioId === "follow-up-query";
   const planningRequested = !readOnlyFollowUp && inferCoursePlanningRequest(input.request);
   if (risk === "L0" && !planningRequested) {
     try {
-      const reply = await lookupCourseOfferings(input.request, history, input.planningPreferences);
+      const reply = await lookupCourseOfferings(
+        input.request, history, input.planningPreferences, undefined, language);
       if (reply) {
         run.modelProvider = null;
         run.answer = reply.answer;
@@ -409,6 +415,7 @@ export async function createRunLive(input: {
       history,
       input.studentContext,
       selection,
+      language,
     );
 
     if (result.status === "QA_MISS") {
@@ -505,7 +512,7 @@ export async function createRunLive(input: {
       citedSemesters.length === 1 ? citedSemesters[0] : undefined,
     );
     run.answer = followUps.length
-      ? `${result.answer}\n\n需要我接著查下面其中一項嗎？`
+      ? `${result.answer}\n\n${t("followUpPrompt", language)}`
       : result.answer;
     run.visual = {
       kind: "slide",
@@ -578,6 +585,7 @@ async function ungroundedRun(
     userId: string;
     history?: ConversationTurn[];
     studentContext?: StudentContextBlock;
+    language?: Language;
   },
   trace: AgentRun["trace"],
   options: { mode: UngroundedMode; reason: string; selection: ModelSelection },
@@ -594,7 +602,12 @@ async function ungroundedRun(
   const direct = await answerWithoutGrounding(
     input.request,
     input.history ?? [],
-    { mode: options.mode, studentContext, selection: options.selection },
+    {
+      mode: options.mode,
+      studentContext,
+      selection: options.selection,
+      language: input.language ?? DEFAULT_LANGUAGE,
+    },
   );
 
   trace.push(

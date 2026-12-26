@@ -28,10 +28,26 @@ const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export const SESSION_COOKIE = "campusflow_session";
 
+/**
+ * 介面與回答共用同一個語言設定。
+ *
+ * 跟著帳號走而不是只存在瀏覽器：同學換裝置、或在圖書館電腦登入，拿到的
+ * 仍是自己設定的語言。模型選擇是存 localStorage 的（見 model-picker.tsx），
+ * 那是「這次想用哪一家」的臨時選擇，和這個不同。
+ */
+export const LANGUAGES = ["zh-TW", "en"] as const;
+export type Language = (typeof LANGUAGES)[number];
+export const DEFAULT_LANGUAGE: Language = "zh-TW";
+
+export function asLanguage(value: unknown): Language | null {
+  return LANGUAGES.includes(value as Language) ? (value as Language) : null;
+}
+
 export type AuthUser = {
   id: string;
   username: string;
   displayName: string;
+  language: Language;
   createdAt: string;
 };
 
@@ -54,6 +70,15 @@ database.exec(`
 
   CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 `);
+
+/**
+ * 語言欄位是後來加的，既有資料庫的 users 表已經建好，
+ * `CREATE TABLE IF NOT EXISTS` 不會再補欄位（同 agent-engine.ts 的作法）。
+ */
+if (!(database.prepare("PRAGMA table_info(users)").all() as Array<{ name: string }>)
+  .some((column) => column.name === "language")) {
+  database.exec(`ALTER TABLE users ADD COLUMN language TEXT NOT NULL DEFAULT '${DEFAULT_LANGUAGE}'`);
+}
 
 // ---------------------------------------------------------------------------
 // 密碼
@@ -86,6 +111,7 @@ type UserRow = {
   username: string;
   display_name: string;
   password_hash: string;
+  language: string | null;
   created_at: string;
 };
 
@@ -93,8 +119,17 @@ const toAuthUser = (row: UserRow): AuthUser => ({
   id: row.id,
   username: row.username,
   displayName: row.display_name,
+  // 舊列可能是 NULL，或存了已經不支援的值 —— 都退回預設，不讓它往外流。
+  language: asLanguage(row.language) ?? DEFAULT_LANGUAGE,
   createdAt: row.created_at,
 });
+
+/** 回傳更新後的使用者；找不到帳號時回 null。 */
+export function setUserLanguage(userId: string, language: Language): AuthUser | null {
+  database.prepare("UPDATE users SET language = ? WHERE id = ?").run(language, userId);
+  const row = database.prepare("SELECT * FROM users WHERE id = ?").get(userId) as UserRow | undefined;
+  return row ? toAuthUser(row) : null;
+}
 
 /** 帳號比對不分大小寫，但顯示時保留使用者輸入的原樣。 */
 const fold = (username: string) => username.trim().toLowerCase();
@@ -136,15 +171,18 @@ export async function createUser(input: {
     username,
     display_name: input.displayName?.trim() || username,
     password_hash: await hashPassword(input.password),
+    // 註冊時還不知道同學習慣哪一種語言；登入後可以自己切，之後就跟著帳號。
+    language: DEFAULT_LANGUAGE,
     created_at: new Date().toISOString(),
   };
 
   database
     .prepare(
-      `INSERT INTO users (id, username, username_fold, display_name, password_hash, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO users (id, username, username_fold, display_name, password_hash, language, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(row.id, row.username, fold(username), row.display_name, row.password_hash, row.created_at);
+    .run(row.id, row.username, fold(username), row.display_name, row.password_hash,
+      row.language, row.created_at);
 
   return toAuthUser(row);
 }

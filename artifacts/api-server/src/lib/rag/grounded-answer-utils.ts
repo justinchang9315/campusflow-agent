@@ -1,3 +1,6 @@
+import { DEFAULT_LANGUAGE, type Language } from "../auth";
+import { t } from "../i18n";
+
 export type GroundedStatement = {
   text: string;
   citationIds: string[];
@@ -114,7 +117,11 @@ function citations(ids: string[]): string {
   return ids.map((id) => `[${id}]`).join(" ");
 }
 
-export function renderGroundedDraft(draft: GroundedDraft): string {
+/**
+ * 不經模型的保底渲染。語氣編排失敗時走這裡，所以它也要認得語言 ——
+ * 否則英文模式下一旦編排被擋，學生會突然收到一整段中文。
+ */
+export function renderGroundedDraft(draft: GroundedDraft, language: Language = DEFAULT_LANGUAGE): string {
   const paragraphs = [
     `${draft.directAnswer.text} ${citations(draft.directAnswer.citationIds)}`,
   ];
@@ -130,7 +137,7 @@ export function renderGroundedDraft(draft: GroundedDraft): string {
     paragraphs.push(draft.caveats.map((item) => `- ${item}`).join("\n"));
   }
   if (draft.followUpQuestion) paragraphs.push(draft.followUpQuestion);
-  paragraphs.push(GROUNDING_FOOTER);
+  paragraphs.push(t("groundingFooter", language));
 
   return paragraphs.join("\n\n");
 }

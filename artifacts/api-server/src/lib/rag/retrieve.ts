@@ -17,6 +17,8 @@ import {
 import { generateGroundedAnswer } from "./grounded-answer";
 import { retrieveEvidence } from "./retrieval";
 import { GROUNDING_FOOTER } from "./grounded-answer-utils";
+import { DEFAULT_LANGUAGE, type Language } from "../auth";
+import { t } from "../i18n";
 
 export type Citation = {
   qaId: string;
@@ -53,9 +55,10 @@ export async function retrieveAndAnswer(
   history: ConversationTurn[] = [],
   studentContext: StudentContextBlock = defaultStudentContextBlock(),
   selection: ModelSelection = resolveSelection(),
+  language: Language = DEFAULT_LANGUAGE,
 ): Promise<RetrievalResult> {
   const retrievalQuestion = buildRetrievalQuestion(question, history);
-  const { hits, topScore, expandedTopScore, reason } = await retrieveEvidence(retrievalQuestion, selection);
+  const { hits, topScore, expandedTopScore, reason } = await retrieveEvidence(retrievalQuestion, selection, language);
   if (hits.length === 0) {
     return { status: "QA_MISS", topScore, expandedTopScore, reason, citations: [] };
   }
@@ -67,7 +70,7 @@ export async function retrieveAndAnswer(
     : undefined;
   const result = limitation
     ? {
-      answer: `公開課程查詢沒有提供選課人數與人數上限，因此無法確認目前剩餘名額。請至當期個人 Portal 查詢。[${limitation.id}]\n\n${GROUNDING_FOOTER}`,
+      answer: `${t("capacityUnavailable", language)} [${limitation.id}]\n\n${t("groundingFooter", language)}`,
       nextSteps: ["course_catalog"],
     }
     : await generateGroundedAnswer({
@@ -75,6 +78,7 @@ export async function retrieveAndAnswer(
       history,
       studentContext,
       selection,
+      language,
       evidence: hits.map((hit) => ({
         id: hit.id,
         effectiveYear: hit.effectiveYear,
@@ -96,7 +100,7 @@ export async function retrieveAndAnswer(
   const semesters = [...new Set(citations.map((item) => item.effectiveYear)
     .filter((year) => /^\d{2,3}-[12]$/.test(year)))];
   const scopeNote = semesters.length
-    ? `\n\n引用資料適用學期：${semesters.join("、")}。其他學期的規定與開課資訊須另行確認。`
+    ? `\n\n${t("citedSemesterScope", language)(semesters.join(language === "en" ? ", " : "、"))}`
     : "";
 
   return {

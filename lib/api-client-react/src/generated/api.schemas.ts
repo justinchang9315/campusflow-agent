@@ -9,11 +9,27 @@ export interface HealthStatus {
   status: string;
 }
 
+/**
+ * The user's preferred language for both the interface and the agent's answers. Stored per account, so it follows the student across devices. Evidence stays in Traditional Chinese regardless: the knowledge base is not translated, only the composed reply is.
+ */
+export type Language = typeof Language[keyof typeof Language];
+
+
+export const Language = {
+  'zh-TW': 'zh-TW',
+  en: 'en',
+} as const;
+
 export interface AuthUser {
   id: string;
   username: string;
   displayName: string;
+  language: Language;
   createdAt: string;
+}
+
+export interface UpdateLanguageInput {
+  language: Language;
 }
 
 export interface LoginInput {
