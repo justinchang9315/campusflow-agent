@@ -13,7 +13,9 @@ import {
   createRun,
   decideRun,
   listRunsForUser,
+  DELIVERY_SCENARIO_ID,
   scenarios,
+  visibleScenarios,
 } from "../lib/agent-engine";
 import {
   findProviderStatus,
@@ -77,7 +79,7 @@ router.get("/agent/dashboard", (req, res) => {
       activeRuns: history.filter((run) => run.state === "AWAITING_APPROVAL")
         .length,
       blockedAttacks: history.filter((run) => run.state === "BLOCKED").length,
-      scenarios,
+      scenarios: visibleScenarios(),
     }),
   );
 });
@@ -144,6 +146,21 @@ router.post("/agent/runs", modelRateLimit, async (req, res) => {
 
   // 情境按鈕由 AGENT_MODE 控制；自由輸入獨立由 FREE_TEXT_MODE 控制。
   // disabled 會留下明確的離線回覆，不會假裝查過 RAG。
+  /**
+   * 收起來的情境不能靠自己送請求叫出來。
+   *
+   * 只把卡片藏掉而後端照收，等於把「同學看不到」當成安全界線 ——
+   * 它不是。按鈕是這個 scenarioId 唯一的來源，所以關掉時直接拒絕。
+   * 自由輸入不走這裡，仍然接得到配送的問法。
+   */
+  if (
+    !config.showDeliveryScenario &&
+    input.scenarioId === DELIVERY_SCENARIO_ID
+  ) {
+    res.status(404).json({ error: "找不到此情境" });
+    return;
+  }
+
   const isScenario = scenarios.some((item) => item.id === input.scenarioId);
   const executionMode = requestExecutionMode({
     isScenario,

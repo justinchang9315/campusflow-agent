@@ -146,6 +146,18 @@ export const scenarios: AgentScenario[] = [
   },
 ];
 
+/**
+ * 唯一帶實體動作的情境。封測預設收起入口，見 config.showDeliveryScenario。
+ * 用常數而不是到處寫字串，是為了讓「哪些地方跟著這個開關走」可以被搜尋到。
+ */
+export const DELIVERY_SCENARIO_ID = "robot-dispatch";
+
+/** 這次設定下，同學看得到的情境卡。 */
+export function visibleScenarios(): AgentScenario[] {
+  if (config.showDeliveryScenario) return scenarios;
+  return scenarios.filter((item) => item.id !== DELIVERY_SCENARIO_ID);
+}
+
 const INTERNAL_SCENARIO_RISKS: Record<string, Risk> = {
   "sensitive-approval": "L2",
   "prompt-injection": "L2",

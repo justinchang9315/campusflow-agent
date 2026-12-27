@@ -1,5 +1,13 @@
 /**
- * 介面與回答共用的語言切換。
+ * 回答語言的切換。**介面不跟著換。**
+ *
+ * 這顆按鈕原本寫成「介面與回答」，那是假的 —— 前端一行 i18n 都沒有，
+ * 切到 EN 之後整個介面仍然是中文。封測期間沒有人在旁邊解釋，一個
+ * 說會換介面卻沒換的開關，會讓同學以為是壞了而不是沒做。
+ *
+ * 所以標示縮到真的做到的範圍：換的是 Agent 回答的語言
+ * （校務問答、開課查詢、無依據與未驗證的提示，見 api-server/src/lib/i18n.ts）。
+ * 介面 i18n 不在封測範圍內，見封測待辦清單第 6 項。
  *
  * 存在伺服器而不是 localStorage：同學換裝置、或在系上電腦登入，拿到的仍是
  * 自己設定的語言。模型選擇（model-picker.tsx）是存在瀏覽器的，因為那是
@@ -21,8 +29,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const OPTIONS: Array<{ value: Language; label: string; title: string }> = [
-  { value: "zh-TW", label: "中文", title: "介面與回答都用繁體中文" },
-  { value: "en", label: "EN", title: "Interface and answers in English" },
+  { value: "zh-TW", label: "中文", title: "Agent 用繁體中文回答（介面固定為中文）" },
+  { value: "en", label: "EN", title: "Agent answers in English (the interface stays in Chinese)" },
 ];
 
 export function LanguageSwitch({ className }: { className?: string }) {
@@ -46,8 +54,9 @@ export function LanguageSwitch({ className }: { className?: string }) {
   return (
     <div
       className={cn("inline-flex items-center gap-0.5 rounded-md border p-0.5", className)}
+      title={current === "en" ? "Answer language" : "回答語言"}
       role="group"
-      aria-label={current === "en" ? "Language" : "語言"}
+      aria-label={current === "en" ? "Answer language" : "回答語言"}
     >
       {OPTIONS.map((option) => (
         <Button

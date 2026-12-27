@@ -814,7 +814,11 @@ function ConversationChat({ conversationId }: { conversationId: string }) {
                   picker={modelPicker}
                   disabled={createRun.isPending}
                 />
-                <LanguageSwitch />
+                {/* 換的是回答語言，介面固定中文 —— 見 language-switch.tsx 開頭 */}
+                <div className="flex items-center gap-1.5">
+                  <span className="text-muted-foreground text-xs whitespace-nowrap">回答語言</span>
+                  <LanguageSwitch />
+                </div>
               </div>
 
               {/* 服務領域只切換輸入提示，不會送出預設使用者敘述 */}
