@@ -3,7 +3,7 @@
  *
  * 沒有用 pgvector / sqlite-vec，因為校規知識庫規模只有數百到數千段，
  * 在 JS 裡暴力算內積是 O(n·d)，幾千段也在 1ms 等級，卻省掉一整個外部服務。
- * 真的長到數十萬段再換 pgvector（lib/db 的 Drizzle 樣板已經準備好了）。
+ * 真的長到數十萬段再換 pgvector，到時候整段重寫就好。
  */
 import { database } from "../sqlite";
 
