@@ -2,7 +2,7 @@
 import { assertLiveConfig, config } from "./lib/config";
 import app from "./app";
 import { logger } from "./lib/logger";
-import { describeAlerting } from "./lib/alerting";
+import { describeAlerting, shouldWarnAboutMissingWebhook } from "./lib/alerting";
 import { deleteOrphanRuns } from "./lib/account-deletion";
 import { requiresLiveProvider } from "./lib/agent-mode";
 import { pruneExpiredSessions, seedDemoUsers } from "./lib/auth";
@@ -122,4 +122,11 @@ app.listen(port, (err) => {
     },
     "Server listening",
   );
+
+  if (shouldWarnAboutMissingWebhook()) {
+    logger.warn(
+      "ALERT_WEBHOOK_URL is not set: server errors will only reach the log file. " +
+        "During the pilot nobody is watching the log, so failures stay invisible until a student reports them.",
+    );
+  }
 });

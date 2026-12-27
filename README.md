@@ -83,7 +83,7 @@ Copy-Item .env.example .env
 | `ALLOW_SELF_REGISTER` | 預設 `false`，也就是邀請制：`POST /api/auth/register` 回 403，帳號用下面的 CLI 配發。改成 `true` 之前先想清楚，網址交出去就收不回來 |
 | `AUTH_RATE_LIMIT_PER_10MIN` | 登入與註冊每個 IP 每 10 分鐘幾次，預設 20，`0` = 關閉。失敗的嘗試也計數 |
 | `MODEL_RATE_LIMIT_PER_MINUTE` | 會呼叫模型或解析 PDF 的端點每位使用者每分鐘幾次，預設 12，`0` = 關閉。擋尖峰；每日花費另看 `PAID_RUNS_PER_DAY` |
-| `ALERT_WEBHOOK_URL` | 5 分鐘內 5 次 5xx 就推一則訊息（冷卻 15 分鐘）。留空只寫日誌。送出的只有計數與狀態碼 |
+| `ALERT_WEBHOOK_URL` | 5 分鐘內 5 次 5xx 就推一則訊息（冷卻 15 分鐘）。留空只寫日誌。送出的只有計數與狀態碼。**封測請務必設定** —— 沒有人會一直盯著日誌；`NODE_ENV=production` 而這欄是空的時候，啟動會留下一行警示。Discord 或 Slack 的 incoming webhook 都可以，網址本身就是憑證 |
 | `CAMPUSFLOW_DB_PATH` | 留空用 `.data/campus-agent.sqlite`。上線必須指向持久化磁碟 |
 
 ## 配發封測帳號
@@ -184,6 +184,15 @@ node --enable-source-maps .\dist\ingest.mjs gemini
 
 跑完會列出資料庫裡目前有哪幾份索引。後端啟動時也會列一次（`knowledgeIndexes`），
 預設那一家沒有索引時會多一行警告。
+
+> **目前只有 OpenAI 的索引建好了**（747 段 / `text-embedding-3-small`）。
+> `.env.example` 的 `LLM_PROVIDER` 與 `EMBEDDING_PROVIDER` 因此預設 `openai` ——
+> 設成 ollama 卻沒有對應索引的話，第一次查詢就會撞到錯誤而不是拿到答案。
+> bge-m3 與 Gemini 的索引尚未建立，門檻（`RAG_MIN_SCORE`）也還沒各自校準。
+>
+> 程式裡的預設值仍是 `ollama`，**這是刻意的**：完全沒設定時倒向自架模型，
+> 最糟是查不到；倒向付費模型則可能在沒有人打算花錢的情況下開始花錢。
+> 理由寫在 [config.ts](artifacts/api-server/src/lib/config.ts) 那兩行上面。
 
 匯入結構化課程目錄（不呼叫模型，不花額度）：
 

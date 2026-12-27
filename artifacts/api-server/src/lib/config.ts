@@ -84,6 +84,19 @@ export const config = {
     10,
   ),
 
+  /**
+   * 這裡的預設是 ollama，而 .env.example 寫的是 openai。**兩者刻意不同。**
+   *
+   * .env.example 是給人照著設的，所以要指向唯一建好索引的那一家
+   * （目前只有 OpenAI，747 段）—— 照著範本設成 ollama 的人，第一次
+   * 查詢就會撞到「索引是用別的模型建的」而不是拿到答案。
+   *
+   * 但「完全沒設定」要往哪邊倒，是另一個問題，而且不對稱：倒向自架的
+   * ollama 最糟是查不到；倒向 openai 則可能在沒有人打算花錢的情況下
+   * 開始花錢、把內容送去外部服務。所以沒設定時走 ollama。
+   *
+   * 要改的話兩邊一起改，不要只為了「看起來一致」而動其中一邊。
+   */
   llmProvider: provider("LLM_PROVIDER", "ollama"),
   embeddingProvider: provider("EMBEDDING_PROVIDER", "ollama"),
 

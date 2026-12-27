@@ -95,3 +95,17 @@ export function resetAlerting(): void {
 export function describeAlerting(): string {
   return webhookUrl() ? "webhook 已設定" : "未設定 ALERT_WEBHOOK_URL，只會寫進日誌";
 }
+
+/**
+ * 上線了卻沒接告警管道嗎？
+ *
+ * 分開成一個函式而不是直接看 describeAlerting 的字串：啟動日誌裡那一行
+ * 是 info 等級、夾在十幾個欄位中間，很容易看過去。封測期間「忘了設」
+ * 的代價是同學撞到錯誤而你隔一天才從他口中知道，所以在正式環境要用
+ * 警示等級單獨講一次。
+ *
+ * 開發環境不吵：本機起服務的人就坐在日誌前面。
+ */
+export function shouldWarnAboutMissingWebhook(): boolean {
+  return process.env["NODE_ENV"] === "production" && !webhookUrl();
+}

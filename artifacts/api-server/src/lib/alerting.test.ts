@@ -8,7 +8,11 @@ import "./test-env";
 
 import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
-import { recordServerError, resetAlerting } from "./alerting";
+import {
+  recordServerError,
+  resetAlerting,
+  shouldWarnAboutMissingWebhook,
+} from "./alerting";
 
 beforeEach(() => {
   resetAlerting();
@@ -105,5 +109,30 @@ test("沒設定 webhook 時不送網路請求，但仍然判定為告警", async
     assert.equal(called, false, "沒有 webhook 就不該發出任何請求");
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+test("正式環境沒設 webhook 時要提醒，開發環境不吵", () => {
+  const nodeEnv = process.env["NODE_ENV"];
+  const webhook = process.env["ALERT_WEBHOOK_URL"];
+  try {
+    delete process.env["ALERT_WEBHOOK_URL"];
+
+    process.env["NODE_ENV"] = "production";
+    assert.equal(shouldWarnAboutMissingWebhook(), true);
+
+    // 設了就不該再提醒 —— 提醒一個已經做完的事情，下次就沒有人會讀了
+    process.env["ALERT_WEBHOOK_URL"] = "https://example.invalid/hook";
+    assert.equal(shouldWarnAboutMissingWebhook(), false);
+
+    // 開發環境一律不吵：本機起服務的人就坐在日誌前面
+    delete process.env["ALERT_WEBHOOK_URL"];
+    process.env["NODE_ENV"] = "development";
+    assert.equal(shouldWarnAboutMissingWebhook(), false);
+  } finally {
+    if (nodeEnv === undefined) delete process.env["NODE_ENV"];
+    else process.env["NODE_ENV"] = nodeEnv;
+    if (webhook === undefined) delete process.env["ALERT_WEBHOOK_URL"];
+    else process.env["ALERT_WEBHOOK_URL"] = webhook;
   }
 });
