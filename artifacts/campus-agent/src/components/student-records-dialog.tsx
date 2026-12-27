@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
-import { getGetStudentRecordStatusQueryKey } from "@workspace/api-client-react";
+import {
+  getGetStudentRecordStatusQueryKey,
+  useConfirmStudentRecord,
+  useDeleteStudentRecords,
+  useGetStudentRecordStatus,
+  useParseStudentRecord,
+  type StudentRecordCoursePreview,
+  type StudentRecordPreview,
+  type StudentRecordStatus,
+} from "@workspace/api-client-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,56 +26,18 @@ import { cn } from "@/lib/utils";
 
 const MAX_PDF_BYTES = 5 * 1024 * 1024;
 
-type CoursePreview = {
-  academicYear: string;
-  semester: "1" | "2" | "summer" | "other";
-  courseCode: string;
-  courseName: string;
-  courseType: string;
-  credits: number;
-  status: "passed" | "failed" | "withdrawn" | "inProgress";
-};
-
-type Preview = {
-  status: "preview";
-  previewId: string;
-  expiresAt: string;
-  program: string | null;
-  entryYear: string | null;
-  confidence: number;
-  officialEarnedCredits: number | null;
-  officialTotalRequired: number | null;
-  warnings: string[];
-  rowWarningCount: number;
-  unparsedRowCount: number;
-  untakenRequirementCount: number;
-  auditFindingCount: number;
-  records: CoursePreview[];
-};
-
-type EmptyStatus = { status: "empty" };
-type ConfirmedStatus = {
-  status: "confirmed";
-  /** 持有這份摘要的 Agent 工作區；倒數與延長都綁在它身上。 */
-  workspaceId: string;
-  program: string | null;
-  entryYear: string | null;
-  recordCount: number;
-  confirmedAt: string | null;
-  expiresAt: string;
-  summary: {
-    earnedCredits: number;
-    inProgressCredits: number;
-    missingRequirements: string[];
-    reconciliation: {
-      officialEarnedCredits: number | null;
-      matches: boolean | null;
-      difference: number | null;
-    };
-    manualConfirmationCount: number;
-  };
-};
-type RecordStatus = EmptyStatus | ConfirmedStatus;
+/**
+ * 型別全部來自 openapi 產生的 client，這裡不自己宣告一份。
+ *
+ * 2026-12-28 之前這個檔案是手寫 fetch 加手寫型別，而那份手寫的
+ * `ConfirmedStatus` 已經漏掉伺服器實際會回的 `workspaceStatus` 與
+ * `consentAt` —— 手寫 fetch 改錯了 TypeScript 不會報錯，正是這種漏法。
+ * consent 是前後端之間的 wire format，更不能靠人記得同步。
+ */
+type CoursePreview = StudentRecordCoursePreview;
+type Preview = StudentRecordPreview;
+type ConfirmedStatus = Extract<StudentRecordStatus, { status: "confirmed" }>;
+type RecordStatus = StudentRecordStatus;
 
 const COURSE_TYPE_LABELS: Record<string, string> = {
   commonRequired: "共同必修",
@@ -86,13 +57,17 @@ const STATUS_LABELS: Record<CoursePreview["status"], string> = {
   inProgress: "修課中",
 };
 
-async function apiError(response: Response): Promise<string> {
-  try {
-    const data = (await response.json()) as { error?: string };
-    return data.error || `請求失敗（${response.status}）`;
-  } catch {
-    return `請求失敗（${response.status}）`;
-  }
+/**
+ * 從產生的 client 丟出的 ApiError 取出伺服器寫的那句話。
+ *
+ * ApiError.message 是「HTTP 403 Forbidden: 本系統目前…」這種形狀，
+ * 前面那段對使用者沒有意義。`data` 是伺服器回的 JSON 原文。
+ */
+function apiError(error: unknown, fallback: string): string {
+  const data = (error as { data?: { error?: string } } | null)?.data;
+  if (typeof data?.error === "string" && data.error.trim()) return data.error;
+  const status = (error as { status?: number } | null)?.status;
+  return status ? `${fallback}（${status}）` : fallback;
 }
 
 /**
@@ -126,44 +101,42 @@ export function StudentRecordsDialog({
   const [allowExternalLlm, setAllowExternalLlm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const [statusLoading, setStatusLoading] = useState(true);
-  const [statusError, setStatusError] = useState<string | null>(null);
-  const [statusAttempt, setStatusAttempt] = useState(0);
+  // 只在對話框打開時查，而且每次打開都重新查 —— 摘要會逾時，
+  // 快取住的「已確認」會讓學生以為資料還在。
+  const statusQuery = useGetStudentRecordStatus({
+    query: {
+      queryKey: getGetStudentRecordStatusQueryKey(),
+      enabled: open,
+      refetchOnMount: "always",
+      staleTime: 0,
+      retry: false,
+    },
+  });
+  const statusLoading = open && statusQuery.isPending;
+  const statusError = statusQuery.error
+    ? apiError(statusQuery.error, "無法讀取修課資料狀態")
+    : null;
 
   const setOpen = (next: boolean) => {
     if (!next && loading) return;
-    if (!next) {
-      setStatusLoading(true);
-      setDragging(false);
-    }
+    if (!next) setDragging(false);
     setUncontrolledOpen(next);
     onOpenChange?.(next);
   };
 
+  const parseRecord = useParseStudentRecord();
+  const confirmRecord = useConfirmStudentRecord();
+  const deleteRecords = useDeleteStudentRecords();
+
+  useEffect(() => {
+    if (statusQuery.data) setStatus(statusQuery.data);
+  }, [statusQuery.data]);
+
   useEffect(() => {
     if (!open) return;
-    const controller = new AbortController();
-    setStatusLoading(true);
-    setStatusError(null);
-    setPreview((value) => value && Date.parse(value.expiresAt) <= Date.now() ? null : value);
-    void fetch("/api/student-records", { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(await apiError(response));
-        return (await response.json()) as RecordStatus;
-      })
-      .then((data) => {
-        if (!controller.signal.aborted) setStatus(data);
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted) {
-          setStatusError(error instanceof Error ? error.message : "無法讀取修課資料狀態");
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setStatusLoading(false);
-      });
-    return () => controller.abort();
-  }, [open, statusAttempt]);
+    // 打開時丟掉已經過期的預覽，否則會看到一份伺服器早就清掉的表。
+    setPreview((value) => (value && Date.parse(value.expiresAt) <= Date.now() ? null : value));
+  }, [open]);
 
   const consentReady = allowParse && allowSummary && allowExternalLlm;
   const consentCount = Number(allowParse) + Number(allowSummary) + Number(allowExternalLlm);
@@ -199,26 +172,22 @@ export function StudentRecordsDialog({
     setLoading(true);
     try {
       // 同意項目一併送出：伺服器自己再檢查一次，缺一項就不解析。
-      // PDF 走 raw body，所以同意用查詢參數帶。
-      const consent = new URLSearchParams({
-        allowParse: String(allowParse),
-        allowSummary: String(allowSummary),
-        allowExternalLlm: String(allowExternalLlm),
-      });
-      const response = await fetch(
-        `/api/student-records/parse?${consent.toString()}`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/pdf" },
-          body: file,
+      // PDF 走 raw body，所以同意只能用查詢參數帶 —— 參數名稱由
+      // openapi 的 ParseStudentRecordParams 決定，打錯字會在編譯時報錯。
+      const result = await parseRecord.mutateAsync({
+        data: file,
+        // 查詢參數的型別是字面量 "true" | "false"，不是 boolean ——
+        // openapi 把它定義成列舉，因為 URL 裡本來就只有字串。
+        params: {
+          allowParse: String(allowParse) as "true" | "false",
+          allowSummary: String(allowSummary) as "true" | "false",
+          allowExternalLlm: String(allowExternalLlm) as "true" | "false",
         },
-      );
-      if (!response.ok) throw new Error(await apiError(response));
-      const result = (await response.json()) as Preview;
+      });
       setPreview(result);
       toast.success(`已解析 ${result.records.length} 筆修課紀錄，請先確認內容`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "PDF 解析失敗");
+      toast.error(apiError(error, "PDF 解析失敗"));
     } finally {
       setLoading(false);
     }
@@ -226,13 +195,11 @@ export function StudentRecordsDialog({
 
 
   /**
-   * 這個對話框用手寫 fetch，繞過了 react-query 的快取。
+   * 讓頁首那顆倒數元件立刻重抓。
    *
-   * 不主動讓狀態查詢失效的話，頁首的倒數元件要等到下一次輪詢才會發現
-   * 摘要已經確認或已經清除 —— 學生按完確認卻看不到剩餘時間。
-   *
-   * （封測待辦清單 §4.3：這個對話框應該改用已產生的 client，
-   *   屆時這個函式就不需要了。）
+   * 改用產生的 client 之後仍然需要這一步：mutation 不知道有哪些 query
+   * 受它影響，而頁首與這個對話框是兩個分開的訂閱。不主動失效的話，
+   * 倒數要等到下一次輪詢才會發現摘要已經確認或清除。
    */
   const syncRecordStatus = () => {
     queryClient.invalidateQueries({
@@ -244,13 +211,9 @@ export function StudentRecordsDialog({
     if (!preview) return;
     setLoading(true);
     try {
-      const response = await fetch("/api/student-records/confirm", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ previewId: preview.previewId }),
+      const result = await confirmRecord.mutateAsync({
+        data: { previewId: preview.previewId },
       });
-      if (!response.ok) throw new Error(await apiError(response));
-      const result = (await response.json()) as ConfirmedStatus;
       setStatus(result);
       setPreview(null);
       setFile(null);
@@ -260,7 +223,7 @@ export function StudentRecordsDialog({
           "現在可以直接說「幫我排下學期的課表」，或按下面的「開始規劃選課」。",
       });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "確認失敗");
+      toast.error(apiError(error, "確認失敗"));
     } finally {
       setLoading(false);
     }
@@ -273,8 +236,7 @@ export function StudentRecordsDialog({
    * 回答 —— 畫面顯示「沒有資料」但 Agent 還在用舊資料，這是最糟的狀態。
    */
   const clearOnServer = async (): Promise<boolean> => {
-    const response = await fetch("/api/student-records", { method: "DELETE" });
-    if (!response.ok) throw new Error(await apiError(response));
+    await deleteRecords.mutateAsync();
     setStatus({ status: "empty" });
     setPreview(null);
     setFile(null);
@@ -293,7 +255,7 @@ export function StudentRecordsDialog({
       await clearOnServer();
       toast.success("私人修課資料已清除");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "清除失敗");
+      toast.error(apiError(error, "清除失敗"));
     } finally {
       setLoading(false);
     }
@@ -306,7 +268,7 @@ export function StudentRecordsDialog({
       await clearOnServer();
       toast.success("已清除舊資料，請重新上傳");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "清除舊資料失敗");
+      toast.error(apiError(error, "清除舊資料失敗"));
     } finally {
       setLoading(false);
     }
@@ -357,7 +319,7 @@ export function StudentRecordsDialog({
         ) : statusError ? (
           <div className="cf-inner-warning p-4 text-sm">
             <p role="alert">無法讀取修課資料。{statusError}</p>
-            <Button variant="outline" className="cf-inner-cta mt-3" onClick={() => { setStatusLoading(true); setStatusAttempt(statusAttempt + 1); }}>重新讀取</Button>
+            <Button variant="outline" className="cf-inner-cta mt-3" onClick={() => void statusQuery.refetch()}>重新讀取</Button>
           </div>
         ) : status.status === "confirmed" && !preview ? (
           <div className="space-y-4">
