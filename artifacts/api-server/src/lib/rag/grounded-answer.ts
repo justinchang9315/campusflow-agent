@@ -14,6 +14,7 @@ import {
   GROUNDING_FOOTER,
   parseGroundedDraft,
   renderGroundedDraft,
+  pruneUnsupportedReminders,
   validateComposedAnswer,
   validateDraftNumbers,
 } from "./grounded-answer-utils";
@@ -269,18 +270,26 @@ export async function generateGroundedAnswer(input: {
   const parsed = parseGroundedDraft(rawDraft, allowedIds);
   if (!parsed.draft) throw new GroundedDraftValidationError(parsed.error ?? "事實草稿格式有誤");
 
-  const numberCheck = validateDraftNumbers(
-    parsed.draft,
-    new Map([
-      ...input.evidence.map((item) => [item.id, `${item.effectiveYear}\n${item.text}`] as const),
-      ...input.studentContext.personalCitations.map((item) => [item.id, item.text] as const),
-    ]),
-    `${input.question}\n${input.studentContext.text}`,
-  );
+  const sourcesById = new Map([
+    ...input.evidence.map((item) => [item.id, `${item.effectiveYear}\n${item.text}`] as const),
+    ...input.studentContext.personalCitations.map((item) => [item.id, item.text] as const),
+  ]);
+  const numberCheck = validateDraftNumbers(parsed.draft, sourcesById);
   if (!numberCheck.ok)
     throw new GroundedDraftValidationError(numberCheck.reason ?? "事實草稿數字驗證失敗");
 
-  const { nextSteps = [], followUpQuestion, ...facts } = parsed.draft;
+  // 正文過關之後才處理提醒句：數字沒出處的就拿掉，不連累已驗證的回答。
+  const pruned = pruneUnsupportedReminders(
+    parsed.draft,
+    sourcesById,
+    `${input.question}\n${input.studentContext.text}`,
+  );
+  if (pruned.dropped.length > 0) {
+    logger.warn({ dropped: pruned.dropped, language }, "Dropped reminders with unsourced numbers");
+  }
+  const draft = pruned.draft;
+
+  const { nextSteps = [], followUpQuestion, ...facts } = draft;
   const styleMessages: ChatMessage[] = [
     {
       role: "system",
@@ -297,17 +306,13 @@ export async function generateGroundedAnswer(input: {
       selection.chat,
     )
   ).trim();
-  const compositionCheck = validateComposedAnswer(
-    composed,
-    parsed.draft,
-    allowedIds,
-  );
+  const compositionCheck = validateComposedAnswer(composed, draft, allowedIds);
   if (!compositionCheck.ok) {
     logger.warn(
       { reason: compositionCheck.reason },
       "Natural answer validation failed; using deterministic grounded rendering",
     );
-    return { answer: renderGroundedDraft(parsed.draft, language), nextSteps };
+    return { answer: renderGroundedDraft(draft, language), nextSteps };
   }
 
   const answer = [composed, followUpQuestion, t("groundingFooter", language)].filter(Boolean).join("\n\n");

@@ -154,21 +154,22 @@ function numericTokens(value: string): string[] {
  * 數字驗證只需要草稿中的自然語言，不應把整個物件 JSON 化。
  * JSON.stringify 會把換行轉成字面上的 `\n`，使「1. 步驟一」這類
  * 清單序號不再位於行首，進而被誤判成來源沒有的新事實數字。
+ *
+ * 不含 followUpQuestion：它在送出前就被拆掉，語氣編排從來沒看過，
+ * 之後再原樣接回答案尾端。把它的數字算進允許集合，等於讓編排器多出
+ * 一批它根本沒讀到的合法數字。
  */
-function groundedDraftText(draft: GroundedDraft): string {
+function composerInputText(draft: GroundedDraft): string {
   return [
     draft.directAnswer.text,
     ...draft.keyPoints.map((point) => point.text),
     ...draft.caveats,
-    draft.followUpQuestion ?? "",
   ].join("\n");
 }
 
 export function validateDraftNumbers(
   draft: GroundedDraft,
   sourcesById: ReadonlyMap<string, string>,
-  /** 問句與個人摘要。提醒句常回述學生自己講的年度，那些數字也算有來源。 */
-  reminderSourceText = "",
 ): { ok: boolean; reason: string | null } {
   const claims = [draft.directAnswer, ...draft.keyPoints];
   const tokensById = new Map<string, string[]>();
@@ -189,26 +190,54 @@ export function validateDraftNumbers(
     }
   }
 
-  // caveats 與 followUpQuestion 依設計不帶引用，沒有可逐句核對的段落，只能
-  // 退回較鬆的一層：數字至少要在全體證據、問句或個人摘要裡出現過。少了這層，
-  // 提醒句裡捏造的數字不只自己沒被擋，還會進入 validateComposedAnswer 認可的
-  // 數字集合，讓語氣編排把它搬進正文。
-  const reminderNumbers = factNumbers(
-    [...draft.caveats, draft.followUpQuestion ?? ""].join("\n"),
-  );
-  if (reminderNumbers.length > 0) {
-    const allowed = new Set(factNumbers(reminderSourceText));
-    for (const [id, source] of sourcesById) {
-      const tokens = tokensById.get(id) ?? factNumbers(source);
-      tokensById.set(id, tokens);
-      for (const token of tokens) allowed.add(token);
-    }
-    if (reminderNumbers.some((token) => !allowed.has(token))) {
-      return { ok: false, reason: "提醒或追問包含來源沒有的數字" };
-    }
+  return { ok: true, reason: null };
+}
+
+/**
+ * 丟掉數字沒有出處的提醒句與追問，其餘原樣保留。
+ *
+ * caveats 與 followUpQuestion 依設計不帶引用，沒有可逐句核對的段落，只能
+ * 退回較鬆的一層：數字至少要在全體證據、問句或個人摘要裡出現過。少了這層，
+ * 提醒句裡捏造的數字會進入 validateComposedAnswer 認可的集合，等於替語氣
+ * 編排開了一道後門。
+ *
+ * 但這不該退掉整份草稿 —— 正文已經逐句核對過，為了一則多餘的提醒就讓學生
+ * 收到「無法確認」，代價和問題不成比例。提醒句是附加資訊，拿掉就好。
+ */
+export function pruneUnsupportedReminders(
+  draft: GroundedDraft,
+  sourcesById: ReadonlyMap<string, string>,
+  /** 問句與個人摘要。提醒句常回述學生自己講的年度，那些數字也算有來源。 */
+  reminderSourceText = "",
+): { draft: GroundedDraft; dropped: string[] } {
+  const caveatNumbers = draft.caveats.map(factNumbers);
+  const followUpNumbers = factNumbers(draft.followUpQuestion ?? "");
+  if (caveatNumbers.every((tokens) => tokens.length === 0) && followUpNumbers.length === 0) {
+    return { draft, dropped: [] };
   }
 
-  return { ok: true, reason: null };
+  const allowed = new Set(factNumbers(reminderSourceText));
+  for (const source of sourcesById.values()) {
+    for (const token of factNumbers(source)) allowed.add(token);
+  }
+  const supported = (tokens: string[]): boolean => tokens.every((token) => allowed.has(token));
+
+  // 記下欄位位置而不記下原值，因為錯誤數字也可能來自私人修課資料。
+  const dropped: string[] = [];
+  const caveats = draft.caveats.filter((_, index) => {
+    if (supported(caveatNumbers[index]!)) return true;
+    dropped.push(`caveats[${index}]`);
+    return false;
+  });
+  const keepFollowUp = supported(followUpNumbers);
+  if (!keepFollowUp) dropped.push("followUpQuestion");
+
+  return dropped.length === 0
+    ? { draft, dropped }
+    : {
+        draft: { ...draft, caveats, followUpQuestion: keepFollowUp ? draft.followUpQuestion : null },
+        dropped,
+      };
 }
 
 function factNumbers(value: string): string[] {
@@ -252,7 +281,7 @@ export function validateComposedAnswer(
     return { ok: false, reason: "直接結論的引用被移除" };
   }
 
-  const draftNumbers = new Set(numericTokens(groundedDraftText(draft)));
+  const draftNumbers = new Set(numericTokens(composerInputText(draft)));
   const unexpected = numericTokens(trimmed).filter(
     (token) => !draftNumbers.has(token),
   );

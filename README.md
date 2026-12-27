@@ -83,6 +83,24 @@ Copy-Item .env.example .env
 | — | **註冊的帳號／密碼格式限制目前為了測試而放寬**，開放給同學前要還原，見 `封測待辦清單.md` §1 |
 | `CAMPUSFLOW_DB_PATH` | 留空用 `.data/campus-agent.sqlite`。上線必須指向持久化磁碟 |
 
+## SQLite 資料表
+
+API 使用 [node:sqlite 連線](artifacts/api-server/src/lib/sqlite.ts)。目前有 13 張應用資料表，建表及既有資料庫的升級邏輯位於各模組。
+
+| 用途 | 資料表 | 定義位置 |
+| --- | --- | --- |
+| 帳號與登入 | `users`、`sessions` | [auth.ts](artifacts/api-server/src/lib/auth.ts) |
+| 對話與執行紀錄 | `conversations`、`agent_runs` | [conversations.ts](artifacts/api-server/src/lib/conversations.ts)、[agent-engine.ts](artifacts/api-server/src/lib/agent-engine.ts) |
+| 工作區與規劃偏好 | `agent_workspaces`、`planning_preferences` | [工作區 repository.ts](artifacts/api-server/src/lib/agent-workspace/repository.ts)、[preferences.ts](artifacts/api-server/src/lib/course-planner/preferences.ts) |
+| 開課資料 | `course_offerings`、`course_meetings`、`course_catalog_imports` | [課程 repository.ts](artifacts/api-server/src/lib/course-catalog/repository.ts) |
+| 先修規則 | `prerequisite_rules`、`prerequisite_rule_imports` | [prerequisites.ts](artifacts/api-server/src/lib/course-planner/prerequisites.ts) |
+| 模型用量 | `paid_model_calls` | [paid-usage.ts](artifacts/api-server/src/lib/llm/paid-usage.ts) |
+| RAG 索引 | `kb_chunks` | [store.ts](artifacts/api-server/src/lib/rag/store.ts) |
+
+現有升級包括補上 `users.language`、`agent_runs` 的歸屬與模型欄位，以及將 `kb_chunks` 舊主鍵轉為複合主鍵。這些升級由各模組初始化時執行，目前沒有統一的 schema 版本記錄。本機資料庫的 `PRAGMA user_version` 為 `0`。
+
+上傳後的修課摘要和課表草稿存在行程記憶體。帳號、對話與 Agent 執行紀錄會持久化，備份 SQLite 時也會包含這些紀錄。 [修課摘要](artifacts/api-server/src/lib/student-records/session-store.ts)、[課表草稿](artifacts/api-server/src/lib/course-planner/store.ts)
+
 ## 建立知識庫索引
 
 **每一家模型要各建一份索引。** 三家的向量維度不同（bge-m3 1024、
@@ -170,11 +188,8 @@ Get-NetTCPConnection -LocalPort 5000,5173 -State Listen |
 node .tools\pnpm\bin\pnpm.cjs --filter @workspace/api-server run test
 ```
 
-396 項測試（含 44 項 HTTP 層測試，用 `app.listen(0)` 取隨機埠，以及 11 項用
-repo 裡真實 115-2 開課目錄跑的規劃器回歸測試）。目前沒有任何一項會呼叫 API，
-但這靠的是沒有測試走到即時問答那條路線，不是靠設定擋住 —— `test-env.ts`
-沒有覆寫 `AGENT_MODE`，所以新測試若讓請求落到 RAG 或無依據回答，會真的
-呼叫 `.env` 裡設定的供應商。
+後端測試會自動載入 `src/**/*.test.ts`，包含 HTTP 測試與用 115-2 開課目錄跑的規劃器回歸測試。
+會走模型流程的測試應模擬供應商回應，因為 `test-env.ts` 不會停用 `.env` 裡設定的模型。
 測試會把 `CAMPUSFLOW_DB_PATH` 覆寫為 `:memory:`、`LOG_LEVEL` 覆寫為 `silent`
 （`src/lib/test-env.ts`，必須是測試檔的第一個 import），所以不會污染開發資料庫，
 HTTP 測試的請求日誌也不會蓋掉測試結果。

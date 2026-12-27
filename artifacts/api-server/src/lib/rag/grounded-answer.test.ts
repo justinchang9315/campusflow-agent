@@ -13,6 +13,7 @@ import {
   parseGroundedDraft,
   renderGroundedDraft,
   validateComposedAnswer,
+  pruneUnsupportedReminders,
   validateDraftNumbers,
 } from "./grounded-answer-utils";
 
@@ -224,53 +225,78 @@ test("流程清單的序號不是事實數字，不應觸發防幻覺檢查", ()
   );
 });
 
-test("數字要來自該段引用的聯集，私人資料逐段核對，提醒和追問比對整體來源", () => {
+test("數字要來自該段引用的聯集，私人資料也逐段核對", () => {
   const sources = new Map([
     ["DEPT-GRAD#1", "畢業須修滿 128 學分。"],
     ["MY-RECORD#1", "目前已取得 69 學分。"],
     ["MY-RECORD#2", "系必修已完成 30 學分。"],
   ]);
-  const asked = "我是 115 學年度入學，還差幾學分才能畢業？";
   const draft = {
     directAnswer: { text: "畢業須 128 學分，你已取得 69 學分。", citationIds: ["DEPT-GRAD#1", "MY-RECORD#1"] },
     keyPoints: [{ text: "系必修已完成 30 學分。", citationIds: ["MY-RECORD#2"] }],
     caveats: ["若不確定適用 115 學年度的規定，請再確認。"],
     followUpQuestion: "你是 115 學年度入學嗎？",
   };
-  assert.equal(validateDraftNumbers(draft, sources, asked).ok, true);
+  assert.equal(validateDraftNumbers(draft, sources).ok, true);
   assert.match(validateDraftNumbers({
     ...draft,
     keyPoints: [{ text: draft.keyPoints[0]!.text, citationIds: ["MY-RECORD#1"] }],
-  }, sources, asked).reason!, /第 1 項重點/);
+  }, sources).reason!, /第 1 項重點/);
   assert.equal(validateDraftNumbers({
     ...draft,
     directAnswer: { ...draft.directAnswer, citationIds: ["DEPT-GRAD#1"] },
-  }, sources, asked).ok, false);
+  }, sources).ok, false);
 });
 
-test("提醒和追問不必引用，數字仍要在證據、問句或個人摘要裡出現過", () => {
+test("提醒和追問的數字要有出處，沒出處的逐條丟掉，不連累已驗證的正文", () => {
   const sources = new Map([["DEPT-GRAD#1", "畢業須修滿 128 學分。"]]);
-  const asked = "我是 115 學年度入學，還差幾學分才能畢業？";
+  const asked = "我是 114 學年度入學，還差幾學分才能畢業？";
   const draft = {
     directAnswer: { text: "畢業須 128 學分。", citationIds: ["DEPT-GRAD#1"] },
     keyPoints: [],
-    caveats: ["若不確定適用 115 學年度的規定，請再確認。"],
-    followUpQuestion: null as string | null,
+    caveats: ["專業必修仍以系上公告為準。", "你目前是 114 學年度的規定。"],
+    followUpQuestion: "你是 114 學年度入學嗎？" as string | null,
   };
-  assert.equal(validateDraftNumbers(draft, sources, asked).ok, true);
-  // 學生沒提、證據也沒寫的年度與學分，不能靠提醒句混進來。
+
+  // 學生自己講過的 114 可以回述，整份原樣保留。
+  const kept = pruneUnsupportedReminders(draft, sources, asked);
+  assert.deepEqual(kept.dropped, []);
+  assert.equal(kept.draft, draft);
+
+  // 只有出問題的那一則提醒被拿掉，正文、追問和另一則提醒都留著。
+  const mixed = pruneUnsupportedReminders(
+    { ...draft, caveats: [...draft.caveats, "申請截止日為 115/09/30。"] },
+    sources,
+    asked,
+  );
+  assert.deepEqual(mixed.dropped, ["caveats[2]"]);
+  assert.deepEqual(mixed.draft.caveats, draft.caveats);
+  assert.equal(mixed.draft.directAnswer.text, draft.directAnswer.text);
+  assert.equal(mixed.draft.followUpQuestion, draft.followUpQuestion);
+
+  // 追問無法逐條過濾，整句設為 null。
+  const badFollowUp = pruneUnsupportedReminders(
+    { ...draft, followUpQuestion: "你是 116 學年度入學嗎？" },
+    sources,
+    asked,
+  );
+  assert.deepEqual(badFollowUp.dropped, ["followUpQuestion"]);
+  assert.equal(badFollowUp.draft.followUpQuestion, null);
+  assert.deepEqual(badFollowUp.draft.caveats, draft.caveats);
+});
+
+test("語氣編排的允許數字等於它實際收到的內容，追問的數字不算在內", () => {
+  // followUpQuestion 在送進編排器前就被拆掉，事後才原樣接回答案尾端。
+  const draft = {
+    directAnswer: { text: "畢業須 128 學分。", citationIds: ["DEPT-GRAD#1"] },
+    keyPoints: [],
+    caveats: [],
+    followUpQuestion: "你是 114 學年度入學嗎？",
+  };
+  assert.equal(validateComposedAnswer("畢業須 128 學分。[DEPT-GRAD#1]", draft, ["DEPT-GRAD#1"]).ok, true);
   assert.match(
-    validateDraftNumbers({ ...draft, caveats: ["116 學年度起共同必修調整為 28 學分。"] }, sources, asked).reason!,
-    /提醒或追問/,
-  );
-  assert.equal(
-    validateDraftNumbers({ ...draft, followUpQuestion: "你是 114 學年度入學嗎？" }, sources, asked).ok,
-    false,
-  );
-  // 沒有數字的提醒句不受影響。
-  assert.equal(
-    validateDraftNumbers({ ...draft, caveats: ["專業必修仍以系上公告為準。"] }, sources, asked).ok,
-    true,
+    validateComposedAnswer("114 學年度畢業須 128 學分。[DEPT-GRAD#1]", draft, ["DEPT-GRAD#1"]).reason!,
+    /新增了數字/,
   );
 });
 
