@@ -126,7 +126,40 @@ API 使用 [node:sqlite 連線](artifacts/api-server/src/lib/sqlite.ts)。目前
 | 模型用量 | `paid_model_calls` | [paid-usage.ts](artifacts/api-server/src/lib/llm/paid-usage.ts) |
 | RAG 索引 | `kb_chunks` | [store.ts](artifacts/api-server/src/lib/rag/store.ts) |
 
-現有升級包括補上 `users.language`、`agent_runs` 的歸屬與模型欄位，以及將 `kb_chunks` 舊主鍵轉為複合主鍵。這些升級由各模組初始化時執行，目前沒有統一的 schema 版本記錄。本機資料庫的 `PRAGMA user_version` 為 `0`。
+現有升級包括補上 `users.language`、`agent_runs` 的歸屬與模型欄位，以及將 `kb_chunks` 舊主鍵轉為複合主鍵。這些升級由各模組初始化時執行。
+
+### 結構版本與降版保護
+
+[schema-version.ts](artifacts/api-server/src/lib/schema-version.ts) 把「這顆檔案是哪個版本寫的」記在 `PRAGMA user_version`，目前是 `1`。它不是遷移框架 —— 上面那些各模組自己的建表與 `ALTER TABLE` 都保持原樣，這裡只補那套做法唯一缺的東西。
+
+規則是不對稱的：
+
+- 檔案版本 **大於** 程式版本 → **拒絕啟動**。這是真正會出事的方向：同一顆資料庫被新版寫過之後再用舊版開，舊版的 `CREATE TABLE IF NOT EXISTS` 看到表已存在就什麼都不做，然後對一個它不認得的結構讀寫，不報錯、只寫出壞資料。檢查擺在 `sqlite.ts` 連線的當下，在任何模組建表之前。
+- 檔案版本 **小於或等於** → 照常啟動，各模組的升級邏輯照跑，啟動完成後蓋上目前版本並留下一行 `Upgraded the database schema version record` 的警示日誌。
+
+`user_version = 0` 同時代表「全新的檔案」和「這個記錄出現之前的檔案」，兩者走同一條路。
+
+### 備份、升級與還原
+
+資料庫是單一檔案，備份就是複製它。**先停掉伺服器**再複製 —— 執行中的連線可能有還沒寫回的頁面。
+
+```bash
+# 備份
+cp .data/campus-agent.sqlite .data/campus-agent.$(date +%Y%m%d).sqlite
+
+# 還原
+cp .data/campus-agent.20261228.sqlite .data/campus-agent.sqlite
+```
+
+2026-12-28 用開發資料庫的副本演練過一輪（14 個帳號、71 則對話、306 筆執行紀錄、747 段索引）：
+
+| 步驟 | 結果 |
+| --- | --- |
+| 舊檔案（`user_version = 0`）啟動 | 成功，記錄升為 `1`，13 張表都在 |
+| 帳號、對話、索引 | 14 / 71 / 747 段（`openai/text-embedding-3-small`）全數保留，`users.language` 欄位已補上 |
+| 執行紀錄 | 306 → 298。少的 8 筆是對話功能之前留下、沒有 `user_id` 的孤兒 run，由啟動時的 `deleteOrphanRuns()` 清掉，這是預期行為 |
+| 把副本標成 `user_version = 2` 再啟動 | 離開碼 1，訊息指出要改用對應版本的程式或從備份還原 |
+| 用備份覆蓋後啟動 | 成功，14 / 71 / 747 全數回來 |
 
 上傳後的修課摘要和課表草稿存在行程記憶體。帳號、對話與 Agent 執行紀錄會持久化，備份 SQLite 時也會包含這些紀錄。 [修課摘要](artifacts/api-server/src/lib/student-records/session-store.ts)、[課表草稿](artifacts/api-server/src/lib/course-planner/store.ts)
 

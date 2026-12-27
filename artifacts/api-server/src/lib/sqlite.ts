@@ -10,6 +10,7 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { config } from "./config";
 import { fromRepoRoot } from "./paths";
+import { assertSchemaNotTooNew } from "./schema-version";
 
 const databasePath =
   config.databasePath || fromRepoRoot(".data/campus-agent.sqlite");
@@ -22,3 +23,12 @@ if (!databaseIsInMemory) {
 }
 
 export const database = new DatabaseSync(databasePath);
+
+/**
+ * 降版檢查要在這裡，不能在啟動流程後段。
+ *
+ * 各模組是在自己被 import 的當下就建表的，而它們都 import 這個檔案 ——
+ * 所以這一行是「任何人碰到這顆資料庫之前」的最後一刻。擺到 index.ts
+ * 的話，等檢查跑到時 users、sessions、agent_runs 都已經被動過了。
+ */
+assertSchemaNotTooNew(database);

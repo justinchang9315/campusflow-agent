@@ -8,8 +8,24 @@ import { requiresLiveProvider } from "./lib/agent-mode";
 import { pruneExpiredSessions, seedDemoUsers } from "./lib/auth";
 import { expireAllActiveWorkspaces } from "./lib/agent-workspace/repository";
 import { listEmbeddingIndexes, requireEmbeddingIndex } from "./lib/rag/store";
+import { database } from "./lib/sqlite";
+import { SCHEMA_VERSION, stampSchemaVersion } from "./lib/schema-version";
 
 assertLiveConfig();
+
+/**
+ * 建表與臨機遷移都跑完了（上面每一個 import 都已經求值），現在蓋版本章。
+ *
+ * 太新的資料庫在 sqlite.ts 連線時就已經擋掉了，走到這裡的一定是
+ * 「新建的」或「舊的、而且剛被補成新結構」。
+ */
+const schemaVersionBefore = stampSchemaVersion(database);
+if (schemaVersionBefore !== SCHEMA_VERSION) {
+  logger.warn(
+    { from: schemaVersionBefore, to: SCHEMA_VERSION },
+    "Upgraded the database schema version record",
+  );
+}
 
 const prunedSessions = pruneExpiredSessions();
 
@@ -98,6 +114,8 @@ app.listen(port, (err) => {
       knowledgeIndexes,
       schoolConnector: config.school.connectorMode,
       selfRegister: config.allowSelfRegister,
+      deliveryScenario: config.showDeliveryScenario,
+      schemaVersion: SCHEMA_VERSION,
       errorAlerting: describeAlerting(),
       prunedSessions,
       expiredWorkspaces,
