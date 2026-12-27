@@ -269,6 +269,16 @@ node .tools\pnpm\bin\pnpm.cjs --filter @workspace/api-server run test
 （`src/lib/test-env.ts`，必須是測試檔的第一個 import），所以不會污染開發資料庫，
 HTTP 測試的請求日誌也不會蓋掉測試結果。
 
+### 前端回歸測試
+
+```powershell
+node tests\browser\run.mjs
+```
+
+一條指令跑完 10 項瀏覽器檢查：註冊、對話切換與草稿保留、虛構 PDF 的解析與確認、排課、手機寬度、回答語言跨登入保留，以及 `ANSWERED` / `UNGROUNDED` / `UNVERIFIED` 三顆徽章。
+
+它自己建一顆暫存資料庫、起一個 API 行程（由它同網域供應前端，跟正式上線同一條路徑）、跑完再拆掉，**不碰 `.data/campus-agent.sqlite`**，也不呼叫模型。需要 Python 的 `playwright` 套件；細節與可調的環境變數見 [tests/browser/README.md](tests/browser/README.md)。
+
 全部套件的 typecheck：
 
 ```powershell
