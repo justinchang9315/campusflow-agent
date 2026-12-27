@@ -13,6 +13,7 @@ import {
   type RecordConsent,
 } from "../lib/student-records/session-store";
 import { requireAuth } from "../middlewares/require-auth";
+import { modelRateLimit } from "../middlewares/rate-limit";
 
 const router: IRouter = Router();
 
@@ -40,6 +41,9 @@ router.get("/student-records", (req, res) => {
 
 router.post(
   "/student-records/parse",
+  // 解析 PDF 是 CPU 密集的：pdfjs 要把整份文件攤開。它不呼叫模型，
+  // 但一個迴圈照樣可以把行程卡住，所以共用同一條每分鐘上限。
+  modelRateLimit,
   express.raw({
     type: ["application/pdf", "application/octet-stream"],
     limit: PDF_LIMITS.maxBytes,

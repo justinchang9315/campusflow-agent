@@ -10,6 +10,7 @@ import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { fromRepoRoot } from "./lib/paths";
+import { recordServerError } from "./lib/alerting";
 
 const app: Express = express();
 
@@ -73,6 +74,10 @@ const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
     { err, status, method: req.method, url: req.url.split("?")[0] },
     "Unhandled request error",
   );
+
+  // 只有伺服器端的錯誤算數。4xx 多半是使用者輸入，一個人連點十次
+  // 壞掉的表單不該把你從睡夢中叫起來。
+  if (status >= 500) recordServerError(status);
 
   // 回應已經開始寫出時不能再換內容，交回 Express 收尾。
   if (res.headersSent) {

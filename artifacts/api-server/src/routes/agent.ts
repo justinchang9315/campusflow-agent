@@ -34,6 +34,7 @@ import {
   touchConversation,
 } from "../lib/conversations";
 import { requireAuth } from "../middlewares/require-auth";
+import { modelRateLimit } from "../middlewares/rate-limit";
 import { getStudentContextForWorkspace } from "../lib/student-records/session-store";
 import { buildPlanningSnapshot } from "../lib/course-planner/conversation";
 import { buildRetrievalQuestion } from "../lib/conversation-context";
@@ -86,7 +87,7 @@ router.get("/agent/runs", (req, res) => {
   res.json(ListAgentRunsResponse.parse(listRunsForUser(req.user!.id)));
 });
 
-router.post("/agent/runs", async (req, res) => {
+router.post("/agent/runs", modelRateLimit, async (req, res) => {
   const parsed = CreateAgentRunBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });

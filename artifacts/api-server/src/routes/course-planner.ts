@@ -61,6 +61,7 @@ import { resolveSelection } from "../lib/llm/selection";
 import { logger } from "../lib/logger";
 import { getWorkspaceAcademicData } from "../lib/student-records/session-store";
 import { requireAuth } from "../middlewares/require-auth";
+import { modelRateLimit } from "../middlewares/rate-limit";
 
 const router: IRouter = Router();
 
@@ -435,7 +436,7 @@ router.post("/agent-workspaces/:id/plans/:planId/modify", (req, res) => {
  * 全部在呼叫模型之前檢查完。每一個失敗都代表「這次解讀的結果根本套用不了」，
  * 先花一次錢再告訴學生不行，是最沒道理的那種設計。
  */
-router.post("/agent-workspaces/:id/plans/:planId/interpret-edit", async (req, res) => {
+router.post("/agent-workspaces/:id/plans/:planId/interpret-edit", modelRateLimit, async (req, res) => {
   const params = InterpretPlanEditParams.safeParse(req.params);
   const body = InterpretPlanEditBody.safeParse(req.body);
 

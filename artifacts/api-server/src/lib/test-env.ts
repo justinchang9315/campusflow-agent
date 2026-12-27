@@ -18,3 +18,14 @@ process.env["CAMPUSFLOW_DB_PATH"] ??= ":memory:";
  * 依賴它），只是提高門檻。
  */
 process.env["LOG_LEVEL"] ??= "silent";
+
+/**
+ * 速率限制在測試裡預設調高。
+ *
+ * HTTP 測試會在幾毫秒內對同一個帳號連送十幾次請求，那正是防護要擋的
+ * 形狀，但那不是測試想驗的事。限制本身的邏輯由
+ * `middlewares/rate-limit.test.ts` 逐條驗；套在真實端點上的行為由
+ * `routes/rate-limit.http.test.ts` 自己把上限調低來驗。
+ */
+process.env["AUTH_RATE_LIMIT_PER_10MIN"] ??= "100000";
+process.env["MODEL_RATE_LIMIT_PER_MINUTE"] ??= "100000";

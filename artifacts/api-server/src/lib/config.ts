@@ -161,6 +161,19 @@ export const config = {
   allowSelfRegister: str("ALLOW_SELF_REGISTER", "false") === "true",
 
   /**
+   * 速率限制。做成可設定是因為合理的數字取決於實際怎麼用 ——
+   * 同學連點後續追問按鈕的頻率，要觀察過才知道。
+   *
+   * authPerWindow 的視窗是 10 分鐘，modelPerMinute 是 1 分鐘。
+   * 兩者都設 0 等於關閉；測試會把它們調高，避免連續送出的
+   * HTTP 測試被自己的防護擋下。
+   */
+  rateLimit: {
+    authPerWindow: boundedInteger("AUTH_RATE_LIMIT_PER_10MIN", 20, 0, 100_000),
+    modelPerMinute: boundedInteger("MODEL_RATE_LIMIT_PER_MINUTE", 12, 0, 100_000),
+  },
+
+  /**
    * SQLite 檔位置。空字串代表預設的 `.data/campus-agent.sqlite`。
    *
    * 存在的理由有兩個：測試要能用 `:memory:` 而不是寫進開發資料庫；

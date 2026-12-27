@@ -18,6 +18,7 @@ import {
 } from "../lib/auth";
 import { requireAuth } from "../middlewares/require-auth";
 import { config } from "../lib/config";
+import { authRateLimit } from "../middlewares/rate-limit";
 import { clearStudentRecords } from "../lib/student-records/session-store";
 
 const router: IRouter = Router();
@@ -53,7 +54,7 @@ function setSessionCookie(res: Response, userId: string): void {
  *             消耗伺服器 CPU 的方法。
  *   帳號上限  它會進一個有 UNIQUE 索引的欄位。
  */
-router.post("/auth/register", async (req, res) => {
+router.post("/auth/register", authRateLimit, async (req, res) => {
   // 擋在解析之前：關閉時連格式規則都不該透露。
   if (!config.allowSelfRegister) {
     res.status(403).json({
@@ -92,7 +93,7 @@ router.post("/auth/register", async (req, res) => {
   }
 });
 
-router.post("/auth/login", async (req, res) => {
+router.post("/auth/login", authRateLimit, async (req, res) => {
   const parsed = LoginBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "請輸入帳號與密碼" });

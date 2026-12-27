@@ -81,6 +81,9 @@ Copy-Item .env.example .env
 | `RERANK_CANDIDATES` | 混合檢索後交給模型審核的候選數量，預設 40 |
 | `SEED_DEMO_USERS` | 共用或正式環境必須維持 `false` |
 | `ALLOW_SELF_REGISTER` | 預設 `false`，也就是邀請制：`POST /api/auth/register` 回 403，帳號用下面的 CLI 配發。改成 `true` 之前先想清楚，網址交出去就收不回來 |
+| `AUTH_RATE_LIMIT_PER_10MIN` | 登入與註冊每個 IP 每 10 分鐘幾次，預設 20，`0` = 關閉。失敗的嘗試也計數 |
+| `MODEL_RATE_LIMIT_PER_MINUTE` | 會呼叫模型或解析 PDF 的端點每位使用者每分鐘幾次，預設 12，`0` = 關閉。擋尖峰；每日花費另看 `PAID_RUNS_PER_DAY` |
+| `ALERT_WEBHOOK_URL` | 5 分鐘內 5 次 5xx 就推一則訊息（冷卻 15 分鐘）。留空只寫日誌。送出的只有計數與狀態碼 |
 | `CAMPUSFLOW_DB_PATH` | 留空用 `.data/campus-agent.sqlite`。上線必須指向持久化磁碟 |
 
 ## 配發封測帳號

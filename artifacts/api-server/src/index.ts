@@ -2,6 +2,7 @@
 import { assertLiveConfig, config } from "./lib/config";
 import app from "./app";
 import { logger } from "./lib/logger";
+import { describeAlerting } from "./lib/alerting";
 import { requiresLiveProvider } from "./lib/agent-mode";
 import { pruneExpiredSessions, seedDemoUsers } from "./lib/auth";
 import { expireAllActiveWorkspaces } from "./lib/agent-workspace/repository";
@@ -86,6 +87,8 @@ app.listen(port, (err) => {
       // 多份索引可以並存，學生各自選模型，所以全部列出來
       knowledgeIndexes,
       schoolConnector: config.school.connectorMode,
+      selfRegister: config.allowSelfRegister,
+      errorAlerting: describeAlerting(),
       prunedSessions,
       expiredWorkspaces,
     },
