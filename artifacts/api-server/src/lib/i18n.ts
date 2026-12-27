@@ -195,6 +195,10 @@ export const STRINGS = {
     "zh-TW": (year) => `知識庫尚未收錄 ${year} 學年度入學適用的規定。`,
     en: (year) => `The knowledge base does not yet cover the rules that apply to students admitted in ${year}.`,
   }),
+  guardDraftRejected: text({
+    "zh-TW": "草稿未通過引用驗證，目前無法根據取回的資料確認這個回答。",
+    en: "The draft did not pass citation validation. The retrieved sources could not confirm this answer.",
+  }),
 } as const;
 
 /**

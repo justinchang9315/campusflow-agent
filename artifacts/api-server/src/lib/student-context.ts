@@ -48,10 +48,11 @@ export const PERSONAL_CITATION_ID = "MY-RECORD#1";
 export const PERSONAL_CITATION_TITLE =
   "你本人上傳並確認的修課摘要（不含姓名、學號與數值成績）";
 
-/** 私人資料的一個可引用片段。title 會顯示在回答的來源清單裡。 */
+/** 私人資料的一個可引用片段。來源清單只回傳 id 和 title。 */
 export type PersonalCitation = {
   id: string;
   title: string;
+  text: string;
 };
 
 /**

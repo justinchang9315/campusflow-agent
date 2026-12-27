@@ -420,11 +420,14 @@ export async function createRunLive(input: {
 
     if (result.status === "QA_MISS") {
       const score = result.topScore;
+      if (result.draftRejected) {
+        trace.push(event("guard", "事實草稿未通過驗證", result.reason, "warning"));
+      }
 
       // 相似度低到連「是不是校務問題」都不成立，而且分類器沒意見 →
       // 當成一般問題處理，用較輕的標示。
       const offtopicScore = config.rag.providerOfftopicScore[selection.embedding];
-      if (!intent.classified && Math.max(score, result.expandedTopScore) < offtopicScore) {
+      if (!result.draftRejected && !intent.classified && Math.max(score, result.expandedTopScore) < offtopicScore) {
         trace.push(
           event(
             "tool",

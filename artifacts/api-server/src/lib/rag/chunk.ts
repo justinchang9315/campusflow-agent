@@ -234,6 +234,11 @@ function describeTables(text: string, heading: string): string {
 }
 
 export function parseDocument(filename: string, raw: string): ParsedDoc {
+  const legacyCitation = raw.split(/\r?\n/).findIndex((line) =>
+    /^\s*(?:>\s*)?(?:[-*+]\s+)?(?:\*\*)?引用\s*ID(?:\*\*)?\s*[:：]/i.test(line));
+  if (legacyCitation >= 0) {
+    throw new Error(`${filename}:${legacyCitation + 1} 含舊版「引用 ID」標記。請移除該行後重新建索引。`);
+  }
   const { meta, body } = parseFrontMatter(raw);
 
   const docId = meta.id ?? filename.replace(/\.md$/i, "");

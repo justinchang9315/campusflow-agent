@@ -62,8 +62,11 @@ foreach ($department in @('901', '903', '904', '906', '909')) {
 ```powershell
 cd artifacts\api-server
 node .\build.mjs
+node --enable-source-maps .\dist\ingest.mjs --check
 node --enable-source-maps .\dist\ingest.mjs
 ```
+
+加上 `--check` 可預先檢查文件與切段，不呼叫模型也不更新索引。若發現舊版「引用 ID」標記，會顯示檔名及行號。
 
 沒有重建索引，改動不會生效。切換向量模型之後也要重建一次 ——
 索引會記住自己是哪個模型建的，不一致時後端啟動就會警告。

@@ -166,18 +166,46 @@ function groundedDraftText(draft: GroundedDraft): string {
 
 export function validateDraftNumbers(
   draft: GroundedDraft,
-  allowedSourceText: string,
+  sourcesById: ReadonlyMap<string, string>,
 ): { ok: boolean; reason: string | null } {
-  const allowed = new Set(numericTokens(allowedSourceText));
-  const unexpected = numericTokens(groundedDraftText(draft)).filter(
-    (token) => !allowed.has(token),
-  );
-  return unexpected.length === 0
-    ? { ok: true, reason: null }
-    : {
-        ok: false,
-        reason: `事實草稿新增了來源沒有的數字：${[...new Set(unexpected)].join(", ")}`,
-      };
+  const claims = [draft.directAnswer, ...draft.keyPoints];
+  const tokensById = new Map<string, string[]>();
+  for (const [index, claim] of claims.entries()) {
+    const allowedNumbers = new Set<string>();
+    for (const id of claim.citationIds) {
+      const source = sourcesById.get(id);
+      if (source === undefined) return { ok: false, reason: "草稿引用缺少來源內容" };
+      const tokens = tokensById.get(id) ?? factNumbers(source);
+      tokensById.set(id, tokens);
+      for (const token of tokens) allowedNumbers.add(token);
+    }
+    if (factNumbers(claim.text).some((token) => !allowedNumbers.has(token))) {
+      // 追蹤欄位而不記下原值，因為錯誤數字也可能來自私人修課資料。
+      return { ok: false, reason: index === 0
+        ? "直接回答包含其引用段落未支持的數字"
+        : `第 ${index} 項重點包含其引用段落未支持的數字` };
+    }
+  }
+  return { ok: true, reason: null };
+}
+
+function factNumbers(value: string): string[] {
+  const normalized = value.normalize("NFKC")
+    .replace(/\]\([^\r\n)]*\)/g, "]")
+    .replace(/\[[A-Z][A-Z0-9_-]*#\d+\]|\b[A-Z][A-Z0-9_-]*#\d+/gi, "")
+    .replace(/^[ \t]*\d+(?:[.)](?=[ \t])|、)[ \t]*/gm, "")
+    .replace(/(?<![\d./-])(\d{2,4})\s*(?:年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日|[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{1,2}))(?![\d./-])/g,
+      (_, year: string, month?: string, day?: string, slashMonth?: string, slashDay?: string) =>
+        ` ${Number(year)}/${Number(month ?? slashMonth)}/${Number(day ?? slashDay)} `)
+    .replace(/(?:([上下]午|中午|晚上)\s*)?(?<!\d)(\d{1,2}):(\d{2})(?:\s*([ap])\.?m\.?(?![a-z]))?(?!\d)/gi,
+      (raw, period: string | undefined, hour: string, minute: string, meridiem?: string) => {
+        const hours = Number(hour);
+        const marker = meridiem?.toLowerCase() ?? ({ 上午: "a", 中午: "p", 下午: "p", 晚上: "p" } as Record<string, string>)[period ?? ""];
+        if (hours > 23 || Number(minute) > 59 || (meridiem && (hours < 1 || hours > 12))) return raw;
+        const clock = marker && hours >= 1 && hours <= 12 ? hours % 12 + (marker === "p" ? 12 : 0) : hours;
+        return ` ${clock}:${minute} `;
+      });
+  return normalized.match(/\d+(?::\d{2}|(?:[./-]\d+)*%?)/g) ?? [];
 }
 
 export function validateComposedAnswer(

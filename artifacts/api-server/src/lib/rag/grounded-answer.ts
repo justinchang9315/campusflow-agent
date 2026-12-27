@@ -24,6 +24,8 @@ type Evidence = {
   text: string;
 };
 
+export class GroundedDraftValidationError extends Error {}
+
 const FACT_PROMPT = `你是校園規章的事實整理器。你的工作不是寫聊天回覆，而是把證據整理成 JSON 草稿。
 
 絕對規則：
@@ -157,11 +159,8 @@ const FORMAL_STYLE_PROMPT = `你是校園行政服務回答編排器。把已驗
 不要加入免責聲明，系統會在最後統一補上。`;
 
 /**
- * 英文模式只換「編排」這一步，不換證據。
- *
- * 事實草稿仍然是從中文條文抽出來的，數字驗證（validateDraftNumbers）也在
- * 草稿階段跑完，所以翻譯動不到已驗證的事實。validateComposedAnswer 只檢查
- * 引用標記與數字，不看散文語言，英文稿一樣過得了。
+ * 中英文共用中文證據。草稿階段依各段引用核對數字，編排階段檢查引用標記
+ * 與草稿整體的數字集合。編排階段目前仍可能把數字移到其他已引用的句子。
  *
  * 民國年與學分數特別點名：模型很愛把「114 學年度」換算成西元，那會引進
  * 草稿裡沒有的數字，驗證會擋下來並退回中文版，學生就看到語言跳來跳去。
@@ -268,14 +267,17 @@ export async function generateGroundedAnswer(input: {
     // 其餘輸出仍交給原有草稿解析與驗證。
   }
   const parsed = parseGroundedDraft(rawDraft, allowedIds);
-  if (!parsed.draft) throw new Error(`事實草稿驗證失敗：${parsed.error}`);
+  if (!parsed.draft) throw new GroundedDraftValidationError(parsed.error ?? "事實草稿格式有誤");
 
   const numberCheck = validateDraftNumbers(
     parsed.draft,
-    `${evidenceBody}\n${input.question}\n${input.studentContext.text}`,
+    new Map([
+      ...input.evidence.map((item) => [item.id, `${item.effectiveYear}\n${item.text}`] as const),
+      ...input.studentContext.personalCitations.map((item) => [item.id, item.text] as const),
+    ]),
   );
   if (!numberCheck.ok)
-    throw new Error(numberCheck.reason ?? "事實草稿數字驗證失敗");
+    throw new GroundedDraftValidationError(numberCheck.reason ?? "事實草稿數字驗證失敗");
 
   const { nextSteps = [], followUpQuestion, ...facts } = parsed.draft;
   const styleMessages: ChatMessage[] = [

@@ -346,6 +346,7 @@ export function getStudentContextForWorkspace(
     personalCitations: retrieval.chunks.map((chunk) => ({
       id: chunk.id,
       title: chunk.title,
+      text: chunk.text,
     })),
     text: [
       base,

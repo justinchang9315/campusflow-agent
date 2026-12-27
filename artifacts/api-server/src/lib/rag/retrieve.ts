@@ -14,11 +14,11 @@ import {
   defaultStudentContextBlock,
   type StudentContextBlock,
 } from "../student-context";
-import { generateGroundedAnswer } from "./grounded-answer";
+import { generateGroundedAnswer, GroundedDraftValidationError } from "./grounded-answer";
 import { retrieveEvidence } from "./retrieval";
-import { GROUNDING_FOOTER } from "./grounded-answer-utils";
 import { DEFAULT_LANGUAGE, type Language } from "../auth";
 import { t } from "../i18n";
+import { logger } from "../logger";
 
 export type Citation = {
   qaId: string;
@@ -38,7 +38,7 @@ export type Citation = {
 export type PersonalSource = { qaId: string; title: string };
 
 export type RetrievalResult =
-  | { status: "QA_MISS"; topScore: number; expandedTopScore: number; reason: string; citations: [] }
+  | { status: "QA_MISS"; topScore: number; expandedTopScore: number; reason: string; citations: []; draftRejected?: true }
   | {
       status: "OK";
       answer: string;
@@ -84,21 +84,34 @@ export async function retrieveAndAnswer(
         effectiveYear: hit.effectiveYear,
         text: hit.text,
       })),
+    }).catch((error: unknown) => {
+      if (!(error instanceof GroundedDraftValidationError)) throw error;
+      return error;
     });
+  if (result instanceof GroundedDraftValidationError) {
+    logger.warn({ reason: result.message, language, provider: selection.chat }, "Grounded draft rejected");
+    return {
+      status: "QA_MISS", topScore, expandedTopScore, citations: [], draftRejected: true,
+      reason: t("guardDraftRejected", language),
+    };
+  }
   if (result === null) {
     return { status: "QA_MISS", topScore, expandedTopScore, reason: "事實整理確認目前證據不足以回答。", citations: [] };
   }
   const { answer, nextSteps } = result;
 
-  const citations = hits.filter((hit) => answer.includes(`[${hit.id}]`)).map((hit) => ({
+  const citedHits = hits.filter((hit) => answer.includes(`[${hit.id}]`));
+  const citations = citedHits.map((hit) => ({
     qaId: hit.id,
     title: hit.title,
     source: hit.source,
     effectiveYear: hit.effectiveYear,
     score: Number(hit.score.toFixed(4)),
   }));
-  const semesters = [...new Set(citations.map((item) => item.effectiveYear)
-    .filter((year) => /^\d{2,3}-[12]$/.test(year)))];
+  const semesters = [...new Set(citedHits.flatMap((hit) => [
+    ...(/^\d{2,3}-[12]$/.test(hit.effectiveYear) ? [hit.effectiveYear] : []),
+    ...Array.from(hit.text.matchAll(/^適用學期[：:]\s*(\d{2,3}-[12])(?=[。．\s]|$)/gm), (match) => match[1]!),
+  ]))];
   const scopeNote = semesters.length
     ? `\n\n${t("citedSemesterScope", language)(semesters.join(language === "en" ? ", " : "、"))}`
     : "";

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { lookupCourseOfferings } from "../course-catalog/offerings";
 import { buildAnswerFollowUps } from "../answer-follow-ups";
+import { parseDocument } from "./chunk";
 import { requestExecutionMode, requiresLiveProvider } from "../agent-mode";
 import {
   buildRetrievalQuestion,
@@ -168,7 +169,7 @@ test("語氣編排不得新增引用或數字", () => {
     ["DEPT-GRAD#1"],
   ).draft!;
 
-  assert.equal(validateDraftNumbers(parsed, "畢業最低需要 128 學分").ok, true);
+  assert.equal(validateDraftNumbers(parsed, new Map([["DEPT-GRAD#1", "畢業最低需要 128 學分"]])).ok, true);
   assert.equal(
     validateComposedAnswer(
       "先抓重點：最低需要 128 學分。[DEPT-GRAD#1]",
@@ -209,7 +210,7 @@ test("流程清單的序號不是事實數字，不應觸發防幻覺檢查", ()
   assert.equal(
     validateDraftNumbers(
       parsed,
-      "辦理時須依序確認名額、提出申請、完成核准並查詢結果。",
+      new Map([["ACAD-ADD#1", "辦理時須依序確認名額、提出申請、完成核准並查詢結果。"]]),
     ).ok,
     true,
   );
@@ -221,4 +222,49 @@ test("流程清單的序號不是事實數字，不應觸發防幻覺檢查", ()
     ).ok,
     true,
   );
+});
+
+test("數字要來自該段引用的聯集，私人資料逐段核對，提醒和追問可獨立存在", () => {
+  const sources = new Map([
+    ["DEPT-GRAD#1", "畢業須修滿 128 學分。"],
+    ["MY-RECORD#1", "目前已取得 69 學分。"],
+    ["MY-RECORD#2", "系必修已完成 30 學分。"],
+  ]);
+  const draft = {
+    directAnswer: { text: "畢業須 128 學分，你已取得 69 學分。", citationIds: ["DEPT-GRAD#1", "MY-RECORD#1"] },
+    keyPoints: [{ text: "系必修已完成 30 學分。", citationIds: ["MY-RECORD#2"] }],
+    caveats: ["若不確定適用 115 學年度的規定，請再確認。"],
+    followUpQuestion: "你是 115 學年度入學嗎？",
+  };
+  assert.equal(validateDraftNumbers(draft, sources).ok, true);
+  assert.match(validateDraftNumbers({
+    ...draft,
+    keyPoints: [{ text: draft.keyPoints[0]!.text, citationIds: ["MY-RECORD#1"] }],
+  }, sources).reason!, /第 1 項重點/);
+  assert.equal(validateDraftNumbers({
+    ...draft,
+    directAnswer: { ...draft.directAnswer, citationIds: ["DEPT-GRAD#1"] },
+  }, sources).ok, false);
+});
+
+test("日期格式與十二小時制等價，日期、時分與數值不能靠拼接或 Markdown 清單序號混過", () => {
+  const sources = new Map([["DEPT-COURSE#24", "115年11月11日中午12:00開始，115/11/27 下午1:30截止。最低 1.5 學分。"]]);
+  const check = (text: string) => validateDraftNumbers({
+    directAnswer: { text, citationIds: ["DEPT-COURSE#24"] },
+    keyPoints: [], caveats: [], followUpQuestion: null,
+  }, sources).ok;
+  assert.equal(check("Starts on 115/11/11 at 12:00 PM and ends on 115-11-27 at 13:30."), true);
+  assert.equal(check("115/11/11 12:30 開始。"), false);
+  assert.equal(check("115/11/27 1:30 AM 截止。"), false);
+  assert.equal(check("115/11/12 開始。"), false);
+  assert.equal(check("1.5 學分。"), true);
+  assert.equal(check("2.5 學分。"), false);
+  assert.equal(check("1. 115/11/11 開始。"), true);
+});
+
+test("知識庫預檢指出舊引用行的位置，允許文件討論現行引用", () => {
+  const raw = "---\nid: TEST\n---\n## 停修\n舊文已整理。";
+  assert.throws(() => parseDocument("course-selection.md", raw + "\r\n> - **引用 ID**：selection-115-1:section-7"),
+    /course-selection\.md:6 .*舊版/);
+  assert.equal(parseDocument("course-selection.md", raw + "\n請查 [DEPT-COURSE#24]。").chunks.length, 1);
 });

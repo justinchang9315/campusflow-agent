@@ -27,6 +27,7 @@ const { assertLiveConfig, assertProviderConfig } = await import("../config");
 const { chat, embed } = await import("./provider");
 const { classifyIntent } = await import("../intent");
 const { retrieveAndAnswer } = await import("../rag/retrieve");
+const { createRunLive } = await import("../agent-engine-live");
 const { rerank, relevantExcerpt } = await import("../rag/rerank");
 const { hybridCandidates, expandQuery, requestedEntryYears, declaredEntryYears, requestsRecordChange } =
   await import("../rag/hybrid");
@@ -190,6 +191,83 @@ test("高相似度但重排拒絕依據時，直接回 QA_MISS", async (t) => {
   assert.equal(result.status, "QA_MISS");
   assert.equal(result.topScore, 1);
   assert.equal(calls, 2);
+});
+
+test("中英文停修草稿只採用支持該句日期的引用，草稿被拒後走既有無依據回覆", async (t) => {
+  const stopDates = [
+    { id: "DEPT-COURSE#15", title: "停修申請方式", text: "停修請由個人 Portal 提出申請。" },
+    { id: "DEPT-COURSE#24", title: "停修申請時間", text: "適用學期：115-1。\n停修從115年11月11日中午12:00開始。" },
+  ];
+  replaceIndex(stopDates.map((chunk) => ({
+    ...chunk, docId: "DEPT-COURSE", source: "", effectiveYear: "112-115", embedding: [1, 0],
+  })), model);
+
+  let draft: Record<string, unknown>;
+  let calls: string[] = [];
+  const mock = t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    if (url.endsWith("/api/embed")) {
+      calls.push("embed");
+      return Response.json({ embeddings: body.input.map(() => [1, 0]) });
+    }
+    const messages: ChatMessage[] = body.messages;
+    const last = messages.at(-1)!.content;
+    let content: string;
+    if (last.includes("<current_input>")) {
+      calls.push("intent");
+      content = '{"lane":"CAMPUS_RULE","reason":"Academic regulations"}';
+    } else if (last.includes("<candidates>")) {
+      calls.push("rerank");
+      content = "[0,1]";
+    } else if (last.includes("<evidence>")) {
+      calls.push("draft");
+      content = JSON.stringify(draft);
+    } else if (last.startsWith('{"directAnswer"')) {
+      calls.push("compose");
+      const directAnswer = draft["directAnswer"] as { text: string; citationIds: string[] };
+      content = `${directAnswer.text} [${directAnswer.citationIds[0]}]`;
+    } else {
+      calls.push("fallback");
+      content = "Please check the latest course calendar.";
+    }
+    return Response.json({ message: { content } });
+  });
+
+  const scenarios = [
+    { language: "zh-TW", question: "停修什麼時候開始？", text: "115-1 學期的停修自 115/11/11 12:00 開始。" },
+    { language: "en", question: "When does the course withdrawal period start?", text: "Withdrawal for 115-1 starts on 115/11/11 at 12:00 PM." },
+  ] as const;
+  for (const scenario of scenarios) {
+    for (const id of ["selection-115-1:section-7", "DEPT-COURSE#15", "DEPT-COURSE#24"]) {
+      calls = [];
+      draft = { directAnswer: { text: scenario.text, citationIds: [id] }, keyPoints: [], caveats: [],
+        followUpQuestion: null };
+      const run = await createRunLive({
+        request: scenario.question, language: scenario.language, scenarioId: "custom",
+        userId: "citation-test-student", conversationId: "citation-test-conversation",
+      });
+      assert.equal(calls.filter((stage) => stage === "draft").length, 1);
+      if (id === "DEPT-COURSE#24") {
+        assert.equal(run.state, "ANSWERED");
+        assert.match(run.answer!, /115\/11\/11.*\[DEPT-COURSE#24\]/);
+        assert.match(run.answer!, /引用資料適用學期：115-1|cited material applies to semester 115-1/);
+        assert.ok(calls.includes("compose"));
+      } else {
+        assert.equal(run.state, "UNVERIFIED");
+        assert.ok(run.trace.some((entry) => entry.title.includes("QA_MISS")));
+        assert.ok(run.trace.some((entry) => entry.kind === "guard" && /事實草稿/.test(entry.title)));
+        assert.doesNotMatch(run.answer!, /115\/11\/11/);
+        assert.ok(calls.includes("fallback"));
+        assert.ok(!calls.includes("compose"));
+      }
+    }
+  }
+
+  mock.mock.mockImplementationOnce(async () => { throw new Error("network unavailable"); });
+  const failed = await createRunLive({ request: "停修申請的操作方式？", scenarioId: "follow-up-query",
+    userId: "citation-test-student", conversationId: "citation-test-conversation" });
+  assert.equal(failed.state, "AWAITING_APPROVAL");
+  assert.ok(failed.trace.some((entry) => entry.title.includes("TOOL_ERROR")));
 });
 
 test("明確越權請求與未收錄學期不會用其他文件冒充證據", async (t) => {

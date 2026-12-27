@@ -4,6 +4,7 @@
  *   在 artifacts/api-server 下：node ./build.mjs 之後
  *     node ./dist/ingest.mjs            用 EMBEDDING_PROVIDER 的設定
  *     node ./dist/ingest.mjs openai     指定這一家
+ *     node ./dist/ingest.mjs --check    只檢查文件與切段
  *
  * 同學可以自己選模型，而每一家的向量維度不同、互不相容，所以三家要各建
  * 一份索引。這裡只替換指定那一家的，另外兩份不動。
@@ -17,7 +18,7 @@ import { fromRepoRoot } from "../paths";
 import { embed } from "../llm/provider";
 import { isProviderName, PROVIDERS } from "../llm/catalog";
 import { parseDocument } from "./chunk";
-import { listEmbeddingIndexes, replaceIndex, type EmbeddedChunk } from "./store";
+import type { EmbeddedChunk } from "./store";
 
 const KNOWLEDGE_DIR = fromRepoRoot("knowledge");
 const BATCH_SIZE = 64;
@@ -34,23 +35,32 @@ function requestedProvider(): ProviderName {
 }
 
 async function main(): Promise<void> {
-  const provider = requestedProvider();
-  assertProviderConfig(provider);
-
   const files = (await readdir(KNOWLEDGE_DIR)).filter((name) => name.toLowerCase().endsWith(".md") && name.toLowerCase() !== "readme.md");
   if (files.length === 0) {
     throw new Error(`${KNOWLEDGE_DIR} 裡沒有任何 .md 檔`);
   }
 
+  // 先驗證全部文件，避免後面的檔案有錯時，前面的段落已送去取向量。
+  const documents = await Promise.all(files.map(async (file) => ({
+    file,
+    doc: parseDocument(file, await readFile(join(KNOWLEDGE_DIR, file), "utf8")),
+  })));
+  if (process.argv[2] === "--check") {
+    const count = documents.reduce((total, { doc }) => total + doc.chunks.length, 0);
+    console.log(`預檢通過，共 ${documents.length} 份文件、${count} 段。`);
+    return;
+  }
+
+  const provider = requestedProvider();
+  assertProviderConfig(provider);
+  const { listEmbeddingIndexes, replaceIndex } = await import("./store");
   const model = config[provider].embeddingModel;
   console.log(`使用 ${provider}/${model} 建立索引，共 ${files.length} 份文件\n`);
 
   const embedded: EmbeddedChunk[] = [];
   let dimensions = 0;
 
-  for (const file of files) {
-    const raw = await readFile(join(KNOWLEDGE_DIR, file), "utf8");
-    const doc = parseDocument(file, raw);
+  for (const { file, doc } of documents) {
 
     if (doc.chunks.length === 0) {
       console.warn(`  ${file} — 沒有可切出的段落，略過`);
