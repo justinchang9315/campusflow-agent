@@ -19,11 +19,13 @@ import {
   House,
   LogOut,
   MessageSquareMore,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Icons } from "@/components/icons";
+import { DeleteAccountDialog } from "@/components/delete-account-dialog";
 import {
   MASCOT_NAME,
   MascotAvatar,
@@ -211,6 +213,14 @@ export default function Conversations() {
             <LogOut aria-hidden="true" />
             登出
           </button>
+          <DeleteAccountDialog
+            trigger={
+              <button type="button" className="cf-home-nav-item">
+                <Trash2 aria-hidden="true" />
+                刪除我的帳號
+              </button>
+            }
+          />
           <div className="cf-home-profile">
             <span className="cf-home-profile-avatar" aria-hidden="true">
               {user ? Array.from(user.displayName)[0] : <Icons.user />}

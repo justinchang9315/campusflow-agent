@@ -49,6 +49,7 @@ export * from './coursePlanSet';
 export * from './coursePlanSetCreditTarget';
 export * from './coursePlanSetRejectedItem';
 export * from './coursePlanValidation';
+export * from './deleteAccountInput';
 export * from './excludedCandidate';
 export * from './excludedCandidateCode';
 export * from './healthStatus';

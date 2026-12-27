@@ -74,6 +74,30 @@ paths:
       responses:
         "204":
           description: Session cleared
+  /auth/account:
+    delete:
+      operationId: deleteAccount
+      tags: [auth]
+      description: >-
+        Delete the signed-in account and everything attached to it: sessions,
+        conversations, agent runs, workspaces, planning preferences, paid-model
+        usage rows, and the in-memory transcript summary and plan drafts.
+
+        The password has to be supplied again in the body. Deletion cannot be
+        undone, so a session cookie alone is not enough to authorise it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteAccountInput"
+      responses:
+        "204":
+          description: Account deleted and session cookie cleared
+        "400":
+          description: Password missing
+        "401":
+          description: Not signed in, or the password did not match
   /auth/me:
     get:
       operationId: getCurrentUser
@@ -860,6 +884,17 @@ components:
       required: [language]
       properties:
         language: { $ref: "#/components/schemas/Language" }
+    DeleteAccountInput:
+      type: object
+      required: [password]
+      description: >-
+        The account's own password, typed again. Not the session cookie: a
+        stolen or left-open session should not be able to delete an account.
+      properties:
+        password:
+          type: string
+          minLength: 1
+          maxLength: 200
     LoginInput:
       type: object
       required: [username, password]

@@ -19,6 +19,7 @@ import {
 import { requireAuth } from "../middlewares/require-auth";
 import { config } from "../lib/config";
 import { authRateLimit } from "../middlewares/rate-limit";
+import { deleteAccount } from "../lib/account-deletion";
 import { clearStudentRecords } from "../lib/student-records/session-store";
 
 const router: IRouter = Router();
@@ -145,6 +146,37 @@ router.patch("/auth/me/language", requireAuth, (req, res) => {
     return;
   }
   res.json(GetCurrentUserResponse.parse(updated));
+});
+
+/**
+ * 刪除帳號。封測待辦清單 §2。
+ *
+ * 要求在 body 重新輸入密碼，用 authenticate() 再驗一次 ——
+ * 刪除不可逆，不能只靠一個 cookie。借用 authRateLimit：這支也是
+ * 一個可以拿來猜密碼的端點，而且猜對的代價比登入更高。
+ *
+ * 回 204，前端收到之後要 queryClient.clear() 再導回登入頁。
+ */
+router.delete("/auth/account", authRateLimit, requireAuth, async (req, res) => {
+  const password = (req.body as { password?: unknown } | undefined)?.password;
+  if (typeof password !== "string" || password === "") {
+    res.status(400).json({ error: "請輸入密碼以確認刪除。" });
+    return;
+  }
+
+  const user = req.user!;
+  const verified = await authenticate(user.username, password);
+  if (!verified || verified.id !== user.id) {
+    res.status(401).json({ error: "密碼錯誤。" });
+    return;
+  }
+
+  const report = deleteAccount(user.id);
+  // 不記 username —— 帳號已經不存在了，日誌不需要留下它。
+  req.log.warn({ userId: user.id, ...report }, "Account deleted");
+
+  res.clearCookie(SESSION_COOKIE, { path: "/" });
+  res.status(204).end();
 });
 
 export default router;

@@ -3,6 +3,7 @@ import { assertLiveConfig, config } from "./lib/config";
 import app from "./app";
 import { logger } from "./lib/logger";
 import { describeAlerting } from "./lib/alerting";
+import { deleteOrphanRuns } from "./lib/account-deletion";
 import { requiresLiveProvider } from "./lib/agent-mode";
 import { pruneExpiredSessions, seedDemoUsers } from "./lib/auth";
 import { expireAllActiveWorkspaces } from "./lib/agent-workspace/repository";
@@ -18,6 +19,15 @@ const prunedSessions = pruneExpiredSessions();
  * 學生以為資料還在。重啟時一律標記為過期。
  */
 const expiredWorkspaces = expireAllActiveWorkspaces();
+
+/**
+ * 對話功能之前產生的 run 沒有 user_id，任何以帳號為起點的刪除路徑都
+ * 掃不到它們。每次啟動清一次，平常是 0。
+ */
+const orphanRuns = deleteOrphanRuns();
+if (orphanRuns > 0) {
+  logger.warn({ orphanRuns }, "Deleted agent runs that belong to no account");
+}
 
 if (config.seedDemoUsers) {
   const created = await seedDemoUsers();

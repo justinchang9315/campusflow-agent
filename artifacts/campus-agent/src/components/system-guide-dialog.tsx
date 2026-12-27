@@ -126,6 +126,24 @@ export function SystemGuideDialog({ trigger }: { trigger?: ReactNode }) {
               <li>私人摘要依登入工作階段隔離，逾時、登出或手動刪除後失效。畫面允許時，可手動延長 1 小時，單次工作階段上限 8 小時。</li>
               <li>摘要失效後，問題與回答仍留在對話紀錄。需要移除時，請刪除該對話。</li>
             </ul>
+            <div className="mt-3 space-y-1.5 border-t pt-3">
+              <p className="font-medium">各項資料存多久</p>
+              <ul className="list-disc space-y-1 ps-5">
+                <li>上傳預覽 15 分鐘；修課摘要與課表草稿閒置 2 小時、最長 8 小時，伺服器重啟一律清除。</li>
+                <li>登入階段 7 天。</li>
+                <li>帳號、對話與執行紀錄保留到你自己刪除，或試用結束後整個資料庫銷毀。</li>
+              </ul>
+              <p className="font-medium pt-1">你可以自己刪掉的</p>
+              <ul className="list-disc space-y-1 ps-5">
+                <li>單一對話 —— 對話列表上的刪除鈕，會連同底下的執行紀錄一起刪。</li>
+                <li>修課摘要 —— 本對話框的「清除我的資料」。</li>
+                <li>整個帳號 —— 側邊欄最下方的「刪除我的帳號」，需再次輸入密碼，無法復原。</li>
+              </ul>
+              <p className="pt-1 text-muted-foreground">
+                刪不掉的：伺服器日誌（不含問題內容與修課資料）、已經做好的資料庫備份，
+                以及先前送到校外模型供應商的內容。完整說明見開發者提供的《資料保存說明》。
+              </p>
+            </div>
           </GuideSection>
 
           <section className="cf-guide-card cf-inner-warning">

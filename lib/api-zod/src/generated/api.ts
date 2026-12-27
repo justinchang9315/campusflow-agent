@@ -62,6 +62,21 @@ export const LoginResponse = zod.object({
 export const LogoutResponse = zod.void()
 
 
+/**
+ * Delete the signed-in account and everything attached to it: sessions, conversations, agent runs, workspaces, planning preferences, paid-model usage rows, and the in-memory transcript summary and plan drafts.
+ * The password has to be supplied again in the body. Deletion cannot be undone, so a session cookie alone is not enough to authorise it.
+ */
+export const deleteAccountBodyPasswordMax = 200;
+
+
+
+export const DeleteAccountBody = zod.object({
+  "password": zod.string().min(1).max(deleteAccountBodyPasswordMax)
+}).describe('The account\'s own password, typed again. Not the session cookie: a stolen or left-open session should not be able to delete an account.')
+
+export const DeleteAccountResponse = zod.void()
+
+
 export const GetCurrentUserResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),

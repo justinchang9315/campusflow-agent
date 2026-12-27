@@ -34,6 +34,17 @@ export interface UpdateLanguageInput {
   language: Language;
 }
 
+/**
+ * The account's own password, typed again. Not the session cookie: a stolen or left-open session should not be able to delete an account.
+ */
+export interface DeleteAccountInput {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  password: string;
+}
+
 export interface LoginInput {
   /** @minLength 1 */
   username: string;
