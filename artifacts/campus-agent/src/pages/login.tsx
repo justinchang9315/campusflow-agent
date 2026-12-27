@@ -3,6 +3,7 @@ import { useLocation } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getGetCurrentUserQueryKey,
+  useHealthCheck,
   useLogin,
   useRegister,
 } from '@workspace/api-client-react';
@@ -27,6 +28,13 @@ export default function Login() {
   const register = useRegister();
   const pending = login.isPending || register.isPending;
 
+  // 封測是邀請制，伺服器的 /healthz 會說自助註冊開著沒有。
+  // 問過之前先當成關閉：畫出一個按下去才失敗的註冊表單，比晚半秒
+  // 才出現切換鈕糟糕得多。
+  const health = useHealthCheck();
+  const selfRegister = health.data?.selfRegister === true;
+  const activeMode: Mode = selfRegister ? mode : 'login';
+
   const onSuccess = () => {
     // 讓 /auth/me 重抓，AuthGate 才會放行
     queryClient.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() });
@@ -39,7 +47,7 @@ export default function Login() {
       return;
     }
 
-    if (mode === 'login') {
+    if (activeMode === 'login') {
       login.mutate(
         { data: { username: username.trim(), password } },
         {
@@ -50,10 +58,9 @@ export default function Login() {
       return;
     }
 
-    // 帳號與密碼的格式限制在 2026-12-10 為了方便測試而移除
-    // （見 api-server 的 routes/auth.ts）。這裡刻意不留一套前端專屬的
-    // 規則：前後端各有一套檢查遲早會分歧，而分歧那一刻使用者會看到
-    // 「前端說可以、送出卻失敗」的欄位。
+    // 這裡刻意不留一套前端專屬的格式規則：前後端各有一套檢查遲早會分歧，
+    // 而分歧那一刻使用者會看到「前端說可以、送出卻失敗」的欄位。
+    // 唯一的來源是 openapi 的 RegisterInput。
     register.mutate(
       {
         data: {
@@ -66,10 +73,15 @@ export default function Login() {
         onSuccess,
         onError: (error) => {
           const status = (error as { status?: number } | null)?.status;
+          if (status === 403) {
+            toast.error('本系統目前為邀請制，請使用發給你的帳號登入。');
+            setMode('login');
+            return;
+          }
           toast.error(
             status === 409
               ? '此帳號已被使用'
-              : '註冊失敗，請確認帳號與密碼都有填（帳號 64 字內，密碼 200 字內）',
+              : '註冊失敗：帳號需 3～64 字（限英數與 _ . -），密碼需 8～200 字。',
           );
         },
       },
@@ -90,24 +102,27 @@ export default function Login() {
         </div>
 
         <div className="cf-inner-card p-5 sm:p-6">
-          {/* 登入 / 註冊切換 */}
-          <div className="cf-auth-switch mb-5 flex gap-1 bg-muted">
-            {(['login', 'register'] as const).map((value) => (
-              <button
-                key={value}
-                onClick={() => setMode(value)}
-                aria-pressed={mode === value}
-                className={cn(
-                  'flex-1 rounded-md py-1.5 text-sm font-medium transition-colors',
-                  mode === value
-                    ? 'bg-background shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {value === 'login' ? '登入' : '註冊'}
-              </button>
-            ))}
-          </div>
+          {/* 登入 / 註冊切換。邀請制時整組不畫，不是畫出來再 disable ——
+              一個按不下去的「註冊」只會讓人以為自己哪裡做錯了。 */}
+          {selfRegister && (
+            <div className="cf-auth-switch mb-5 flex gap-1 bg-muted">
+              {(['login', 'register'] as const).map((value) => (
+                <button
+                  key={value}
+                  onClick={() => setMode(value)}
+                  aria-pressed={activeMode === value}
+                  className={cn(
+                    'flex-1 rounded-md py-1.5 text-sm font-medium transition-colors',
+                    activeMode === value
+                      ? 'bg-background shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {value === 'login' ? '登入' : '註冊'}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5">
@@ -124,7 +139,7 @@ export default function Login() {
               />
             </div>
 
-            {mode === 'register' && (
+            {activeMode === 'register' && (
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="displayName" className="text-xs font-medium">
                   顯示名稱 <span className="text-muted-foreground">（可留空）</span>
@@ -147,7 +162,7 @@ export default function Login() {
                 id="password"
                 className="cf-inner-input"
                 type="password"
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                autoComplete={activeMode === 'login' ? 'current-password' : 'new-password'}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 onKeyDown={(event) => {
@@ -158,7 +173,7 @@ export default function Login() {
             </div>
 
             <Button className="cf-inner-cta mt-1.5 w-full" onClick={submit} disabled={pending}>
-              {pending ? '處理中…' : mode === 'login' ? '登入' : '建立帳號'}
+              {pending ? '處理中…' : activeMode === 'login' ? '登入' : '建立帳號'}
             </Button>
           </div>
         </div>
@@ -166,7 +181,9 @@ export default function Login() {
         <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground">
           密碼以 scrypt 加鹽雜湊儲存，session 使用 httpOnly cookie。
           <br />
-          目前為小規模試用版本，請勿使用你在其他服務的真實密碼。
+          {selfRegister
+            ? '目前為小規模試用版本，請勿使用你在其他服務的真實密碼。'
+            : '目前為邀請制封閉試用，帳號由開發者配發。請勿把密碼改成你在其他服務使用的密碼。'}
         </p>
       </div>
     </main>

@@ -1,15 +1,26 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import express, {
   type ErrorRequestHandler,
   type Express,
   type RequestHandler,
 } from "express";
-import cors from "cors";
 import cookieParser from "cookie-parser";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { fromRepoRoot } from "./lib/paths";
 
 const app: Express = express();
+
+/**
+ * 信任前面那一層反向代理（Cloudflare Tunnel 或 Caddy）送來的 X-Forwarded-*。
+ *
+ * 不是為了 cookie —— cookie 的 secure 看的是 NODE_ENV。是為了速率限制：
+ * 沒有這一行，`req.ip` 對每個請求都會是代理那一個位址，整個封測的流量
+ * 會被算成同一個來源，上限會在第一個人用完之前就先鎖住所有人。
+ */
+app.set("trust proxy", 1);
 
 app.use(
   pinoHttp({
@@ -30,7 +41,10 @@ app.use(
     },
   }),
 );
-app.use(cors());
+// 2026-12-28 拿掉 cors()：封測改成單一行程同時供前端與 API，天然同源。
+// 開發時 Vite 的 /api proxy 也是同源（瀏覽器只看到 5173）。留著一個不限
+// 來源的 CORS 中介層，對一個用 cookie 認證的站台只有壞處沒有好處。
+// 真的需要跨源時請加 origin 白名單 + credentials: true，不要改回 cors()。
 app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -88,8 +102,37 @@ const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
     .json({ error: "伺服器處理失敗，請稍後再試；若持續發生請回報給開發者。" });
 };
 
-// 只接 /api 底下的漏網路徑，將來若在同一個行程掛前端靜態檔才不會被攔截。
+// 只接 /api 底下的漏網路徑。順序重要：放在靜態檔之前，API 的 404 才不會
+// 被下面的 SPA fallback 吃掉變成一份 index.html。
 app.use("/api", notFound);
+
+/**
+ * 同一個行程供前端靜態檔，TLS 交給外層的 Cloudflare Tunnel 或 Caddy。
+ *
+ * 零件最少、同源天然成立、不必設 CORS，10～20 人的量體完全夠。
+ * 目錄不存在就整段不掛 —— 開發時走 Vite dev server，這裡沒東西可供。
+ */
+const webRoot = fromRepoRoot("artifacts/campus-agent/dist/public");
+
+if (existsSync(webRoot)) {
+  app.use(express.static(webRoot));
+
+  // wouter 用 history API 做路由，直接開 /conversations 這種網址時伺服器上
+  // 沒有對應檔案，要回 index.html 讓前端自己解析。
+  // 寫成 middleware 而不是 app.get(樣式)：Express 5 換到 path-to-regexp v8，
+  // "*" 不再是合法的路徑樣式。
+  app.use((req, res, next) => {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      next();
+      return;
+    }
+    res.sendFile(join(webRoot, "index.html"));
+  });
+  logger.info({ webRoot }, "Serving frontend from the API process");
+} else {
+  logger.info({ webRoot }, "No frontend build found; API only");
+}
+
 app.use(errorHandler);
 
 export default app;

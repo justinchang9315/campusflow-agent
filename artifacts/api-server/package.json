@@ -12,13 +12,13 @@
     "ingest-courses": "pnpm run build && node --enable-source-maps ./dist/ingest-courses.mjs",
     "test": "tsx --test \"src/**/*.test.ts\"",
     "test:ollama": "tsx --test src/lib/llm/provider.test.ts",
+    "pilot-users": "tsx src/scripts/pilot-users.ts",
     "verify-parse": "tsx src/lib/student-records/verify-parse.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@workspace/api-zod": "workspace:*",
     "cookie-parser": "^1.4.7",
-    "cors": "^2.8.6",
     "express": "^5.2.1",
     "pdfjs-dist": "^6.5.438",
     "pino": "^9.14.0",
@@ -26,7 +26,6 @@
   },
   "devDependencies": {
     "@types/cookie-parser": "^1.4.10",
-    "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "catalog:",
     "esbuild": "0.28.2",

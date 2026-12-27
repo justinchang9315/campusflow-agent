@@ -1,12 +1,12 @@
 /**
- * 註冊與登入的 HTTP 層測試。
+ * 註冊與登入的 HTTP 層測試 —— 預設設定，也就是封測的設定。
  *
- * 寫這一支的直接原因是 2026-12-10 為了方便測試而**放寬**了帳號與密碼的
- * 格式限制。放寬本身是刻意的，但那表示「哪些輸入會被接受」從此是一個
- * 需要被記錄下來的決定，而不是一條沒人動過的預設值 ——
- * 之後要把限制加回來時，改動會讓這裡先失敗，而那正是想要的提醒。
+ * 2026-12-28：自助註冊改成由 `ALLOW_SELF_REGISTER` 控制，預設關閉。
+ * 這一支驗的是關閉時的行為；開啟時的格式規則在 `auth-register.http.test.ts`，
+ * 分成兩個檔案是因為 config.ts 在模組載入時就讀完 process.env，
+ * 而 node:test 每個檔案各跑一個行程，那是唯一能讓兩種設定並存的切法。
  *
- * 同時補上原本缺的兩條安全行為（封測待辦清單 §4.1）：
+ * 同時鎖住兩條與註冊無關的安全行為（封測待辦清單 §4.1）：
  * 密碼錯與帳號不存在的回應必須一致，以及錯誤不得洩漏內部資訊。
  */
 import "../lib/test-env";
@@ -15,6 +15,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { AddressInfo } from "node:net";
 import app from "../app";
+import { createUser } from "../lib/auth";
 
 const server = app.listen(0);
 await new Promise<void>((resolve) => server.once("listening", () => resolve()));
@@ -43,108 +44,70 @@ async function post(path: string, body: unknown) {
   return { status: response.status, body: parsed, text };
 }
 
-// --- 放寬後仍然被接受的輸入 ---------------------------------------------
+// --- 邀請制：自助註冊關閉 -----------------------------------------------
 
-test("短帳號、短密碼與非英數字元現在都可以註冊", async () => {
-  // 這三項原本都會被擋：帳號 3 字下限、密碼 8 字下限、帳號字元集。
-  // 放寬是為了測試方便，不是因為它們沒有價值。
-  for (const [username, password] of [
-    [freshName("ab"), "1"],
-    [`${freshName()}@測試`, "x"],
-    [`${freshName()} 中文帳號`, "密碼"],
-  ] as const) {
-    const result = await post("/auth/register", { username, password });
-    assert.equal(
-      result.status,
-      201,
-      `應該註冊成功：${username} / ${result.text}`,
-    );
+test("預設關閉自助註冊，/auth/register 一律回 403", async () => {
+  const result = await post("/auth/register", {
+    username: freshName("blocked"),
+    password: "a-perfectly-valid-password",
+  });
+  assert.equal(result.status, 403, result.text);
+  assert.match(String(result.body["error"]), /邀請制/);
+});
+
+test("關閉時連格式都不檢查，壞輸入同樣是 403 而不是 400", async () => {
+  // 擋在解析之前是刻意的：回 400 等於告訴對方「格式對了就能註冊」，
+  // 那是邀請制不該透露的事。
+  for (const body of [
+    {},
+    { username: "ab", password: "1" },
+    { username: "   ", password: "x" },
+    { username: "a".repeat(65), password: "x".repeat(201) },
+  ]) {
+    const result = await post("/auth/register", body);
+    assert.equal(result.status, 403, `${JSON.stringify(body)} → ${result.text}`);
   }
 });
 
-test("放寬之後，剛註冊的帳號馬上登入得進去", async () => {
-  const username = freshName("login");
-  const password = "1";
+test("/healthz 告訴前端註冊是關的，登入頁才不會畫出按下去會失敗的表單", async () => {
+  const response = await fetch(`${baseUrl}/healthz`);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { status: "ok", selfRegister: false });
+});
 
-  assert.equal((await post("/auth/register", { username, password })).status, 201);
+// --- 配發的帳號照常運作 -------------------------------------------------
 
-  const login = await post("/auth/login", { username, password });
+test("配發的帳號登入得進去，回應帶的是代號而不是真名", async () => {
+  const username = freshName("ee-b");
+  await createUser({ username, password: "issued-password", displayName: username });
+
+  const login = await post("/auth/login", { username, password: "issued-password" });
   assert.equal(login.status, 200, login.text);
   assert.equal(login.body["username"], username);
+  assert.equal(login.body["displayName"], username);
 });
 
 test("帳號比對不分大小寫，所以大小寫不同不是兩個帳號", async () => {
   const username = freshName("Case");
-  assert.equal(
-    (await post("/auth/register", { username, password: "x" })).status,
-    201,
-  );
+  await createUser({ username, password: "issued-password" });
 
-  const again = await post("/auth/register", {
+  const login = await post("/auth/login", {
     username: username.toUpperCase(),
-    password: "x",
+    password: "issued-password",
   });
-  assert.equal(again.status, 409, "大小寫不同仍應視為同一個帳號");
+  assert.equal(login.status, 200, login.text);
 });
 
-// --- 放寬之後仍然要擋的輸入 ---------------------------------------------
-
-test("帳號只有空白時被擋下", async () => {
-  // zod 的 minLength 看的是原字串，所以 "   " 會通過形狀檢查。
-  // 它會被 trim 後寫入，空字串讓 username_fold 的唯一性失去意義。
-  const result = await post("/auth/register", {
-    username: "   ",
-    password: "x",
-  });
-  assert.equal(result.status, 400);
-  assert.match(String(result.body["error"]), /空白/);
-});
-
-test("缺帳號或缺密碼仍然是 400", async () => {
-  assert.equal((await post("/auth/register", { password: "x" })).status, 400);
-  assert.equal(
-    (await post("/auth/register", { username: freshName() })).status,
-    400,
-  );
-  assert.equal(
-    (await post("/auth/register", { username: "", password: "x" })).status,
-    400,
-  );
-});
-
-test("長度上限仍然有效 —— 它不是測試的阻礙，不該一起拿掉", async () => {
-  // 密碼上限：scrypt 是刻意慢的 KDF，無上限的輸入等於一個很便宜的
-  // 消耗伺服器 CPU 的方法。
-  const longPassword = await post("/auth/register", {
-    username: freshName("long-pw"),
-    password: "x".repeat(201),
-  });
-  assert.equal(longPassword.status, 400);
-
-  // 帳號上限：它會進一個有 UNIQUE 索引的欄位。
-  const longUsername = await post("/auth/register", {
-    username: "a".repeat(65),
-    password: "x",
-  });
-  assert.equal(longUsername.status, 400);
-});
-
-// --- 安全行為（與放寬無關，原本就該有） ---------------------------------
+// --- 安全行為 -----------------------------------------------------------
 
 test("密碼錯與帳號不存在的回應完全一致", async () => {
   // 不一致的話，回應可以被用來列舉哪些帳號存在。
   const username = freshName("enumerate");
-  assert.equal(
-    (await post("/auth/register", { username, password: "right" })).status,
-    201,
-  );
+  await createUser({ username, password: "right-password" });
 
-  const wrongPassword = await post("/auth/login", {
-    username,
-    password: "wrong",
-  });
+  const wrongPassword = await post("/auth/login", { username, password: "wrong" });
   const noSuchUser = await post("/auth/login", {
-    username: freshName("never-registered"),
+    username: freshName("never-issued"),
     password: "wrong",
   });
 
@@ -157,7 +120,7 @@ test("錯誤回應不含檔案路徑、堆疊或內部模組名稱", async () =>
   for (const result of [
     await post("/auth/register", { username: "   ", password: "x" }),
     await post("/auth/login", { username: "", password: "" }),
-    await post("/auth/register", { username: "a".repeat(65), password: "x" }),
+    await post("/auth/login", { username: freshName(), password: "nope" }),
   ]) {
     assert.ok(
       !/node:internal|[A-Z]:\\|\/Users\/|at\s+\w+\s+\(/.test(result.text),
@@ -169,4 +132,10 @@ test("錯誤回應不含檔案路徑、堆疊或內部模組名稱", async () =>
 test("未登入時 /auth/me 回 401，不回使用者資料", async () => {
   const response = await fetch(`${baseUrl}/auth/me`);
   assert.equal(response.status, 401);
+});
+
+test("未知端點回 JSON 404，不是一份 HTML", async () => {
+  const response = await fetch(`${baseUrl}/no-such-endpoint`);
+  assert.equal(response.status, 404);
+  assert.match(response.headers.get("content-type") ?? "", /application\/json/);
 });

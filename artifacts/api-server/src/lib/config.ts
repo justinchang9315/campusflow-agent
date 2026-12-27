@@ -149,6 +149,18 @@ export const config = {
   seedDemoUsers: str("SEED_DEMO_USERS", "false") === "true",
 
   /**
+   * 是否開放自助註冊。預設關閉。
+   *
+   * 封測是邀請制：帳號由 `pnpm run pilot-users` 預先配發，密碼是隨機產生的。
+   * 這樣同學不會把自己的常用密碼交給一個學生自製的原型系統 —— 這是
+   * lib/auth.ts 開頭那段註解點出的風險，關掉註冊是唯一能真正解決它的做法。
+   *
+   * 預設關閉而不是預設開啟：網址交出去之後就收不回來，而「忘了關」和
+   * 「忘了開」的代價完全不對等。要開的人必須自己寫下 ALLOW_SELF_REGISTER=true。
+   */
+  allowSelfRegister: str("ALLOW_SELF_REGISTER", "false") === "true",
+
+  /**
    * SQLite 檔位置。空字串代表預設的 `.data/campus-agent.sqlite`。
    *
    * 存在的理由有兩個：測試要能用 `:memory:` 而不是寫進開發資料庫；

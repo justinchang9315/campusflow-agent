@@ -7,17 +7,18 @@
  */
 
 /**
- * Format rules are deliberately relaxed for the current testing phase: no character set restriction on the username, and no minimum password length. Restore them before opening registration to a wider group; see the closed-pilot checklist, section 1.
- * The two maxima stay. They are not what gets in the way of testing: an unbounded password makes scrypt a cheap way to burn server CPU, and an unbounded username lands in a UNIQUE indexed column. Neither has anything to do with convenience.
+ * Format rules were relaxed on 2026-12-10 for testing and restored on 2026-12-28, when self-service registration was put behind ALLOW_SELF_REGISTER (off by default). The pilot provisions accounts in advance, so these rules bind only if that flag is ever turned on -- which is the point: the flag has to be safe to flip.
+ * The minima exist so that nobody registers a one-character password on a student-built prototype. The maxima are a different concern: an unbounded password makes scrypt a cheap way to burn server CPU, and an unbounded username lands in a UNIQUE indexed column.
  */
 export interface RegisterInput {
   /**
-     * @minLength 1
+     * @minLength 3
      * @maxLength 64
+     * @pattern ^[A-Za-z0-9_.-]+$
      */
   username: string;
   /**
-     * @minLength 1
+     * @minLength 8
      * @maxLength 200
      */
   password: string;

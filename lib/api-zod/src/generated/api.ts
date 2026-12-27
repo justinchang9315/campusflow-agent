@@ -9,12 +9,17 @@ import * as zod from 'zod';
 
 
 export const HealthCheckResponse = zod.object({
-  "status": zod.string()
+  "status": zod.string(),
+  "selfRegister": zod.boolean().describe('Whether POST /auth/register accepts new accounts. False during the closed pilot, where accounts are provisioned in advance. The login page reads this so it does not show a registration form that is guaranteed to fail.')
 })
 
 
+export const registerBodyUsernameMin = 3;
 export const registerBodyUsernameMax = 64;
 
+
+export const registerBodyUsernameRegExp = new RegExp('^[A-Za-z0-9_.-]+$');
+export const registerBodyPasswordMin = 8;
 export const registerBodyPasswordMax = 200;
 
 export const registerBodyDisplayNameMax = 64;
@@ -22,10 +27,10 @@ export const registerBodyDisplayNameMax = 64;
 
 
 export const RegisterBody = zod.object({
-  "username": zod.string().min(1).max(registerBodyUsernameMax),
-  "password": zod.string().min(1).max(registerBodyPasswordMax),
+  "username": zod.string().min(registerBodyUsernameMin).max(registerBodyUsernameMax).regex(registerBodyUsernameRegExp),
+  "password": zod.string().min(registerBodyPasswordMin).max(registerBodyPasswordMax),
   "displayName": zod.string().max(registerBodyDisplayNameMax).nullish()
-}).describe('Format rules are deliberately relaxed for the current testing phase: no character set restriction on the username, and no minimum password length. Restore them before opening registration to a wider group; see the closed-pilot checklist, section 1.\nThe two maxima stay. They are not what gets in the way of testing: an unbounded password makes scrypt a cheap way to burn server CPU, and an unbounded username lands in a UNIQUE indexed column. Neither has anything to do with convenience.')
+}).describe('Format rules were relaxed on 2026-12-10 for testing and restored on 2026-12-28, when self-service registration was put behind ALLOW_SELF_REGISTER (off by default). The pilot provisions accounts in advance, so these rules bind only if that flag is ever turned on -- which is the point: the flag has to be safe to flip.\nThe minima exist so that nobody registers a one-character password on a student-built prototype. The maxima are a different concern: an unbounded password makes scrypt a cheap way to burn server CPU, and an unbounded username lands in a UNIQUE indexed column.')
 
 export const RegisterResponse = zod.object({
   "id": zod.string(),

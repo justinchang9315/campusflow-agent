@@ -80,8 +80,34 @@ Copy-Item .env.example .env
 | `RAG_MIN_SCORE` | 語意候選門檻，另以關鍵字檢索與重排確認依據。可用 `RAG_MIN_SCORE_OPENAI`、`RAG_MIN_SCORE_GEMINI`、`RAG_MIN_SCORE_OLLAMA` 分別設定；見 `封測待辦清單.md` §5 |
 | `RERANK_CANDIDATES` | 混合檢索後交給模型審核的候選數量，預設 40 |
 | `SEED_DEMO_USERS` | 共用或正式環境必須維持 `false` |
-| — | **註冊的帳號／密碼格式限制目前為了測試而放寬**，開放給同學前要還原，見 `封測待辦清單.md` §1 |
+| `ALLOW_SELF_REGISTER` | 預設 `false`，也就是邀請制：`POST /api/auth/register` 回 403，帳號用下面的 CLI 配發。改成 `true` 之前先想清楚，網址交出去就收不回來 |
 | `CAMPUSFLOW_DB_PATH` | 留空用 `.data/campus-agent.sqlite`。上線必須指向持久化磁碟 |
+
+## 配發封測帳號
+
+封測是邀請制。不讓同學自助註冊的理由是他們很可能輸入自己的常用密碼，
+而這是一個學生自製的原型系統。改由 CLI 產生隨機密碼就沒有這個問題。
+
+在 `.data/pilot-roster.txt` 寫下代號，一行一個（空行與 `#` 開頭的行會略過）：
+
+```
+ee-b01
+ee-b02
+```
+
+```powershell
+cd artifacts\api-server
+node ..\..\.tools\node-v24.21.0-win-x64\node.exe `
+  ..\..\node_modules\.pnpm\tsx@4.23.13\node_modules\tsx\dist\cli.mjs `
+  src\scripts\pilot-users.ts
+```
+
+密碼會**附加**到 `.data/pilot-accounts.csv`（不覆寫 —— 資料庫存的是 scrypt
+雜湊，密碼只存在這個檔案裡）。這支可以重複執行，已存在的代號會跳過。
+名冊格式有錯時整批不做，不會配發到一半。
+
+`displayName` 也用代號，不要放真名；帳號與同學的對應只留本機。
+配發時一人一組個別私訊，不要貼在群組。
 
 ## SQLite 資料表
 
@@ -134,6 +160,19 @@ node --enable-source-maps .\dist\ingest-courses.mjs 115-2
 ## 起服務
 
 開兩個終端，**各自都要先設 PATH**。
+
+> **封測部署不是這樣起的。** 下面兩個終端是開發用的；封測是單一 Node 行程
+> 同時供前端與 API（同源，不必設 CORS），TLS 交給 Cloudflare Tunnel 或 Caddy：
+>
+> ```powershell
+> node .tools\pnpm\bin\pnpm.cjs --filter @workspace/campus-agent run build
+> cd artifacts\api-server; node .\build.mjs
+> $env:NODE_ENV = "production"; node --enable-source-maps .\dist\index.mjs
+> ```
+>
+> API 行程偵測到 `artifacts/campus-agent/dist/public` 存在就會一併供應它，
+> 並處理 SPA 深連結；`/api` 底下的漏網路徑仍然回 JSON 404。
+> `NODE_ENV=production` 會讓 session cookie 帶上 `Secure`。
 
 ### 終端 A — 後端（port 5000）
 

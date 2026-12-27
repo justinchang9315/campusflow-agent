@@ -8,4 +8,6 @@
 
 export interface HealthStatus {
   status: string;
+  /** Whether POST /auth/register accepts new accounts. False during the closed pilot, where accounts are provisioned in advance. The login page reads this so it does not show a registration form that is guaranteed to fail. */
+  selfRegister: boolean;
 }

@@ -17,6 +17,7 @@ import {
   setUserLanguage,
 } from "../lib/auth";
 import { requireAuth } from "../middlewares/require-auth";
+import { config } from "../lib/config";
 import { clearStudentRecords } from "../lib/student-records/session-store";
 
 const router: IRouter = Router();
@@ -40,25 +41,31 @@ function setSessionCookie(res: Response, userId: string): void {
 }
 
 /**
- * ⚠️ 帳號與密碼的格式限制目前刻意放寬（2026-12-10，為了方便測試）。
+ * 封測是邀請制，這支端點預設直接回 403（`ALLOW_SELF_REGISTER`，見 config.ts）。
  *
- * 已移除：帳號的字元集限制（原本只允許英數與 `_ . -`）、帳號 3 字下限、
- * 密碼 8 字下限。現在只剩「不能空白」與長度上限。
+ * 2026-12-10 為了測試放寬的格式限制已於 2026-12-28 還原：帳號 3 字下限與
+ * 英數 `_ . -` 字元集、密碼 8 字下限，定義在 openapi 的 `RegisterInput`。
+ * 配發的密碼是隨機產生的，所以這些規則在封測期間其實沒有作用 —— 它們的
+ * 意義是讓 `ALLOW_SELF_REGISTER=true` 這個開關可以安全地被打開。
  *
- * **開放給同學之前要還原。** 對應 `封測待辦清單.md` 第 1 節 ——
- * 那一節的結論是封測改成預先配發帳號並關閉自助註冊，所以屆時這支端點
- * 會直接回 403；若最後決定保留自助註冊，就必須把下限與字元集加回來。
- *
- * 保留的兩個上限不是測試的阻礙，不要一起拿掉：
+ * 兩個上限的理由和下限不同，不要混在一起看：
  *   密碼上限  scrypt 是刻意慢的 KDF，無上限的輸入等於一個很便宜的
  *             消耗伺服器 CPU 的方法。
  *   帳號上限  它會進一個有 UNIQUE 索引的欄位。
  */
 router.post("/auth/register", async (req, res) => {
+  // 擋在解析之前：關閉時連格式規則都不該透露。
+  if (!config.allowSelfRegister) {
+    res.status(403).json({
+      error: "本系統目前為邀請制，請使用發給你的帳號登入。",
+    });
+    return;
+  }
+
   const parsed = RegisterBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
-      error: "請輸入帳號與密碼（帳號 64 字內，密碼 200 字內）",
+      error: "帳號需 3～64 字，限英數與 _ . -；密碼需 8～200 字。",
     });
     return;
   }
