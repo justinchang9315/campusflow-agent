@@ -275,6 +275,7 @@ export async function generateGroundedAnswer(input: {
       ...input.evidence.map((item) => [item.id, `${item.effectiveYear}\n${item.text}`] as const),
       ...input.studentContext.personalCitations.map((item) => [item.id, item.text] as const),
     ]),
+    `${input.question}\n${input.studentContext.text}`,
   );
   if (!numberCheck.ok)
     throw new GroundedDraftValidationError(numberCheck.reason ?? "事實草稿數字驗證失敗");

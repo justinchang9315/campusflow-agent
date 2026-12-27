@@ -167,6 +167,8 @@ function groundedDraftText(draft: GroundedDraft): string {
 export function validateDraftNumbers(
   draft: GroundedDraft,
   sourcesById: ReadonlyMap<string, string>,
+  /** 問句與個人摘要。提醒句常回述學生自己講的年度，那些數字也算有來源。 */
+  reminderSourceText = "",
 ): { ok: boolean; reason: string | null } {
   const claims = [draft.directAnswer, ...draft.keyPoints];
   const tokensById = new Map<string, string[]>();
@@ -186,6 +188,26 @@ export function validateDraftNumbers(
         : `第 ${index} 項重點包含其引用段落未支持的數字` };
     }
   }
+
+  // caveats 與 followUpQuestion 依設計不帶引用，沒有可逐句核對的段落，只能
+  // 退回較鬆的一層：數字至少要在全體證據、問句或個人摘要裡出現過。少了這層，
+  // 提醒句裡捏造的數字不只自己沒被擋，還會進入 validateComposedAnswer 認可的
+  // 數字集合，讓語氣編排把它搬進正文。
+  const reminderNumbers = factNumbers(
+    [...draft.caveats, draft.followUpQuestion ?? ""].join("\n"),
+  );
+  if (reminderNumbers.length > 0) {
+    const allowed = new Set(factNumbers(reminderSourceText));
+    for (const [id, source] of sourcesById) {
+      const tokens = tokensById.get(id) ?? factNumbers(source);
+      tokensById.set(id, tokens);
+      for (const token of tokens) allowed.add(token);
+    }
+    if (reminderNumbers.some((token) => !allowed.has(token))) {
+      return { ok: false, reason: "提醒或追問包含來源沒有的數字" };
+    }
+  }
+
   return { ok: true, reason: null };
 }
 

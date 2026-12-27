@@ -224,27 +224,54 @@ test("流程清單的序號不是事實數字，不應觸發防幻覺檢查", ()
   );
 });
 
-test("數字要來自該段引用的聯集，私人資料逐段核對，提醒和追問可獨立存在", () => {
+test("數字要來自該段引用的聯集，私人資料逐段核對，提醒和追問比對整體來源", () => {
   const sources = new Map([
     ["DEPT-GRAD#1", "畢業須修滿 128 學分。"],
     ["MY-RECORD#1", "目前已取得 69 學分。"],
     ["MY-RECORD#2", "系必修已完成 30 學分。"],
   ]);
+  const asked = "我是 115 學年度入學，還差幾學分才能畢業？";
   const draft = {
     directAnswer: { text: "畢業須 128 學分，你已取得 69 學分。", citationIds: ["DEPT-GRAD#1", "MY-RECORD#1"] },
     keyPoints: [{ text: "系必修已完成 30 學分。", citationIds: ["MY-RECORD#2"] }],
     caveats: ["若不確定適用 115 學年度的規定，請再確認。"],
     followUpQuestion: "你是 115 學年度入學嗎？",
   };
-  assert.equal(validateDraftNumbers(draft, sources).ok, true);
+  assert.equal(validateDraftNumbers(draft, sources, asked).ok, true);
   assert.match(validateDraftNumbers({
     ...draft,
     keyPoints: [{ text: draft.keyPoints[0]!.text, citationIds: ["MY-RECORD#1"] }],
-  }, sources).reason!, /第 1 項重點/);
+  }, sources, asked).reason!, /第 1 項重點/);
   assert.equal(validateDraftNumbers({
     ...draft,
     directAnswer: { ...draft.directAnswer, citationIds: ["DEPT-GRAD#1"] },
-  }, sources).ok, false);
+  }, sources, asked).ok, false);
+});
+
+test("提醒和追問不必引用，數字仍要在證據、問句或個人摘要裡出現過", () => {
+  const sources = new Map([["DEPT-GRAD#1", "畢業須修滿 128 學分。"]]);
+  const asked = "我是 115 學年度入學，還差幾學分才能畢業？";
+  const draft = {
+    directAnswer: { text: "畢業須 128 學分。", citationIds: ["DEPT-GRAD#1"] },
+    keyPoints: [],
+    caveats: ["若不確定適用 115 學年度的規定，請再確認。"],
+    followUpQuestion: null as string | null,
+  };
+  assert.equal(validateDraftNumbers(draft, sources, asked).ok, true);
+  // 學生沒提、證據也沒寫的年度與學分，不能靠提醒句混進來。
+  assert.match(
+    validateDraftNumbers({ ...draft, caveats: ["116 學年度起共同必修調整為 28 學分。"] }, sources, asked).reason!,
+    /提醒或追問/,
+  );
+  assert.equal(
+    validateDraftNumbers({ ...draft, followUpQuestion: "你是 114 學年度入學嗎？" }, sources, asked).ok,
+    false,
+  );
+  // 沒有數字的提醒句不受影響。
+  assert.equal(
+    validateDraftNumbers({ ...draft, caveats: ["專業必修仍以系上公告為準。"] }, sources, asked).ok,
+    true,
+  );
 });
 
 test("日期格式與十二小時制等價，日期、時分與數值不能靠拼接或 Markdown 清單序號混過", () => {
