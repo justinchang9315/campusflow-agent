@@ -266,7 +266,7 @@ test("中英文停修草稿只採用支持該句日期的引用，草稿被拒�
   mock.mock.mockImplementationOnce(async () => { throw new Error("network unavailable"); });
   const failed = await createRunLive({ request: "停修申請的操作方式？", scenarioId: "follow-up-query",
     userId: "citation-test-student", conversationId: "citation-test-conversation" });
-  assert.equal(failed.state, "AWAITING_APPROVAL");
+  assert.equal(failed.state, "QUERY_FAILED");
   assert.ok(failed.trace.some((entry) => entry.title.includes("TOOL_ERROR")));
 });
 

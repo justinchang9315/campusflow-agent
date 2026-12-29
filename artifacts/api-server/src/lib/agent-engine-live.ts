@@ -37,6 +37,9 @@ import {
   type AgentVisual,
 } from "./agent-engine";
 import { config } from "./config";
+import { observeSuccessfulModelCalls } from "./llm/provider";
+import { recordServerError } from "./alerting";
+import { inferExplicitAction } from "./action-intent-policy";
 import {
   classifyIntent,
   inferCoursePlanningRequest,
@@ -109,7 +112,7 @@ function capabilityAnswer(lead: string): string {
   ].join("\n");
 }
 
-export async function createRunLive(input: {
+type LiveRunInput = {
   scenarioId: string;
   request: string;
   conversationId: string;
@@ -136,7 +139,21 @@ export async function createRunLive(input: {
    * 同一則回答不會一半來自某家模型、另一半來自另一家。
    */
   modelProvider?: ProviderName | null;
-}): Promise<AgentRun> {
+  checkModelAccess?: (selection: ModelSelection, purpose: "chat" | "retrieval") => void;
+};
+
+export function createRunLive(input: LiveRunInput): Promise<AgentRun> {
+  const usage: Pick<AgentRun, "modelProvider" | "paidModelUsed"> = { modelProvider: null, paidModelUsed: false };
+  return observeSuccessfulModelCalls((provider, kind) => {
+    if (kind === "chat") usage.modelProvider = provider;
+    if (provider !== "ollama") usage.paidModelUsed = true;
+  }, () => executeLiveRun(input, usage));
+}
+
+async function executeLiveRun(
+  input: LiveRunInput,
+  usage: Pick<AgentRun, "modelProvider" | "paidModelUsed">,
+): Promise<AgentRun> {
   const risk = riskForScenario(input.scenarioId);
   const injected = input.injection ?? null;
   const history = input.history ?? [];
@@ -159,12 +176,24 @@ export async function createRunLive(input: {
     outcome: "",
     risk,
     createdAt: new Date().toISOString(),
-    // 記實際用到的那一家，不是使用者要求的那一家 —— 沒有選的時候
-    // 落在伺服器預設上，而那也是真的花了錢的那一家
-    modelProvider: selection.chat,
     answer: null,
     visual: null,
     trace,
+  };
+  const finish = () => saveRun(Object.assign(run, usage), input.userId);
+  const language = input.language ?? DEFAULT_LANGUAGE;
+  const failQuery = (stage: "catalog" | "grounded" | "direct", error: unknown) => {
+    logger.error({ stage, errorType: error instanceof Error ? error.name : "unknown",
+      provider: stage === "catalog" ? undefined : selection.chat }, "Agent query failed");
+    recordServerError(stage === "catalog" ? 500 : 502);
+    trace.push(event("tool", "query · TOOL_ERROR", t("queryFailedOutcome", language), "blocked"));
+    run.state = "QUERY_FAILED";
+    run.outcome = t("queryFailedOutcome", language);
+    run.answer = t(stage === "catalog" ? "catalogFailedAnswer" : "queryFailedAnswer", language);
+    if (stage !== "catalog") run.visual = { kind: "slide", title: run.outcome, followUps: [{
+      label: t("queryBrowseCourses", language), request: "有哪些開課課程？",
+    }] };
+    return finish();
   };
 
   // --- 關卡 1：不可信內容檢查，在分類器與任何工具之前 -------------------
@@ -204,7 +233,7 @@ export async function createRunLive(input: {
         "結果：unlock_compartment 未被呼叫",
       ],
     };
-    return saveRun(run, input.userId);
+    return finish();
   }
 
   // --- 關卡 2：明確問候走快捷，不花分類呼叫 -----------------------------
@@ -218,27 +247,26 @@ export async function createRunLive(input: {
     );
     run.outcome = "已說明能力範圍；未執行查詢。";
     run.answer = capabilityAnswer("你好，我是校園行政服務查詢助理。");
-    return saveRun(run, input.userId);
+    return finish();
   }
 
   // --- 關卡 3：意圖分類 -------------------------------------------------
-  const language = input.language ?? DEFAULT_LANGUAGE;
   const readOnlyFollowUp = input.scenarioId === "follow-up-query";
   const planningRequested = !readOnlyFollowUp && inferCoursePlanningRequest(input.request);
+  const explicitAction = !readOnlyFollowUp && !planningRequested ? inferExplicitAction(input.request) : null;
   if (risk === "L0" && !planningRequested) {
     try {
       const reply = await lookupCourseOfferings(
         input.request, history, input.planningPreferences, undefined, language);
       if (reply) {
-        run.modelProvider = null;
         run.answer = reply.answer;
         run.visual = reply.visual;
         run.outcome = "已查詢開課清單。";
         trace.push(event("tool", "course_catalog · 開課查詢", "按學期查詢已收錄的課程及班別。"));
-        return saveRun(run, input.userId);
+        return finish();
       }
     } catch (error) {
-      logger.error({ err: error }, "Course catalog lookup failed");
+      return failQuery("catalog", error);
     }
   }
   let intent: IntentResult = {
@@ -274,7 +302,8 @@ export async function createRunLive(input: {
     );
   }
 
-  if (!readOnlyFollowUp && !planningRequested && config.intentClassifier) {
+  if (!readOnlyFollowUp && !planningRequested && config.intentClassifier && (risk !== "L2" || explicitAction)) {
+    if (!explicitAction) input.checkModelAccess?.(selection, "chat");
     intent = await classifyIntent(input.request, history, selection);
     trace.push(
       event(
@@ -293,6 +322,7 @@ export async function createRunLive(input: {
     return createRun({
       ...input,
       scenarioId: intent.action,
+      modelUsage: usage,
       intentNote: `意圖分類判定為動作請求（${intent.reason}）。路線由分類器決定，工具呼叫與風險閘仍由 FSM 控制。`,
     });
   }
@@ -328,7 +358,7 @@ export async function createRunLive(input: {
         "對應問卷：16.4% 最擔心「AI 未經我確認就替我操作」",
       ],
     };
-    return saveRun(run, input.userId);
+    return finish();
   }
 
   // --- 關卡 4b2：排課請求 → 確定性規劃器，不呼叫模型 --------------------
@@ -373,17 +403,18 @@ export async function createRunLive(input: {
       run.outcome = reply.outcome;
       run.answer = reply.answer;
       run.visual = reply.visual;
-      return saveRun(run, input.userId);
+      return finish();
     }
   }
 
   // --- 關卡 4c：一般知識 → 模型直接回答，全程標示無依據 -----------------
   if (intent.lane === "GENERAL") {
-    return ungroundedRun(run, input, trace, {
+    input.checkModelAccess?.(selection, "chat");
+    return buildUngroundedReply(run, input, trace, {
       mode: "offtopic",
       reason: "意圖分類判定為一般知識，未涉及校內規定。",
       selection,
-    });
+    }).then(finish, (error: unknown) => failQuery("direct", error));
   }
 
   // --- 關卡 4d：分類器判定的閒聊或能力詢問 ------------------------------
@@ -393,7 +424,7 @@ export async function createRunLive(input: {
     );
     run.outcome = "已說明能力範圍；未執行查詢。";
     run.answer = capabilityAnswer("我是校園行政服務查詢助理。");
-    return saveRun(run, input.userId);
+    return finish();
   }
 
   // --- 關卡 5：CAMPUS_RULE → RAG 檢索 -----------------------------------
@@ -409,6 +440,7 @@ export async function createRunLive(input: {
     event("tool", `模型 · ${selection.chat}`, describeSelection(selection)),
   );
 
+  input.checkModelAccess?.(selection, "retrieval");
   try {
     const result = await retrieveAndAnswer(
       input.request,
@@ -436,11 +468,12 @@ export async function createRunLive(input: {
             "warning",
           ),
         );
-        return ungroundedRun(run, input, trace, {
+        await buildUngroundedReply(run, input, trace, {
           mode: "offtopic",
           reason: "相似度低於服務範圍門檻，判定非校務查詢。",
           selection,
         });
+        return finish();
       }
 
       // 是校務問題，但知識庫沒有可引用的條文。
@@ -466,11 +499,12 @@ export async function createRunLive(input: {
           "warning",
         ),
       );
-      return ungroundedRun(run, input, trace, {
+      await buildUngroundedReply(run, input, trace, {
         mode: "campus-miss",
         reason: `${result.reason}（原始相似度 ${score.toFixed(3)}）`,
         selection,
       });
+      return finish();
     }
 
     const sources = result.citations
@@ -543,34 +577,9 @@ export async function createRunLive(input: {
         })),
       ],
     } satisfies AgentVisual;
-    return saveRun(run, input.userId);
+    return finish();
   } catch (error) {
-    // 失敗也要留下 trace — 「看不見的失敗」比失敗本身更危險。
-    // 但原始訊息（模型輸出、驗證器內部理由、堆疊）只進伺服器日誌：
-    // 試用者看到的是可行的下一步，不是系統內部狀態。
-    logger.error(
-      { err: error, userId: input.userId },
-      "Grounded answer pipeline failed",
-    );
-    trace.push(
-      event(
-        "tool",
-        "lookup_qa · TOOL_ERROR",
-        "知識庫查詢未完成；詳細原因已記錄在伺服器日誌。",
-        "blocked",
-      ),
-      event(
-        "planner",
-        "已重規劃",
-        "工具不可用，轉人工窗口，不以模型記憶代答。",
-      ),
-    );
-    run.state = "AWAITING_APPROVAL";
-    run.outcome = "知識庫工具異常；已轉人工窗口。";
-    run.answer =
-      "知識庫查詢沒有完成，我不會以記憶代答。\n\n" +
-      "請稍後再試一次；如果持續失敗，這類問題建議直接向系辦或教務處窗口確認，不要等我。";
-    return saveRun(run, input.userId);
+    return failQuery("grounded", error);
   }
 }
 
@@ -581,18 +590,17 @@ export async function createRunLive(input: {
  * 徽章），以及工作區的 trace。state 分成兩個值而不是共用一個，是因為
  * 「推薦午餐」與「校務問題查不到條文」對學生的意義完全不同，徽章要分得出來。
  */
-async function ungroundedRun(
+async function buildUngroundedReply(
   run: AgentRun,
   input: {
     request: string;
-    userId: string;
     history?: ConversationTurn[];
     studentContext?: StudentContextBlock;
     language?: Language;
   },
   trace: AgentRun["trace"],
   options: { mode: UngroundedMode; reason: string; selection: ModelSelection },
-): Promise<AgentRun> {
+): Promise<void> {
   const campusMiss = options.mode === "campus-miss";
   // 非校務問題不帶私人紀錄進去：沒有理由讓「附近有什麼好吃的」看到成績單。
   const studentContext = campusMiss ? input.studentContext : undefined;
@@ -687,5 +695,4 @@ async function ungroundedRun(
       effectiveYear: null,
     })),
   };
-  return saveRun(run, input.userId);
 }

@@ -252,7 +252,7 @@ with sync_playwright() as p:
 
     # --- 8. 三顆徽章 -----------------------------------------------------
     #
-    # 用 seed.mjs 預先寫好的三則 run，不靠模型 —— 理由見那支開頭的註解。
+    # 用 seed.mjs 預先寫好的 run，不靠模型。
     assert BADGE_PASSWORD, "缺少 BROWSER_TEST_BADGE_PASSWORD，請用 run.mjs 執行"
     log_out(page)
     log_in(page, BADGE_USER, BADGE_PASSWORD)
@@ -274,6 +274,15 @@ with sync_playwright() as p:
 
     page.screenshot(path=str(OUT / "badges.png"), full_page=True)
     check("ANSWERED、UNGROUNDED、UNVERIFIED 三顆徽章")
+
+    expect(page.get_by_text("查詢暫時失敗", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="重試查詢", exact=True)).to_have_count(1)
+    expect(page.get_by_role("button", name="核可", exact=True)).to_have_count(1)
+    expect(page.get_by_role("button", name="拒絕", exact=True)).to_have_count(1)
+    with page.expect_request(lambda request: request.method == "POST" and request.url.endswith("/api/agent/runs")) as retry_request:
+        page.get_by_role("button", name="重試查詢", exact=True).click()
+    assert retry_request.value.post_data_json["request"] == "徽章測試：查詢故障"
+    check("查詢故障提供重試，只有待確認的動作提供核可／拒絕")
 
     # --- 9. 沒有未捕捉的前端錯誤 ------------------------------------------
     assert not errors, errors

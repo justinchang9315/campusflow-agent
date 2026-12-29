@@ -218,7 +218,7 @@ export const config = {
 } as const;
 
 /**
- * 啟動時呼叫：缺金鑰要早點失敗，而不是等到第一個請求才炸。
+ * 驗證模型設定。啟動時用來提示缺少的設定，需要模型的請求再檢查一次。
  *
  * 只有真的會走 live 路徑時才要求 Key。AGENT_MODE=mock 且
  * FREE_TEXT_MODE=disabled 時是完整的離線模式。

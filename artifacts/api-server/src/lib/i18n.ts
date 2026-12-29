@@ -98,13 +98,45 @@ export const STRINGS = {
     "zh-TW": "以下是部分課程。",
     en: "Here are some of them.",
   }),
+  offeringRecommendationBasis: text({
+    "zh-TW": "先列出可查的選項供你比較。開課清單沒有各班的難度評比，你可以再告訴我想看的主題或可上的時段。",
+    en: "Here are options from the course listings. The listings do not rate difficulty. Tell me what topics or meeting times you prefer to narrow them down.",
+  }),
   offeringSchedulePreview: fn<[visible: number]>({
     "zh-TW": (visible) => `先列出 ${visible} 個班別，可依星期縮小範圍。`,
     en: (visible) => `Showing ${visible} sections first — narrow it down by weekday if you like.`,
   }),
-  offeringPeriodHint: text({
-    "zh-TW": "資料以節次表示。你可以補充想查的節次，例如「第 6 到第 8 節」。",
-    en: 'The data uses class periods. Tell me which periods you mean, for example "periods 6 to 8".',
+  offeringCreditsFilter: fn<[credits: string]>({
+    "zh-TW": (credits) => `${credits} 學分`,
+    en: (credits) => `${credits} credit${credits === "1" ? "" : "s"}`,
+  }),
+  offeringCreditsUnknown: fn<[count: number, sections: string]>({
+    "zh-TW": (count, sections) => `另有 ${count} 個班別的學分公開清單未取得，未計入本次篩選（${sections}）。`,
+    en: (count, sections) =>
+      `${count} section(s) have no credit value in the public listing and are excluded from this filter (${sections}).`,
+  }),
+  offeringGradeUnsupported: text({
+    "zh-TW": "年級我沒有當成條件：這份公開清單沒有開課年級，選課資格也要看該入學年度的科目表，我無法從這裡判斷。",
+    en: "I did not filter by year: the public listing has no course year, and eligibility depends on the curriculum for your entry year.",
+  }),
+  offeringCodePrefix: fn<[prefix: string]>({
+    "zh-TW": (prefix) => `課號 ${prefix} 開頭`,
+    en: (prefix) => `course codes starting with ${prefix}`,
+  }),
+  offeringConfirmStatedTime: fn<[days: string]>({
+    "zh-TW": (days) =>
+      `你提到${days}有其他安排。要避開整個${days}，還是只避開哪幾節？例：「${days}第 6 到第 8 節沒空」。`,
+    en: (days) =>
+      `You mentioned other commitments on ${days}. Should I exclude all of ${days}, or only certain periods? ` +
+      `For example: "no classes on ${days} periods 6 to 8".`,
+  }),
+  offeringConfirmTime: text({
+    "zh-TW": "請確認能上或不能上的星期與節次。節次請填第 1 至第 14 節。例：「避開星期一，星期三第 6 到第 8 節沒空」。",
+    en: 'Please confirm which weekdays and periods to include or exclude. Use periods 1 through 14.',
+  }),
+  offeringUnknownSchedule: fn<[count: number, sections: string]>({
+    "zh-TW": (count, sections) => `另有 ${count} 個班別的時段待確認，未計入符合結果（${sections}）。`,
+    en: (count, sections) => `${count} section(s) have unconfirmed meeting times and are excluded from the matching results (${sections}).`,
   }),
   offeringScheduleNote: fn<[filtered: boolean]>({
     "zh-TW": (filtered) =>
@@ -148,10 +180,38 @@ export const STRINGS = {
       `There is no ${title} on file for ${semester} yet.` +
       (available.length ? ` Available semesters: ${available.join(", ")}. Shall I switch to one of those?` : ""),
   }),
+  offeringClassicsTitle: text({ "zh-TW": "經典選讀（FC003）開課資料", en: "A Guide to Classics (FC003) course list" }),
+  queryFailedOutcome: text({ "zh-TW": "查詢服務暫時無法完成。", en: "The query service is temporarily unavailable." }),
+  queryFailedAnswer: text({
+    "zh-TW": "這次查詢沒有完成。你可以稍後重試，或先查看已收錄的開課資料。",
+    en: "The query did not complete. Try again later or browse the course listings on file.",
+  }),
+  catalogFailedAnswer: text({
+    "zh-TW": "開課資料暫時讀取失敗。請稍後重試，或到 Portal 查看。",
+    en: "The course listings could not be loaded. Try again later or check Portal.",
+  }),
+  queryBrowseCourses: text({ "zh-TW": "查看已收錄的開課資料", en: "Browse course listings on file" }),
+  offeringSuggestedSemester: fn<[semester: string]>({
+    "zh-TW": (semester) => `你還沒指定學期，以下用已收錄的 ${semester} 開課資料回答。`,
+    en: (semester) => `You did not specify a semester, so this uses the ${semester} listings on file.`,
+  }),
+  offeringClassicsRecommendation: text({
+    "zh-TW": "可以從想讀的作品下手，這幾班的書目各有不同。",
+    en: "Start with what you would like to read. These sections offer different readings.",
+  }),
+  offeringReadingList: fn<[books: string]>({ "zh-TW": (books) => `書目：${books}`, en: (books) => `Reading list: ${books}` }),
+  offeringNoReadingList: text({ "zh-TW": "公開清單未列書目", en: "No reading list in the public listing" }),
+  offeringSeniorPriority: text({ "zh-TW": "第一階段大四以上優先", en: "First round: priority for year 4 and above" }),
+  offeringInternationalStudentsOnly: text({ "zh-TW": "限外國學生選課", en: "International students only" }),
+  offeringClassicsCompare: text({
+    "zh-TW": "要我列出全部班別的書目和時段，方便你一起比較嗎？也可以直接告訴我想看星期幾。",
+    en: "Would you like all sections, reading lists, and meeting times to compare? You can also ask for a particular weekday.",
+  }),
 
   // -- 開課查詢的按鈕 ------------------------------------------------------
   btnFullList: text({ "zh-TW": "查看完整清單", en: "See the full list" }),
   btnAllSchedules: text({ "zh-TW": "查看全部時段", en: "See all meeting times" }),
+  btnAllClassicsSections: text({ "zh-TW": "比較全部班別和書目", en: "Compare all sections and reading lists" }),
   btnEnglishTaught: text({ "zh-TW": "查看英語授課", en: "English-taught only" }),
   btnClearFilters: text({ "zh-TW": "取消篩選", en: "Clear filters" }),
   btnScheduleFor: fn<[subject: string]>({

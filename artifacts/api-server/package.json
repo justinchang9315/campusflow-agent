@@ -10,8 +10,8 @@
     "ingest": "pnpm run build && node --enable-source-maps ./dist/ingest.mjs",
     "eval-rag": "pnpm run build && node --enable-source-maps ./dist/evaluate.mjs",
     "ingest-courses": "pnpm run build && node --enable-source-maps ./dist/ingest-courses.mjs",
-    "test": "tsx --test \"src/**/*.test.ts\"",
-    "test:ollama": "tsx --test src/lib/llm/provider.test.ts",
+    "test": "tsx --import ./src/lib/test-env.ts --test \"src/**/*.test.ts\"",
+    "test:ollama": "tsx --import ./src/lib/test-env.ts --test src/lib/llm/provider.test.ts",
     "pilot-users": "tsx src/scripts/pilot-users.ts",
     "verify-parse": "tsx src/lib/student-records/verify-parse.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"

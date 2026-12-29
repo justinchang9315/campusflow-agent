@@ -94,6 +94,8 @@ export type AgentRun = {
   createdAt: string;
   /** 這則回答實際用了哪一家的模型。mock／離線路線與舊紀錄為 null。 */
   modelProvider?: ProviderName | null;
+  /** 供額度計算。前段模型成功、後段失敗時，仍記錄前段用量。 */
+  paidModelUsed?: boolean;
   answer?: string | null;
   visual?: AgentVisual | null;
   trace: Array<{
@@ -967,6 +969,7 @@ export function createRun(input: {
   injection?: string | null;
   /** 由自由輸入的動作意圖路由進來時，記錄是怎麼判定的 */
   intentNote?: string | null;
+  modelUsage?: Pick<AgentRun, "modelProvider" | "paidModelUsed">;
 }): AgentRun {
   const risk = riskForScenario(input.scenarioId);
   const injected = input.injection ?? null;
@@ -984,6 +987,7 @@ export function createRun(input: {
     scenarioId: input.scenarioId,
     request: input.request,
     state: result.state,
+    ...input.modelUsage,
     outcome: result.outcome,
     risk,
     createdAt: new Date().toISOString(),
@@ -1035,6 +1039,8 @@ export function saveRun(run: AgentRun, userId: string): AgentRun {
  * 用滾動時間窗而不是「今天」：沒有時區邊界要處理，也不會在午夜突然清零，
  * 讓人在 23:59 與 00:01 之間把兩天的額度一次用掉。
  */
+const LEGACY_LOOKUP_ERROR = "lookup_qa · TOOL_ERROR";
+
 export function countRecentPaidRuns(userId: string, hours = 24): number {
   const since = new Date(Date.now() - hours * 3_600_000).toISOString();
   const row = database
@@ -1042,10 +1048,13 @@ export function countRecentPaidRuns(userId: string, hours = 24): number {
       `SELECT COUNT(*) AS n FROM agent_runs
        WHERE user_id = ?
          AND created_at >= ?
-         AND model_provider IS NOT NULL
-         AND model_provider <> 'ollama'`,
+         AND CASE WHEN json_valid(payload) THEN coalesce(json_extract(payload, '$.paidModelUsed'),
+           model_provider IS NOT NULL AND model_provider <> 'ollama' AND NOT EXISTS (
+             SELECT 1 FROM json_each(payload, '$.trace')
+             WHERE CASE WHEN type = 'object' THEN json_extract(value, '$.title') END = ?
+           )) ELSE model_provider IS NOT NULL AND model_provider <> 'ollama' END`,
     )
-    .get(userId, since) as { n: number } | undefined;
+    .get(userId, since, LEGACY_LOOKUP_ERROR) as { n: number } | undefined;
   return row?.n ?? 0;
 }
 
@@ -1091,6 +1100,9 @@ export function updateRunPayload(run: AgentRun): AgentRun {
  * 抵達時才寫回一次 DB，所以簽收的 trace 事件只會被加入一次。
  */
 export function hydrateRun(run: AgentRun): AgentRun {
+  if (run.state === "AWAITING_APPROVAL" && run.trace?.some((event) => event.title === LEGACY_LOOKUP_ERROR)) {
+    return { ...run, state: "QUERY_FAILED", outcome: "查詢服務暫時無法完成。", modelProvider: null };
+  }
   const delivery = run.visual?.delivery;
   if (!delivery || delivery.status !== "in_transit" || !delivery.dispatchedAt)
     return run;
@@ -1131,7 +1143,8 @@ export function decideRun(
     .get(id);
   if (!stored) return null;
 
-  const run = JSON.parse(String(stored.payload)) as AgentRun;
+  const run = hydrateRun(JSON.parse(String(stored.payload)) as AgentRun);
+  if (run.state !== "AWAITING_APPROVAL") return null;
   const approved = decision === "APPROVE";
 
   // 配送情境核可後進入 IN_TRANSIT，而不是直接 COMPLETED

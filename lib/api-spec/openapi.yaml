@@ -2129,6 +2129,19 @@ components:
               items: { type: integer }
               minItems: 2
               maxItems: 2
+            timeFilter:
+              type: object
+              required: [include, exclude, requireAll]
+              properties:
+                include:
+                  type: array
+                  items: { $ref: "#/components/schemas/CourseTimeWindow" }
+                exclude:
+                  type: array
+                  items: { $ref: "#/components/schemas/CourseTimeWindow" }
+                requireAll: { type: boolean }
+            codePrefix: { type: string }
+            credits: { type: string }
         sources:
           type: array
           items:
@@ -2137,6 +2150,14 @@ components:
           oneOf:
             - $ref: "#/components/schemas/AgentDelivery"
             - type: "null"
+    CourseTimeWindow:
+      type: object
+      properties:
+        weekdays:
+          type: array
+          items: { type: integer, minimum: 1, maximum: 7 }
+        from: { type: integer, minimum: 1, maximum: 14 }
+        to: { type: integer, minimum: 1, maximum: 14 }
     AgentRun:
       type: object
       required:

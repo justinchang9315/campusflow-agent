@@ -86,8 +86,23 @@ const PLANNING_PATTERNS = [
   /(?:這份|這張|這個|我的)課表[^。！？!?]{0,12}(為什麼|為何|理由|原因)/,
 ];
 
+const COURSE_RECOMMENDATION = /推薦|比較(?:適合|一下|看看|這幾|哪)|哪(?:一|幾)?[門堂班個]|適合(?:初學|新手)|選[^，,。！？!?；;]{0,10}適合|有什麼建議/;
+const COURSE_TOPIC = /課(?:程|表)?|班(?:別|次)|通識|國文|中文|英文|英語|外語|日文|日語|軍訓|國防|體育|經典選讀|跨域|\b[A-Z]{2,6}\d{3}[A-Z]?\b/i;
+const UNAMBIGUOUS_PLAN = /(?:幫我|請|想|要)\s*(?:先)?(?:預排|排(?:進|入|出|好|一?下)?|安排|規劃|生成|產生|做出|湊出)[^，,。！？!?；;]{0,22}(?:課表|課程表|學分)|(?:幫我|請)?(?:把|將)[^，,。！？!?；;]+排進(?:我(?:的)?)?課表/;
+const DECLINED_PLAN = /(?:不用|不要|不想|不必|不需要|先別)[^，,。！？!?；;]{0,8}(?:排課|安排課表|排課表|排一?下課表)/;
+
+export function isCourseRecommendationRequest(text: string): boolean {
+  const question = text.normalize("NFKC");
+  return COURSE_RECOMMENDATION.test(question) && COURSE_TOPIC.test(question) &&
+    !UNAMBIGUOUS_PLAN.test(question.replace(DECLINED_PLAN, ""));
+}
+
 export function inferCoursePlanningRequest(text: string): boolean {
+  text = text.normalize("NFKC");
   if (PLANNING_EXCLUSIONS.some((pattern) => pattern.test(text))) return false;
+  if (isCourseRecommendationRequest(text)) return false;
+  text = text.replace(DECLINED_PLAN, "");
+  if (UNAMBIGUOUS_PLAN.test(text)) return true;
   return PLANNING_PATTERNS.some((pattern) => pattern.test(text));
 }
 
@@ -116,6 +131,8 @@ COURSE_PLANNING — 要求「排出一份課表」或「幫我選課」，也就
   判準：要求產出課表或說明目前的課表安排。
 
 COURSE_PLANNING 與 CAMPUS_RULE 的分界：
+  「幫我選哪一門通識課比較適合初學者」 → CAMPUS_RULE（要比較候選課程）
+  「請推薦幾門，再幫我排進下學期的課表」 → COURSE_PLANNING（明確要求排課）
   「下學期可以修幾學分」           → CAMPUS_RULE（問的是規定的上下限）
   「幫我排下學期 18 學分的課」      → COURSE_PLANNING（要一張課表）
   「選課什麼時候開始」             → CAMPUS_RULE
@@ -245,6 +262,10 @@ export async function classifyIntent(
 
   const reason =
     typeof record.reason === "string" ? record.reason.slice(0, 40) : "";
+
+  if (lane === "COURSE_PLANNING" && isCourseRecommendationRequest(request)) {
+    return { lane: "CAMPUS_RULE", action: null, reason: "比較或推薦課程，未要求排課", classified: true };
+  }
 
   // ACTION 必須對應到已註冊的情境，否則降級成 CAMPUS_RULE。
   // 不讓分類器憑空指定一個不存在的動作。

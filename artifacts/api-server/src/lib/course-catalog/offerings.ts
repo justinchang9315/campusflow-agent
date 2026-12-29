@@ -5,12 +5,23 @@ import { fromRepoRoot } from "../paths";
 import { requestedSemesters } from "../rag/hybrid";
 import { ENGLISH_INSTRUCTION, parseCourseOfferings, resolveOfferingSemester, type MarkdownOffering } from "./offering-markdown";
 import { formatSchedule, parseScheduleCodes, WEEKDAY_LABELS } from "./time-code";
+import { courseTimeLabels, matchCourseTime, mentionsCourseTime, resolveCourseTimeFilter, statedScheduleWeekdays } from "./time-filter";
 import { DEFAULT_LANGUAGE, type Language } from "../auth";
 import { t } from "../i18n";
+import { isCourseRecommendationRequest } from "../intent";
 
-const WEEKDAYS = "一二三四五六日";
 const MILITARY = /軍訓|軍事訓練|全民國防教育|國防課/;
 const ENGLISH_COURSE = /\b(?:English|IELTS)\b/i;
+const CLASSICS_CODE = "FC003";
+const CLASSICS_NAME = /經典選讀|\bA Guide to Classics\b/i;
+const CLASSICS_RECOMMENDATION = /推薦|建議|哪.{0,6}(?:好|適合)|\brecommend(?:ation|ations|ed)?\b/i;
+const CLASSICS_BOOKS = /書目|讀什麼|讀哪些|\b(?:books?|reading list)\b/i;
+const CLASSICS_THEMES = [
+  { books: /西遊記|聊齋誌異|水滸傳|紅樓夢/, zh: "中國古典小說", en: "Chinese classic novels" },
+  { books: /莊子|道德經|易經/, zh: "中國哲學", en: "Chinese philosophy" },
+  { books: /愛彌兒|民主與教育/, zh: "教育思想", en: "Educational thought" },
+  { books: /羅生門|銀河鐵道之夜/, zh: "日本文學", en: "Japanese literature" },
+];
 type CourseGroup = {
   /**
    * 中文標籤是**正規名稱**，不隨語言改變。
@@ -53,16 +64,27 @@ const countRequest = /幾門|幾個班|多少(?:門|班)/;
 const listRequest = /有哪些|有什麼|有開|有沒有|開(?:了|設)?(?:什麼|哪些)|開[嗎？?]|哪些|清單|列表|列出|能選|可選|可以選|選什麼/;
 const lookupRequest = /^\s*(?:(?:請|幫我|想|可以|我要)\s*)?(?:查詢|查看|查一下|找一下|看一下)/;
 const creditRequest = /幾學分|多少學分/;
-const ruleOrAction = /抵免|折抵|折減|役期|兵役|認列|加簽|停修|擋修|先修|還差|還沒修|沒修過|要修幾|修滿|畢業|資格|名額|額滿|退選|衝堂|排.{0,8}課表|幫我選|代選|幫我送|重複選|怎麼選|如何選|學分(?:上限|規定|要求)|是(?:系|共同)?必修嗎/;
+/** 指定學分數的篩選。「幾學分」是在問學分，不是在篩，所以不會命中這一條。 */
+const creditFilter = /(\d+)\s*學分/;
+/**
+ * 已辨識但這份公開清單支援不了的條件。
+ *
+ * 只收**有確定比對式**的那幾種。主題（「在地關懷」）不列在這裡 —— 它跟
+ * 一般語句分不開，宣稱「我注意到了」會是假的；主題由「實際套用了哪些條件」
+ * 那一行讓學生自己看出來沒被用到。
+ */
+const UNSUPPORTED_FILTERS = [
+  { pattern: /(?:[一二三四1-4]\s*年級|大[一二三四])/, key: "offeringGradeUnsupported" },
+] as const;
+const ruleOrAction = /抵免|折抵|折減|役期|兵役|認列|加簽|停修|擋修|先修|還差|還沒修|沒修過|要修幾|修滿|畢業|資格|名額|額滿|退選|衝堂|代選|幫我送|重複選|怎麼選|如何選|學分(?:上限|規定|要求)|是(?:系|共同)?必修嗎/;
 /** 篩選條件本身。句首與句中兩種形式共用這組詞，避免兩邊各寫一份。 */
 const filterTokens = /(?:週|周|星期|禮拜)[一二三四五六日天1-7]|英文授課|英語授課|(?:完整|全部|所有)清單|不限(?:語言|星期|時段)|取消篩選/;
-const filterFollowup = new RegExp(`^(?:那\\s*)?(?:(?:還有|只看|篩選|改看|有沒有)\\s*)?(?:${filterTokens.source})`);
+const filterFollowup = new RegExp(`^(?:那\\s*)?(?:(?:還有|只看|只在|只能|篩選|改看|有沒有|避開|排除|不要|不想要)\\s*)?(?:${filterTokens.source})`);
 // 條件詞也可能落在句中：「有哪些是星期三的」。只放寬位置會把「我星期三要打工」
 // 這種陳述也當成篩選，連帶繼承上一輪的學期與範圍，所以另外要求疑問語氣。
 const asksWhich = /哪些|哪一些|哪幾|有沒有|[呢嗎][?？]?$/;
-const periodPattern = /第\s*(\d{1,2})(?:\s*(?:到|至|[-–~～])\s*第?\s*(\d{1,2}))?\s*節/;
 const affirmative = /^(?:好(?:啊|呀|的)?|想(?:看|查)?|可以|要|請(?:幫我)?查|幫我查)(?:[，,\s]*(?:幫我查|查一下|看一下|給我看))?[。.!！\s]*$/;
-const offeredSchedule = /^(?:查看 \d{2,3}-[12] .+ 上課時段(?:（.+）)?|查詢 \d{2,3}-[12] 軍訓上課時段)$/;
+const offeredSchedule = /^(?:查看 \d{2,3}-[12] .+ (?:全部)?上課時段(?:（.+）)?|查詢 \d{2,3}-[12] 軍訓上課時段)$/;
 const exactTopic = /^(?:查詢|查看) \d{2,3}-[12] (.+?) (?:完整開課清單|開課清單|全部上課時段|上課時段)(?:\(.+\))?$/;
 const offeringFile = /^course-offering-(\d{2,3}-[12])(?:-([a-z0-9]+))?\.md$/i;
 const courseCode = /\b[A-Z]{2,6}\d{3}[A-Z]?\b/gi;
@@ -72,6 +94,21 @@ type OfferingDocument = {
   courses: MarkdownOffering[];
   source: { qaId: string; title: string; url: string | null; effectiveYear: string };
 };
+
+async function readOfferingDocument({ name, semester }: { name: string; semester: string }): Promise<OfferingDocument> {
+  const markdown = await readFile(fromRepoRoot("knowledge", name), "utf8");
+  const metadata = (key: string) => markdown.match(new RegExp(`^${key}: *([^\\r\\n]+)`, "m"))?.[1]?.trim();
+  return {
+    department: metadata("departmentCode")?.replaceAll('"', ""),
+    courses: parseCourseOfferings(markdown),
+    source: {
+      qaId: metadata("id") ?? name,
+      title: metadata("title") ?? `${semester} 開課清單`,
+      url: metadata("source") ?? null,
+      effectiveYear: semester,
+    },
+  };
+}
 
 function matchingCourseGroups(question: string): readonly CourseGroup[] {
   const topic = question.match(exactTopic)?.[1];
@@ -186,64 +223,113 @@ export async function lookupCourseOfferings(
     ? lastTurn?.followUpRequests?.find((request) => offeredSchedule.test(request))
     : undefined;
   const question = (accepted ?? current).normalize("NFKC");
-  if (ruleOrAction.test(question) || requestedSemesters(question).size > 1) return null;
+  const explicitSemesters = requestedSemesters(question);
+  const wantsRecommendation = isCourseRecommendationRequest(question);
+  if (ruleOrAction.test(question) || (!wantsRecommendation && /幫我選|排.{0,8}課表/.test(question)) || explicitSemesters.size > 1) return null;
 
   const previous = lastTurn?.courseBrowse;
-  const period = question.match(periodPattern);
+  const mentionsTime = mentionsCourseTime(question);
   const namedTopic = question.match(exactTopic)?.[1];
   const explicitGroup = GROUPS.find((group) => group.label === namedTopic);
   const requestedGroups = matchingCourseGroups(question);
   const asksAboutTime = /^(?:那|它|這門|這些|可否|可以)?\s*(?:上課時間|時間|上課時段|時段)(?:呢|是什麼|[?？。!！\s])*$/u.test(question);
   const wantsSchedule = scheduleRequest.test(question) || Boolean(asksAboutTime && previous);
   const wantsCount = countRequest.test(question);
-  const wantsList = listRequest.test(question);
+  const wantsList = listRequest.test(question) || wantsRecommendation;
   const wantsCredits = creditRequest.test(question);
   const asksForCourses = /課表|課程|開課|選課/.test(question);
   const continuesFilter = filterFollowup.test(question)
     || (filterTokens.test(question) && asksWhich.test(question));
-  const continuesTopic = Boolean(previous && question.length <= 40
-    && (continuesFilter || period || asksAboutTime));
-  const hasCode = question.match(courseCode);
+  const asksForTimeFilter = mentionsTime && (/^(?:那\s*)?第\s*\d/.test(question) || asksWhich.test(question));
+  const continuesTopic = Boolean(previous && question.length <= 40 && (continuesFilter || asksForTimeFilter || asksAboutTime));
+  const requestedCodes = [...new Set(question.match(courseCode)?.map((code) => code.toUpperCase()))];
+  if (CLASSICS_NAME.test(question) && !requestedCodes.includes(CLASSICS_CODE)) requestedCodes.push(CLASSICS_CODE);
+  const classics = requestedCodes.length === 1 && requestedCodes[0] === CLASSICS_CODE;
+  if (classics && /規定|評分|給分|(?:算|計入|屬於).{0,8}(?:通識|共同必修)/.test(question)) return null;
+  const recommendsClassics = classics && CLASSICS_RECOMMENDATION.test(question);
+  const asksForClassicsBooks = classics && CLASSICS_BOOKS.test(question);
   const wantsLookup = lookupRequest.test(question) && !/聯絡方式|電話|辦公時間|流程|規定/.test(question);
   if (!wantsSchedule && !wantsCount && !wantsList && !wantsCredits && !wantsLookup && !continuesTopic &&
-      !(hasCode && /^(?:[A-Z]{2,6}\d{3}[A-Z]?\s*[、,/]?\s*)+$/i.test(question))) return null;
+      !recommendsClassics && !asksForClassicsBooks &&
+      !(requestedCodes.length && /^(?:[A-Z]{2,6}\d{3}[A-Z]?\s*[、,/]?\s*)+$/i.test(question))) return null;
   // 來源不含全校所有系所。沒有對象的一般查詢可先選擇已收錄的範圍。
   const canAskForScope = asksForCourses || (wantsList && /有什麼課|有哪些課/.test(question));
   const relatedToPrevious = continuesTopic || Boolean(previous?.topic &&
-    (requestedGroups.some((group) => group.label === previous.topic) || hasCode?.some((code) => code.toUpperCase() === previous.topic)));
-  const semester = resolveOfferingSemester(
-    question, relatedToPrevious ? previous?.semester : undefined, preferences?.targetSemester, now,
-  );
+    (requestedGroups.some((group) => group.label === previous.topic) || requestedCodes.includes(previous.topic)));
+  const previousSemester = relatedToPrevious ? previous?.semester : undefined;
+  let semester = resolveOfferingSemester(question, previousSemester, preferences?.targetSemester, now);
   if (!/^\d{2,3}-[12]$/.test(semester)) return null;
   const files = (await readdir(fromRepoRoot("knowledge"))).flatMap((name) => {
     const match = name.match(offeringFile);
     return match ? [{ name, semester: match[1]!, department: match[2] ?? "312" }] : [];
   });
-  const documents = await Promise.all(files.filter((file) => file.semester === semester).map(async ({ name }) => {
-    const markdown = await readFile(fromRepoRoot("knowledge", name), "utf8");
-    const metadata = (key: string) => markdown.match(new RegExp(`^${key}: *([^\\r\\n]+)`, "m"))?.[1]?.trim();
-    return {
-      department: metadata("departmentCode")?.replaceAll('"', ""),
-      courses: parseCourseOfferings(markdown),
-      source: {
-        qaId: metadata("id") ?? name,
-        title: metadata("title") ?? `${semester} 開課清單`,
-        url: metadata("source") ?? null,
-        effectiveYear: semester,
-      },
-    };
-  }));
+  const exploringClassics = classics || (continuesTopic && previous?.topic === CLASSICS_CODE);
+  const classicsDocuments = new Map<string, OfferingDocument>();
+  if (exploringClassics) {
+    const generalEducationFiles = files.filter((file) => file.department === "901");
+    for (const [name, document] of await Promise.all(generalEducationFiles.map(async (file) =>
+      [file.name, await readOfferingDocument(file)] as const))) {
+      classicsDocuments.set(name, document);
+    }
+  }
+  const byTerm = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
+  const departmentSemesters = (department: string) =>
+    [...new Set(files.filter((file) => file.department === department).map((file) => file.semester))].sort(byTerm);
+  const classicsSemesters = [...new Set([...classicsDocuments.values()]
+    .filter((doc) => doc.courses.some((course) => course.code === CLASSICS_CODE))
+    .map((doc) => doc.source.effectiveYear))].sort(byTerm);
+  /**
+   * 這個主題在哪些學期有資料。開課單位看檔名就知道，不必讀檔；
+   * FC003 住在通識那幾份檔案裡面，所以只有它要看內容。
+   */
+  const topicSemesters = classics ? classicsSemesters
+    : requestedGroups.length === 1 ? departmentSemesters(requestedGroups[0]!.department) : [];
+  const termIsSet = explicitSemesters.size > 0 || /下學期|這學期|本學期/.test(question)
+    || Boolean(previousSemester || preferences?.targetSemester);
+  /**
+   * 學生沒講學期，而推算出來的學期沒有這個主題的資料時，直接用下一個
+   * 有資料的學期回答，並在第一行說明用的是哪一個學期。
+   *
+   * **不限推薦問句。**「有推薦的通識嗎」和「通識我週一不能上，有哪些」卡在
+   * 同一個地方，而兩者都沒有指定學期 —— 沒有任何說法會被這個切換推翻。
+   * 只有 FC003 享有這個待遇的話，同一句話問經典選讀會得到答案、問通識
+   * 卻被要求先選學期，那個落差學生看得出來。
+   *
+   * 指定了學期就保留學生指定的那一個（含「這學期」與工作區偏好），照實說
+   * 沒有收錄。只往後找，不把已經過去的學期當成建議。
+   */
+  const suggestedSemester = !termIsSet && !topicSemesters.includes(semester)
+    ? topicSemesters.find((term) => byTerm(term, semester) > 0)
+    : undefined;
+  semester = suggestedSemester ?? semester;
+  const documents = await Promise.all(files.filter((file) => file.semester === semester)
+    .map((file) => classicsDocuments.get(file.name) ?? readOfferingDocument(file)));
 
   // 通用類別名稱（例如「體育」）須涵蓋該單位的所有班別。
   const courses = documents.flatMap((document) => document.courses);
-  const namedCodes = hasCode ? [...new Set(hasCode.map((code) => code.toUpperCase()))]
+  /**
+   * 課號前綴是**明確條件**，不是打錯的課號。
+   *
+   * 「115-2 星期一的ID通識有哪些」原本把 ID 整個丟掉，回了全部星期一的通識 ——
+   * 18 門、24 個班別，而正解是 4 門、5 個班別，列出的那幾門還沒有一門是 ID。
+   * ID 是通識跨域課程的課號代碼（knowledge/general-education-115.md 第四條）。
+   *
+   * 有效前綴從當期快照推導，不寫死：別的開課單位（EEB 等）自動適用，而且
+   * 問句裡不存在於快照的字母串不會被誤認成條件。大寫才算 —— 學生打的是課號。
+   * 完整課號（ID001）走原本的精確比對，不經過這裡。
+   */
+  const catalogPrefixes = new Set(courses.map((course) => course.code.replace(/\d.*$/, "")));
+  const requestedPrefix = requestedCodes.length ? undefined
+    : [...question.matchAll(/\b([A-Z]{2,6})\b/g)].map((match) => match[1]!)
+        .find((value) => catalogPrefixes.has(value));
+  const namedCodes = requestedCodes.length ? requestedCodes
     : explicitGroup ? [] : matchNamedCourses(question, courses);
   let group = requestedGroups.length === 1 ? requestedGroups[0] : undefined;
-  let codes = hasCode || !group ? namedCodes : namedCodes.filter((code) => {
+  let codes = requestedCodes.length || !group ? namedCodes : namedCodes.filter((code) => {
     const match = courses.find((course) => course.code === code);
     return match && normalizeCourseName(match.name) !== normalizeCourseName(group!.label);
   });
-  if (requestedGroups.length > 1 && !hasCode) {
+  if (requestedGroups.length > 1 && !requestedCodes.length) {
     const action = wantsSchedule ? "上課時段" : "開課清單";
     return {
       answer: t("offeringPickCategory", language)(
@@ -291,8 +377,9 @@ export async function lookupCourseOfferings(
   return renderOfferings({
     semester, group, codes,
     documents: group ? documents.filter((document) => document.department === group.department) : documents,
-    otherSemesters: group ? [...new Set(files.filter((file) => file.department === group.department).map((file) => file.semester))].sort() : [],
-    question, previous: relatedToPrevious && previous?.semester === semester ? previous : undefined, period,
+    otherSemesters: group ? departmentSemesters(group.department) : topicSemesters,
+    suggestedSemester: Boolean(suggestedSemester), recommendsClassics, wantsRecommendation, requestedPrefix,
+    question, previous: relatedToPrevious && previous?.semester === semester ? previous : undefined,
     view: wantsSchedule || inheritedSchedule ? "schedule" : wantsCount ? "count" : "list",
     unavailableWeekdays: preferences?.unavailableWeekdays ?? [],
     language,
@@ -305,47 +392,62 @@ function renderOfferings(input: {
   codes: string[];
   documents: OfferingDocument[];
   otherSemesters: string[];
+  suggestedSemester: boolean;
+  recommendsClassics: boolean;
+  wantsRecommendation: boolean;
+  /** 這一輪問句裡的課號前綴；沿用上一輪的條件在 renderOfferings 裡解。 */
+  requestedPrefix: string | undefined;
   question: string;
   previous?: CourseBrowseContext;
-  period: RegExpMatchArray | null;
   view: "schedule" | "count" | "list";
   unavailableWeekdays: readonly number[];
   language: Language;
 }): { answer: string; visual: AgentVisual } {
-  const { semester, group, codes, documents, question, previous, period, view, language } = input;
-  const title = group
+  const { semester, group, codes, documents, question, previous, view, language } = input;
+  const topic = group?.label ?? codes.join("/");
+  const classics = topic === CLASSICS_CODE;
+  const title = classics ? t("offeringClassicsTitle", language) : group
     ? (language === "en" ? `${group.labelEn} course list` : `${group.label}開課清單`)
     : (language === "en" ? "Course offering data" : "課程開課資料");
   const followUps: NonNullable<AgentVisual["followUps"]> = [];
   const visual: AgentVisual = { kind: "slide", title, followUps };
-  if (!documents.length) {
-    const available = input.otherSemesters;
-    if (group) followUps.push(...available.slice(-2).map((term) => ({
-      label: t("btnSemester", language)(term, groupName(group, language)),
-      request: `查詢 ${term} ${group.label} 開課清單`,
+  if (!documents.length || (classics && !documents.some((doc) => doc.courses.some((course) => course.code === CLASSICS_CODE)))) {
+    const available = input.otherSemesters.filter((term) => term !== semester);
+    if (group || classics) followUps.push(...available.slice(-2).map((term) => ({
+      label: t("btnSemester", language)(term, group ? groupName(group, language) : title),
+      request: `查詢 ${term} ${topic} 開課清單`,
     })));
     return { visual, answer: t("offeringTitleMissing", language)(semester, title, available) };
   }
-  const topic = group?.label ?? codes.join("/");
   const isSameTopic = previous && (previous.topic ?? "通識") === topic;
   const prior = isSameTopic ? previous : undefined;
-  const weekdayText = question.match(/(?:週|周|星期|禮拜)([一二三四五六日天1-7])/)?.[1];
-  const resetDay = /不限(?:星期|時段)|取消篩選/.test(question);
-  const weekday = resetDay ? undefined : weekdayText
-    ? (Number(weekdayText) || WEEKDAYS.indexOf(weekdayText === "天" ? "日" : weekdayText) + 1)
-    : prior?.weekday;
-  const first = Number(period?.[1]);
-  const last = Number(period?.[2] ?? period?.[1]);
-  const periodRange: [number, number] | undefined = resetDay ? undefined : period
-    ? (first >= 1 && last >= first && last <= 14 ? [first, last] : undefined)
-    : prior?.periodRange;
+  const timeFilter = resolveCourseTimeFilter(question, prior);
   const englishOnly = /不限語言|取消篩選/.test(question) ? undefined
     : ENGLISH_INSTRUCTION.test(question) || prior?.englishOnly || undefined;
-  const day = weekday ? WEEKDAY_LABELS[weekday] : "";
-  const periodLabel = periodRange
-    ? periodRange[0] === periodRange[1] ? `第 ${periodRange[0]} 節` : `第 ${periodRange[0]}–${periodRange[1]} 節`
-    : "";
-  const filters = [day, periodLabel, englishOnly ? "英語授課" : ""].filter(Boolean);
+  // 追問與「查看完整清單」要保留前綴，只有明講取消篩選才清掉。
+  const codePrefix = /取消篩選/.test(question) ? undefined : (input.requestedPrefix ?? prior?.codePrefix);
+  const requestedCredits = creditRequest.test(question) ? undefined : question.match(creditFilter)?.[1];
+  const credits = /取消篩選/.test(question) ? undefined : (requestedCredits ?? prior?.credits);
+  if (!timeFilter) {
+    visual.courseBrowse = { ...prior, semester, topic, showSchedule: view === "schedule", englishOnly };
+    // 學生講的是自己的行程（「我星期三要打工」）時，問一個具體的問題：
+    // 泛泛地請他「確認星期與節次」等於要他把話再說一次。
+    const stated = statedScheduleWeekdays(question);
+    const days = stated.length
+      ? courseTimeLabels({ include: [{ weekdays: stated }], exclude: [], requireAll: false }, language).join("")
+      : "";
+    return { visual, answer: days
+      ? t("offeringConfirmStatedTime", language)(days)
+      : t("offeringConfirmTime", language) };
+  }
+  const filteredByTime = timeFilter.include.length > 0 || timeFilter.exclude.length > 0;
+  const onlyWindow = timeFilter.include.length === 1 ? timeFilter.include[0] : undefined;
+  const weekday = onlyWindow?.weekdays?.length === 1 ? onlyWindow.weekdays[0] : undefined;
+  const periodRange: [number, number] | undefined = onlyWindow?.from ? [onlyWindow.from, onlyWindow.to!] : undefined;
+  const filters = [...courseTimeLabels(timeFilter, "zh-TW", ""),
+    ...(codePrefix ? [t("offeringCodePrefix", "zh-TW")(codePrefix)] : []),
+    ...(credits ? [`${credits} 學分`] : []),
+    ...(englishOnly ? ["英語授課"] : [])];
   const inScope = documents.map((document) => ({
     ...document,
     courses: document.courses.filter((course) => group ? (group.includes?.(course) ?? true) : codes.includes(course.code)),
@@ -355,10 +457,21 @@ function renderOfferings(input: {
     uniqueOfferings.set(`${course.code}:${course.section}`, course);
   }
   const offerings = [...uniqueOfferings.values()];
-  const filtered = offerings.filter((course) =>
-    (!englishOnly || course.english) &&
-    ((!weekday && !periodRange) || parseScheduleCodes(course.schedule).slots.some((slot) =>
-      (!weekday || slot.weekday === weekday) && (!periodRange || (slot.period >= periodRange[0] && slot.period <= periodRange[1])))));
+  const filtered: MarkdownOffering[] = [];
+  const unknown: MarkdownOffering[] = [];
+  const creditsUnknown: MarkdownOffering[] = [];
+  for (const course of offerings) {
+    if (englishOnly && !course.english) continue;
+    if (codePrefix && !course.code.startsWith(codePrefix)) continue;
+    // 學分「未取得」不能當成符合，也不能默默消失 —— 另外列出來讓學生自己去查。
+    if (credits && course.credits !== credits) {
+      if (course.credits === "未取得") creditsUnknown.push(course);
+      continue;
+    }
+    const match = matchCourseTime(course.schedule, timeFilter);
+    if (match === "match") filtered.push(course);
+    if (match === "unknown") unknown.push(course);
+  }
   const groups = new Map<string, MarkdownOffering[]>();
   for (const course of filtered) {
     const sections = groups.get(course.code) ?? [];
@@ -369,17 +482,25 @@ function renderOfferings(input: {
   const displayName = group ? groupName(group, language)
     : (codes.length === 1 && offerings[0] ? offerings[0].name : codes.join(language === "en" ? ", " : "、"));
   const scope = group ? groupScope(group, language) : displayName;
-  const shownFilters = filterLabels(filters, language);
+  const shownFilters = [...courseTimeLabels(timeFilter, language),
+    ...(codePrefix ? [t("offeringCodePrefix", language)(codePrefix)] : []),
+    ...(credits ? [t("offeringCreditsFilter", language)(credits)] : []),
+    ...(englishOnly ? filterLabels(["英語授課"], language) : [])];
   const answer = [offerings.length
     ? (group?.label === "軍訓" && !filters.length
       ? t("offeringCountMilitary", language)(semester, groups.size, filtered.length)
       : t("offeringCount", language)(semester, scope, shownFilters, groups.size, filtered.length))
     : t("offeringNone", language)(semester, scope)];
+  if (input.wantsRecommendation && !classics && filtered.length) {
+    answer.push(t("offeringRecommendationBasis", language));
+  }
 
+  if (input.suggestedSemester) answer.unshift(t("offeringSuggestedSemester", language)(semester));
   const full = /完整|列出|所有|全部/.test(question);
   const option = (suffix: string, activeFilters = filters, verb = "查詢") =>
-    `${verb} ${semester} ${topic} ${suffix}${activeFilters.length ? `（${activeFilters.join("、")}）` : ""}`;
-  if (view === "list" && groups.size) {
+    `${verb} ${semester} ${topic} ${suffix}${activeFilters.length ? `（${activeFilters.join("；")}）` : ""}`;
+  const showSchedule = view === "schedule" || (classics && view === "list" && !creditRequest.test(question));
+  if (view === "list" && !showSchedule && groups.size) {
     const rows = [...groups.values()];
     if (!full && rows.length > 6) {
       answer.push(t("offeringPartial", language));
@@ -392,22 +513,50 @@ function renderOfferings(input: {
       return `- ${primary.code} ${primary.name}（${credits === "未取得" ? "學分未取得" : `${credits} 學分`}，${sections} 班）`;
     }).join("\n"));
   }
-  if (view === "schedule" && filtered.length) {
-    const visible = full || filtered.length <= 12 ? filtered : previewSchedule(groups, 12);
-    if (visible.length < filtered.length) answer.push(t("offeringSchedulePreview", language)(visible.length));
+  const candidates = input.recommendsClassics && !full
+    ? filtered.filter((course) => course.readingList && !course.internationalStudentsOnly) : [];
+  const recommend = candidates.length > 0;
+  if (showSchedule && filtered.length) {
+    let visible = full || filtered.length <= 12 ? filtered : previewSchedule(groups, 12);
+    if (classics && recommend) {
+      const selections = CLASSICS_THEMES.flatMap(({ books }) => {
+        const course = candidates.find((row) => books.test(row.readingList ?? ""));
+        return course ? [course] : [];
+      });
+      visible = [...new Set([...selections, ...candidates])].slice(0, 4);
+      answer.push(t("offeringClassicsRecommendation", language));
+    } else if (visible.length < filtered.length) {
+      answer.push(t("offeringSchedulePreview", language)(visible.length));
+    }
     answer.push(visible.map((course) => {
       const name = course.name.replace(/^全民國防教育軍事訓練課程[-－]\s*/, "");
-      return `- ${course.code} ${name}（${course.section} 班） · ${formatSchedule(course.schedule)}`;
+      const row = `${course.code} ${name}（${course.section} 班） · ${formatSchedule(course.schedule)}`;
+      if (!classics) return `- ${row}`;
+      const theme = recommend && CLASSICS_THEMES.find(({ books }) => books.test(course.readingList ?? ""));
+      const detail = course.readingList ? t("offeringReadingList", language)(course.readingList) : t("offeringNoReadingList", language);
+      const eligibility = course.internationalStudentsOnly ? t("offeringInternationalStudentsOnly", language)
+        : course.seniorPriority ? t("offeringSeniorPriority", language) : "";
+      return `- ${theme ? `**${language === "en" ? theme.en : theme.zh}** · ` : ""}${row} · ${detail}${eligibility ? ` · ${eligibility}` : ""}`;
     }).join("\n"));
     if (visible.length < filtered.length) {
-      followUps.push({ label: t("btnAllSchedules", language), request: option("全部上課時段") });
+      followUps.push(classics
+        ? { label: t("btnAllClassicsSections", language), request: option("全部上課時段", filters.length ? filters : ["取消篩選"], "查看") }
+        : { label: t("btnAllSchedules", language), request: option("全部上課時段") });
     }
   }
-  if (!periodRange && (/上午|早上|下午|晚上|夜間/.test(question) || period)) {
-    answer.push(t("offeringPeriodHint", language));
+  for (const { pattern, key } of UNSUPPORTED_FILTERS) {
+    if (pattern.test(question)) answer.push(t(key, language));
   }
-  if (filtered.length && (view === "schedule" || weekday || periodRange)) {
-    answer.push(t("offeringScheduleNote", language)(Boolean(weekday || periodRange)));
+  if (creditsUnknown.length) {
+    answer.push(t("offeringCreditsUnknown", language)(creditsUnknown.length,
+      creditsUnknown.slice(0, 5).map((course) => `${course.code} ${course.section}`).join("、")));
+  }
+  if (unknown.length) {
+    const shown = full ? unknown : unknown.slice(0, 5);
+    answer.push(t("offeringUnknownSchedule", language)(unknown.length, shown.map((course) => `${course.code} ${course.section}`).join("、")));
+  }
+  if ((filtered.length || unknown.length) && (showSchedule || filteredByTime)) {
+    answer.push(t("offeringScheduleNote", language)(filteredByTime));
   }
 
   // 開課清單、課號與時段都來自同一份當期文件。
@@ -416,8 +565,8 @@ function renderOfferings(input: {
     answer.push(`${t("offeringPortalNote", language)}${sources.map((source) => `[${source.qaId}]`).join("")}`);
     visual.sources = sources;
   }
-  visual.courseBrowse = { semester, topic, showSchedule: view === "schedule", weekday, englishOnly, periodRange };
-  const offerSchedule = view !== "schedule" && filtered.length > 0;
+  visual.courseBrowse = { semester, topic, showSchedule, weekday, englishOnly, periodRange, timeFilter, codePrefix, credits };
+  const offerSchedule = !showSchedule && filtered.length > 0;
   if (offerSchedule) {
     const label = group
       ? t("btnScheduleFor", language)(groupName(group, language))
@@ -429,14 +578,14 @@ function renderOfferings(input: {
   }
   const availableDays = new Set(filtered.flatMap((course) =>
     parseScheduleCodes(course.schedule).slots.map((slot) => slot.weekday)));
-  const suggestedDay = !weekday && (view !== "schedule" || filtered.length > 12)
+  const suggestedDay = !filteredByTime && (!showSchedule || filtered.length > 12)
     ? [...availableDays].sort((a, b) => a - b).find((value) => !input.unavailableWeekdays.includes(value))
     : undefined;
   if (suggestedDay) {
     const label = WEEKDAY_LABELS[suggestedDay]!;
     followUps.push({
       label: t("btnWeekdayOnly", language)(filterLabels([label], language)[0]!),
-      request: option(view === "schedule" ? "上課時段" : "開課清單", [label, ...filters]) });
+      request: option(showSchedule ? "上課時段" : "開課清單", [label, ...filters]) });
   }
   if (!filtered.length && offerings.length && filters.length) {
     followUps.push({ label: t("btnClearFilters", language), request: option(view === "schedule" ? "上課時段" : "開課清單", ["取消篩選"]) });
@@ -448,10 +597,12 @@ function renderOfferings(input: {
         : (group.label === "軍訓" ? "軍訓" : `${group.label}課程`))
       : displayName;
     answer.push(t("offeringOfferSchedule", language)(subject, semester));
+  } else if (classics && recommend && followUps.some((item) => offeredSchedule.test(item.request))) {
+    answer.push(t("offeringClassicsCompare", language));
   } else if (followUps.length) {
     answer.push(t("followUpPromptShort", language));
   }
-  if (view !== "schedule" && (weekday || periodRange)) {
+  if (!showSchedule && filteredByTime) {
     visual.bullets = filtered.slice(0, 6).map((course) =>
       `${course.code} ${course.name} ${course.section} 班 · ${formatSchedule(course.schedule)}`);
   }

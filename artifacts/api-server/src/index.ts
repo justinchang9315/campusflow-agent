@@ -11,7 +11,11 @@ import { listEmbeddingIndexes, requireEmbeddingIndex } from "./lib/rag/store";
 import { database } from "./lib/sqlite";
 import { SCHEMA_VERSION, stampSchemaVersion } from "./lib/schema-version";
 
-assertLiveConfig();
+try {
+  assertLiveConfig();
+} catch (error) {
+  logger.warn({ reason: (error as Error).message }, "Default model is unavailable; local course queries remain available");
+}
 
 /**
  * 建表與臨機遷移都跑完了（上面每一個 import 都已經求值），現在蓋版本章。

@@ -18,7 +18,7 @@
 /** 星期上限：代碼第一碼。目前觀察到 1–5，但週六日課程也用同一套編碼。 */
 const MAX_WEEKDAY = 7;
 /** 節次上限。元智的夜間課程可到第 14 節，取一個寬鬆但有界的上限。 */
-const MAX_PERIOD = 14;
+export const MAX_PERIOD = 14;
 
 export type ScheduleSlot = {
   /** 1＝星期一 … 7＝星期日。 */

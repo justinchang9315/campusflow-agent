@@ -778,6 +778,253 @@ test("通識查詢完整計數，延伸按鈕經確認後執行並保留學期",
   assert.match(String(period.body["answer"]), /星期二、第 6–8 節/);
 });
 
+test("經典選讀可直接按書目推薦，也可追問時段和查看所有班別", async () => {
+  const { cookie } = await signIn();
+  const conversation = await call("POST", "/conversations", { cookie, body: {} });
+  assert.equal(conversation.status, 201);
+  const conversationId = conversation.body["id"];
+  const ask = (request: string, scenarioId = "custom") =>
+    call("POST", "/agent/runs", { cookie, body: { scenarioId, request, conversationId } });
+  const initial = await ask("115-2 我想選經典選讀有什麼推薦的嗎?");
+  assert.equal(initial.status, 201, initial.text);
+  assert.equal(initial.body["modelProvider"], null);
+  const answer = String(initial.body["answer"]);
+  assert.match(answer, /共 1 門、22 個班別/);
+  assert.match(answer, /西遊記/);
+  assert.match(answer, /要我列出全部班別的書目和時段/);
+  assert.doesNotMatch(answer, /S1 班|S2 班/);
+  const visual = initial.body["visual"] as {
+    courseBrowse: { semester: string; topic: string };
+    followUps: Array<{ label: string; request: string }>;
+  };
+  assert.equal(visual.courseBrowse.topic, "FC003");
+  const full = visual.followUps.find((item) => item.label === "比較全部班別和書目");
+  assert.ok(full);
+
+  const tuesday = await ask("那星期二呢？");
+  assert.equal(tuesday.status, 201, tuesday.text);
+  assert.match(String(tuesday.body["answer"]), /115-2.*經典選讀（星期二）/);
+  assert.match(String(tuesday.body["answer"]), /E 班.*星期二第 6–7 節.*戰爭與和平/);
+  assert.doesNotMatch(String(tuesday.body["answer"]), /西遊記/);
+
+  const all = await ask(full.request, "follow-up-query");
+  assert.equal(all.status, 201, all.text);
+  const fullAnswer = String(all.body["answer"]);
+  assert.match(fullAnswer, /R 班.*書目：物種起源、雙螺旋/);
+  assert.match(fullAnswer, /S1 班.*公開清單未列書目.*限外國學生選課/);
+  assert.equal(fullAnswer.match(/^- FC003 /gm)?.length, 22);
+});
+
+test("開課查詢排除不可上時段、沿用多輪條件，無效節次只要求確認", async () => {
+  const { cookie } = await signIn();
+  const conversation = await call("POST", "/conversations", { cookie, body: {} });
+  const conversationId = conversation.body["id"];
+  const ask = (request: string, scenarioId = "custom") =>
+    call("POST", "/agent/runs", { cookie, body: { request, scenarioId, conversationId } });
+
+  const excluded = await ask("115-2 經典選讀上課時段，週一不能上");
+  assert.equal(excluded.status, 201, excluded.text);
+  assert.match(String(excluded.body["answer"]), /排除星期一/);
+  assert.doesNotMatch(String(excluded.body["answer"]), /星期一第/);
+  const followUp = await ask("那週三或週五呢？");
+  assert.equal(followUp.status, 201, followUp.text);
+  assert.match(String(followUp.body["answer"]), /星期三或星期五.*排除星期一/);
+  const visual = followUp.body["visual"] as { courseBrowse: { timeFilter: unknown }; followUps: Array<{ request: string }> };
+  assert.deepEqual(visual.courseBrowse.timeFilter, {
+    include: [{ weekdays: [3, 5] }], exclude: [{ weekdays: [1] }], requireAll: false,
+  });
+  const comparison = await ask("115-2 通識我週一不能上，有哪些？");
+  assert.equal(comparison.status, 201, comparison.text);
+  assert.match(String(comparison.body["answer"]), /排除星期一/);
+  const comparisonVisual = comparison.body["visual"] as { followUps: Array<{ request: string }> };
+  const next = comparisonVisual.followUps.find((item) => /完整開課清單.*排除星期一/.test(item.request));
+  assert.ok(next);
+  const rerun = await ask(next.request, "follow-up-query");
+  assert.equal(rerun.status, 201, rerun.text);
+  assert.match(String(rerun.body["answer"]), /排除星期一/);
+
+  const invalid = await ask("第 15 節有哪些？");
+  assert.equal(invalid.status, 201, invalid.text);
+  assert.match(String(invalid.body["answer"]), /請確認.*第 1 至第 14 節/);
+  assert.doesNotMatch(String(invalid.body["answer"]), /個班別|^- [A-Z]+\d+/m);
+});
+
+test("選擇適合的通識課只做資料查詢，明確排課仍進規劃器", async () => {
+  const { cookie } = await signIn();
+  const conversation = await call("POST", "/conversations", { cookie, body: {} });
+  const conversationId = conversation.body["id"];
+  const ask = (request: string) => call("POST", "/agent/runs", { cookie, body: { request, scenarioId: "custom", conversationId } });
+
+  const recommendation = await ask("115-2 幫我選哪一門通識課比較適合初學者？");
+  assert.equal(recommendation.status, 201, recommendation.text);
+  assert.equal(recommendation.body["modelProvider"], null);
+  assert.match(String(recommendation.body["answer"]), /供你比較/);
+  assert.doesNotMatch(JSON.stringify(recommendation.body["trace"]), /course_planner ·/);
+
+  const plan = await ask("請推薦幾門課，再幫我排進下學期的課表");
+  assert.equal(plan.status, 201, plan.text);
+  assert.match(JSON.stringify(plan.body["trace"]), /course_planner · NO_RECORD/);
+});
+
+/**
+ * 缺口 A：學生給的條件被默默丟掉。
+ *
+ * 原句「115-2 星期一的ID通識有哪些」回了 18 門、24 個班別，而且列出的六門
+ * 沒有一門是 ID 開頭 —— 正解是 4 門、5 個班別。ID 是通識跨域課程的課號代碼
+ * （見 knowledge/general-education-115.md 第四條），不是打錯字。
+ *
+ * 數字固定在版控內的 115-2 通識快照，所以可以直接斷言筆數。
+ */
+test("課號前綴是明確條件：ID 通識只回 ID 開頭的班別", async () => {
+  const { cookie } = await signIn();
+  // 同主題的追問會沿用上一輪的條件（那是刻意的），所以各自獨立的案例要各開一個對話。
+  const freshChat = async () => {
+    const conversation = await call("POST", "/conversations", { cookie, body: {} });
+    const conversationId = conversation.body["id"];
+    return (request: string, scenarioId = "custom") =>
+      call("POST", "/agent/runs", { cookie, body: { scenarioId, request, conversationId } });
+  };
+
+  const monday = await (await freshChat())("115-2 星期一的ID通識有哪些");
+  assert.equal(monday.status, 201, monday.text);
+  assert.equal(monday.body["modelProvider"], null);
+  const mondayAnswer = String(monday.body["answer"]);
+  // 套用了哪些條件要看得出來，筆數才有意義。
+  assert.match(mondayAnswer, /（星期一、課號 ID 開頭）共 4 門、5 個班別/);
+  // 列出的每一個班別都必須是 ID 開頭；原本的失敗正是這裡列出 GN 與 GS。
+  const listed: string[] = mondayAnswer.match(/^- ([A-Z]{2,6}\d{3})/gm) ?? [];
+  assert.ok(listed.length > 0, mondayAnswer);
+  assert.deepEqual(listed.filter((row) => !row.startsWith("- ID")), []);
+
+  for (const question of ["115-2 有哪些 ID 通識課？", "115-2 ID 開頭的通識有哪些？"]) {
+    const reply = await (await freshChat())(question);
+    assert.equal(reply.status, 201, reply.text);
+    assert.match(String(reply.body["answer"]), /（課號 ID 開頭）共 9 門、15 個班別/, question);
+  }
+
+  // 反例：完整課號走原本的精確比對，不受前綴邏輯影響。
+  assert.match(String((await (await freshChat())("115-2 ID001 上課時間？")).body["answer"]),
+    /共 1 門、3 個班別/);
+  // 基準守恆：沒有條件時仍是整份清單。
+  assert.match(String((await (await freshChat())("115-2 通識有哪些？")).body["answer"]),
+    /共 77 門、122 個班別/);
+
+  // 追問沿用前綴：驗收要求「那星期三呢？」保留 ID 與學期。
+  const chat = await freshChat();
+  await chat("115-2 星期一的ID通識有哪些");
+  const wednesday = await chat("那星期三呢？");
+  assert.equal(wednesday.status, 201, wednesday.text);
+  const wednesdayAnswer = String(wednesday.body["answer"]);
+  assert.match(wednesdayAnswer, /115-2/);
+  assert.match(wednesdayAnswer, /星期三、課號 ID 開頭/);
+  assert.doesNotMatch(wednesdayAnswer, /星期一/);
+  const wednesdayListed: string[] = wednesdayAnswer.match(/^- ([A-Z]{2,6}\d{3})/gm) ?? [];
+  assert.deepEqual(wednesdayListed.filter((row) => !row.startsWith("- ID")), []);
+
+  // 「查看完整清單」也要保留前綴，不能把條件洗掉變成 122 班。
+  const listChat = await freshChat();
+  const initial = await listChat("115-2 有哪些 ID 通識課？");
+  const fullList = (initial.body["visual"] as { followUps?: Array<{ label: string; request: string }> })
+    .followUps?.find((item) => item.label === "查看完整清單");
+  assert.ok(fullList, JSON.stringify(initial.body["visual"]));
+  const full = await listChat(fullList.request, "follow-up-query");
+  assert.equal(full.status, 201, full.text);
+  const fullAnswer = String(full.body["answer"]);
+  assert.match(fullAnswer, /（課號 ID 開頭）共 9 門、15 個班別/);
+  const fullListed: string[] = fullAnswer.match(/^- ([A-Z]{2,6}\d{3})/gm) ?? [];
+  assert.equal(fullListed.length, 9);
+  assert.deepEqual(fullListed.filter((row) => !row.startsWith("- ID")), []);
+});
+
+/**
+ * 缺口 B：學生的行程陳述被當成「只查這一天」。
+ *
+ * 「我星期三要打工」原本被歸進納入條件，於是回了正好是星期三的那 24 個班別。
+ * 「不能上／沒空」在否定詞表裡、「要打工」不在，所以往表裡加詞是打地鼠：
+ * 「有實驗」「要上班」同樣會中。改以語氣判斷 —— 陳述先問清楚再篩。
+ */
+test("學分可以篩，年級則說清楚沒有依據", async () => {
+  const { cookie } = await signIn();
+  const freshChat = async () => {
+    const conversation = await call("POST", "/conversations", { cookie, body: {} });
+    const conversationId = conversation.body["id"];
+    return (request: string, scenarioId = "custom") =>
+      call("POST", "/agent/runs", { cookie, body: { scenarioId, request, conversationId } });
+  };
+
+  // 電機乙組 115-2 的學分是混的（1、2、3 都有），所以不需要造假資料就能驗。
+  const three = await (await freshChat())("115-2 電機乙組有哪些 3 學分的課？");
+  assert.equal(three.status, 201, three.text);
+  assert.match(String(three.body["answer"]), /（3 學分）共 29 門、35 個班別/);
+  assert.match(String((await (await freshChat())("115-2 電機乙組有哪些 1 學分的課？")).body["answer"]),
+    /（1 學分）共 7 門、12 個班別/);
+  // 基準守恆：不篩學分時是整份清單。
+  assert.match(String((await (await freshChat())("115-2 電機乙組有哪些課？")).body["answer"]),
+    /共 39 門、50 個班別/);
+
+  // 學分「未取得」的班別不能算成符合，也不能默默消失。
+  const unknown = await (await freshChat())("115-1 電機乙組有哪些 3 學分的課？");
+  assert.equal(unknown.status, 201, unknown.text);
+  const unknownAnswer = String(unknown.body["answer"]);
+  assert.match(unknownAnswer, /共 0 門、0 個班別/);
+  assert.match(unknownAnswer, /另有 46 個班別的學分公開清單未取得，未計入本次篩選/);
+
+  // 901 通識整份都是 2 學分，所以條件要看得到、筆數不該變 —— 篩了沒東西掉也要說得出來。
+  const ge = await (await freshChat())("115-2 有哪些 2 學分的通識課？");
+  assert.equal(ge.status, 201, ge.text);
+  assert.match(String(ge.body["answer"]), /（2 學分）共 77 門、122 個班別/);
+
+  // 反例：「有幾學分」是在問學分，不是在篩學分。
+  assert.match(String((await (await freshChat())("115-2 ID001 有幾學分？")).body["answer"]),
+    /共 1 門、3 個班別/);
+
+  // 年級辨識得出來但這份清單支援不了，要明講，而且不可以偷偷篩掉班別。
+  const grade = await (await freshChat())("115-2 大一能選哪些通識？");
+  assert.equal(grade.status, 201, grade.text);
+  const gradeAnswer = String(grade.body["answer"]);
+  assert.match(gradeAnswer, /共 77 門、122 個班別/);
+  assert.match(gradeAnswer, /年級我沒有當成條件/);
+  assert.match(gradeAnswer, /選課資格/);
+});
+
+test("行程陳述不等於篩選條件，確認後才套用排除", async () => {
+  const { cookie } = await signIn();
+  // 條件會跨輪沿用，所以每個獨立案例都開自己的對話，免得互相汙染。
+  const freshChat = async () => {
+    const conversation = await call("POST", "/conversations", { cookie, body: {} });
+    const conversationId = conversation.body["id"];
+    return (request: string, scenarioId = "custom") =>
+      call("POST", "/agent/runs", { cookie, body: { scenarioId, request, conversationId } });
+  };
+  const ask = await freshChat();
+
+  for (const question of [
+    "115-2 有哪些通識課？我星期三要打工",
+    "115-2 我星期三有實驗，有哪些通識課",
+    "115-2 星期三要上班，有哪些通識課？",
+  ]) {
+    const reply = await (await freshChat())(question);
+    assert.equal(reply.status, 201, reply.text);
+    const answer = String(reply.body["answer"]);
+    // 要問清楚是整天還是某幾節，而且不得順手附上一份篩過的清單。
+    assert.match(answer, /星期三.*(?:整天|全天|哪幾節|第幾節)/, question);
+    assert.doesNotMatch(answer, /（星期三）/, question);
+    assert.doesNotMatch(answer, /共 15 門、24 個班別/, question);
+  }
+
+  // 補上明確限制後，沿用原本的查課範圍並套用排除。
+  await ask("115-2 有哪些通識課？我星期三要打工");
+  const narrowed = await ask("星期三第 6 到第 8 節沒空");
+  assert.equal(narrowed.status, 201, narrowed.text);
+  assert.match(String(narrowed.body["answer"]), /（排除星期三、第 6–8 節）共 74 門、113 個班別/);
+
+  // 對照組：這兩種說法的判讀維持原狀，各自用乾淨的對話。
+  assert.match(String((await (await freshChat())("115-2 星期三有哪些通識課？")).body["answer"]),
+    /（星期三）共 15 門、24 個班別/);
+  assert.match(String((await (await freshChat())("115-2 星期三沒空，有哪些通識課？")).body["answer"]),
+    /（排除星期三）共 67 門、98 個班別/);
+});
+
 test("軍訓門數會詢問是否安排軍訓，按鈕和簡短肯定都能查詢同學期的各班時段", async () => {
   const { cookie } = await signIn();
   for (const acceptWithText of [false, true]) {

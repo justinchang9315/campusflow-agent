@@ -5,6 +5,7 @@
  * CampusFlow Agent prototype API
  * OpenAPI spec version: 0.1.0
  */
+import type { AgentVisualCourseBrowseTimeFilter } from './agentVisualCourseBrowseTimeFilter';
 
 export type AgentVisualCourseBrowse = {
   semester: string;
@@ -17,4 +18,7 @@ export type AgentVisualCourseBrowse = {
      * @maxItems 2
      */
   periodRange?: number[];
+  timeFilter?: AgentVisualCourseBrowseTimeFilter;
+  codePrefix?: string;
+  credits?: string;
 };

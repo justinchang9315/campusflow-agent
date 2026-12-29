@@ -936,6 +936,30 @@ export type AgentVisualFollowUpsItem = {
   request: string;
 };
 
+export interface CourseTimeWindow {
+  /**
+     * @items.minimum 1
+     * @items.maximum 7
+     */
+  weekdays?: number[];
+  /**
+     * @minimum 1
+     * @maximum 14
+     */
+  from?: number;
+  /**
+     * @minimum 1
+     * @maximum 14
+     */
+  to?: number;
+}
+
+export type AgentVisualCourseBrowseTimeFilter = {
+  include: CourseTimeWindow[];
+  exclude: CourseTimeWindow[];
+  requireAll: boolean;
+};
+
 export type AgentVisualCourseBrowse = {
   semester: string;
   topic?: string;
@@ -947,6 +971,9 @@ export type AgentVisualCourseBrowse = {
      * @maxItems 2
      */
   periodRange?: number[];
+  timeFilter?: AgentVisualCourseBrowseTimeFilter;
+  codePrefix?: string;
+  credits?: string;
 };
 
 /**

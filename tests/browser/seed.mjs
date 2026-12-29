@@ -60,13 +60,14 @@ database
   .run(conversationId, userId, "徽章狀態", now, now);
 
 /**
- * 三種徽章各一則。這三個是封測最在意的：ANSWERED 是「有依據」，
- * 另外兩個是「沒有依據」的兩種不同程度，而同學要分得出來。
+ * 結果徽章與確認閘各有一則，讓畫面測試可以辨認查詢故障和待核可動作。
  */
 const states = [
   { state: "ANSWERED", request: "徽章測試：有依據", outcome: "依規章回答" },
   { state: "UNGROUNDED", request: "徽章測試：非校務", outcome: "一般知識回答" },
   { state: "UNVERIFIED", request: "徽章測試：查無條文", outcome: "未經 RAG 確認" },
+  { state: "QUERY_FAILED", request: "徽章測試：查詢故障", outcome: "查詢服務暫時無法完成" },
+  { state: "AWAITING_APPROVAL", request: "徽章測試：人工核可", outcome: "等待動作確認" },
 ];
 
 for (const [index, item] of states.entries()) {
@@ -95,4 +96,4 @@ for (const [index, item] of states.entries()) {
 }
 
 database.close();
-console.log(`已建立徽章測試帳號 ${username}，對話 ${conversationId}，3 則 run`);
+console.log(`已建立徽章測試帳號 ${username}，對話 ${conversationId}，${states.length} 則 run`);

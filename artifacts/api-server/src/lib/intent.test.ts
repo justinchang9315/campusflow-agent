@@ -11,7 +11,8 @@ import "./test-env";
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { inferCoursePlanningRequest } from "./intent";
+import { classifyIntent, inferCoursePlanningRequest } from "./intent";
+import { config } from "./config";
 
 const PLANNING = [
   // 使用者實際輸入的那一句（2026-12-06）
@@ -30,6 +31,7 @@ const PLANNING = [
   "為什麼這樣排課",
   "可以說明這份課表的安排嗎",
   "我的課表為什麼這樣排",
+  "請推薦幾門課，再幫我排進下學期的課表",
 ];
 
 const NOT_PLANNING = [
@@ -54,6 +56,9 @@ const NOT_PLANNING = [
   // 一般知識
   "什麼是機器學習",
   "推薦附近的午餐",
+  "幫我選哪一門通識課比較適合初學者？",
+  "幫我選哪一門課排在下午比較適合？",
+  "不要幫我排課表，只要推薦通識課",
 ];
 
 test("明確的排課請求都被認出來", () => {
@@ -64,6 +69,17 @@ test("明確的排課請求都被認出來", () => {
       `應該判定為排課請求：${text}`,
     );
   }
+});
+
+test("模型把推薦誤判成排課時仍保留唯讀查詢", async (t) => {
+  const content = '{"lane":"COURSE_PLANNING","reason":"test classification"}';
+  const payloads = {
+    ollama: { message: { content } }, openai: { choices: [{ message: { content } }] },
+    gemini: { candidates: [{ content: { parts: [{ text: content }] } }] },
+  };
+  t.mock.method(globalThis, "fetch", async () => Response.json(payloads[config.llmProvider]));
+  const result = await classifyIntent("幫我選哪一門通識課比較適合初學者？");
+  assert.equal(result.lane, "CAMPUS_RULE");
 });
 
 test("規章、流程、動作與閒聊都不會被誤判成排課", () => {

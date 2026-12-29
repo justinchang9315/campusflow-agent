@@ -14,12 +14,12 @@
 import "../lib/test-env";
 
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import type { AddressInfo } from "node:net";
 
 Object.assign(process.env, {
   AGENT_MODE: "mock",
-  FREE_TEXT_MODE: "disabled",
+  FREE_TEXT_MODE: "live",
   LLM_PROVIDER: "ollama",
   EMBEDDING_PROVIDER: "ollama",
   OLLAMA_EMBEDDING_MODEL: "bge-m3",
@@ -30,6 +30,8 @@ Object.assign(process.env, {
   GEMINI_API_KEY: "test-gemini-key",
   GEMINI_EMBEDDING_MODEL: "gemini-embedding-001",
   PAID_RUNS_PER_DAY: "1",
+  INTENT_CLASSIFIER: "true",
+  ALERT_WEBHOOK_URL: "",
 });
 
 const { default: app } = await import("../app");
@@ -91,6 +93,16 @@ async function call(
 }
 
 let counter = 0;
+
+const courseQuestion = "115-2 有幾門軍訓可以選？";
+
+function mockProvider(t: TestContext, respond: (url: URL) => Promise<Response>) {
+  const originalFetch = globalThis.fetch;
+  return t.mock.method(globalThis, "fetch", (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    return url.origin === new URL(baseUrl).origin ? originalFetch(input, init) : respond(url);
+  });
+}
 
 async function signIn(): Promise<{ cookie: string; userId: string; conversationId: string }> {
   counter += 1;
@@ -181,7 +193,7 @@ test("選了還沒建索引的模型回 409，而且說得出原因", async () =
 
 // --- 付費額度 --------------------------------------------------------------
 
-test("付費模型用滿每日次數後回 429，自架模型不受影響", async () => {
+test("付費模型用滿每日次數後回 429，自架模型與本機查詢不受影響", async (t) => {
   const { cookie, userId, conversationId } = await signIn();
 
   // 先記一次付費用量（PAID_RUNS_PER_DAY=1，所以這一次就用滿了）
@@ -213,11 +225,76 @@ test("付費模型用滿每日次數後回 429，自架模型不受影響", asyn
   assert.equal(paid.status, 429, paid.text);
   assert.match(String(paid.body["error"]), /已經用滿 1 次/);
   assert.match(String(paid.body["error"]), /校內自架/);
+  for (const provider of ["openai", "gemini"]) {
+    const local = await call("POST", "/agent/runs", {
+      cookie, body: { ...ask(provider, conversationId), request: courseQuestion },
+    });
+    assert.equal(local.status, 201, local.text);
+    assert.equal(local.body["modelProvider"], null);
+    assert.match(String(local.body["answer"]), /4 門軍訓選修/);
+  }
 
-  // 額度用完不該讓整個服務停擺：自架模型照樣可以問
+  mockProvider(t, async (url) => {
+    assert.equal(url.pathname, "/api/chat");
+    return Response.json({ message: { content: '{"lane":"SMALLTALK"}' } });
+  });
   const free = await call("POST", "/agent/runs", {
     cookie,
     body: ask("ollama", conversationId),
   });
   assert.equal(free.status, 201, free.text);
+});
+
+test("模型連線失敗可重試，舊故障和新故障都不進入人工核可或扣額度", async (t) => {
+  const { cookie, userId, conversationId } = await signIn();
+  const calls: string[] = [];
+  mockProvider(t, async (url) => {
+    calls.push(url.pathname);
+    throw new TypeError("test provider offline");
+  });
+  saveRun({
+    id: "legacy-query-failure", conversationId, scenarioId: "custom", request: "舊查詢", state: "AWAITING_APPROVAL",
+    outcome: "知識庫工具異常；已轉人工窗口。", risk: "L0", createdAt: new Date().toISOString(), modelProvider: "openai",
+    trace: [{ id: "legacy-event", at: new Date().toISOString(), kind: "tool", title: "lookup_qa · TOOL_ERROR", detail: "", status: "blocked" }],
+  }, userId);
+  const failure = await call("POST", "/agent/runs", { cookie, body: ask("openai", conversationId) });
+  assert.equal(failure.status, 201, failure.text);
+  assert.equal(failure.body["state"], "QUERY_FAILED");
+  assert.equal(failure.body["modelProvider"], null);
+  assert.deepEqual(calls, ["/v1/chat/completions", "/v1/embeddings"]);
+  assert.equal((await call("GET", "/agent/dashboard", { cookie })).body["activeRuns"], 0);
+  assert.equal((await call("GET", "/models", { cookie })).body["paidRunsUsed"], 0);
+
+  const local = await call("POST", "/agent/runs", { cookie, body: { ...ask("openai", conversationId), request: courseQuestion } });
+  assert.equal(local.status, 201, local.text);
+  assert.match(String(local.body["answer"]), /4 門軍訓選修/);
+  assert.equal(calls.length, 2);
+  for (const id of [failure.body["id"], "legacy-query-failure"]) {
+    const denied = await call("POST", `/agent/runs/${id}/decision`, { cookie, body: { decision: "APPROVE" } });
+    assert.equal(denied.status, 404, denied.text);
+  }
+
+  const approval = await call("POST", "/agent/runs", {
+    cookie, body: { ...ask("gemini", conversationId), scenarioId: "sensitive-approval", request: "請幫我確認櫃門申請" },
+  });
+  assert.equal(approval.body["state"], "AWAITING_APPROVAL", approval.text);
+  assert.equal((await call("GET", "/agent/dashboard", { cookie })).body["activeRuns"], 1);
+  const decision = await call("POST", `/agent/runs/${approval.body["id"]}/decision`, { cookie, body: { decision: "DENY" } });
+  assert.equal(decision.body["state"], "ABORTED", decision.text);
+});
+
+test("後段模型失敗仍計入前段成功的付費操作", async (t) => {
+  const { cookie, conversationId } = await signIn();
+  let calls = 0;
+  mockProvider(t, async (url) => {
+    assert.equal(url.pathname, "/v1/chat/completions");
+    calls++;
+    if (calls > 1) throw new TypeError("test provider offline after classification");
+    return Response.json({ choices: [{ message: { content: '{"lane":"GENERAL"}' } }] });
+  });
+  const failure = await call("POST", "/agent/runs", { cookie, body: ask("openai", conversationId) });
+  assert.equal(failure.status, 201, failure.text);
+  assert.equal(failure.body["state"], "QUERY_FAILED");
+  assert.equal(failure.body["modelProvider"], "openai");
+  assert.equal((await call("GET", "/models", { cookie })).body["paidRunsUsed"], 1);
 });

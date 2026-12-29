@@ -27,7 +27,9 @@ import type { ProviderName } from "../lib/config";
 import { createRunLive } from "../lib/agent-engine-live";
 import { createOfflineRun } from "../lib/agent-engine-offline";
 import { requestExecutionMode } from "../lib/agent-mode";
-import { config } from "../lib/config";
+import { assertProviderConfig, config } from "../lib/config";
+import { embeddingIndexOf, type ModelSelection } from "../lib/llm/selection";
+import { requireEmbeddingIndex } from "../lib/rag/store";
 import { SURVEY_BASE, concernCoverage, needsCoverage } from "../lib/survey";
 import {
   findConversation,
@@ -47,6 +49,40 @@ import { withPlanningPreferences } from "../lib/student-context";
 const router: IRouter = Router();
 
 router.use("/agent", requireAuth);
+
+class ModelAccessError extends Error {
+  constructor(readonly status: 409 | 429, message: string) {
+    super(message);
+  }
+}
+
+function checkModelAccess(selection: ModelSelection, userId: string, purpose: "chat" | "retrieval"): void {
+  if (selection.requested) {
+    const status = findProviderStatus(selection.requested);
+    if (!status.available) {
+      throw new ModelAccessError(409, `${status.label}目前無法使用：${status.unavailableReason}`);
+    }
+  } else {
+    try {
+      assertProviderConfig(selection.chat);
+    } catch {
+      throw new ModelAccessError(409, "預設模型目前未設定完成。請選擇可用的模型，或查詢已收錄的開課資料。");
+    }
+    if (purpose === "retrieval") {
+      try {
+        assertProviderConfig(selection.embedding);
+        requireEmbeddingIndex(embeddingIndexOf(selection));
+      } catch {
+        throw new ModelAccessError(409, "預設模型的知識庫索引目前不可用。請選擇可用的模型，或查詢已收錄的開課資料。");
+      }
+    }
+  }
+  const usesPaidProvider = selection.chat !== "ollama" || (purpose === "retrieval" && selection.embedding !== "ollama");
+  if (usesPaidProvider && config.paidRunsPerDay > 0 &&
+      countPaidModelUsage(userId) >= config.paidRunsPerDay) {
+    throw new ModelAccessError(429, `付費模型在 24 小時內已經用滿 ${config.paidRunsPerDay} 次。請改用校內自架模型，或等額度回補。`);
+  }
+}
 
 /**
  * 同學現在可以選哪些模型。
@@ -101,47 +137,12 @@ router.post("/agent/runs", modelRateLimit, async (req, res) => {
     return;
   }
 
-  /**
-   * 選了不能用的模型時要明確拒絕，不是悄悄退回預設。
-   *
-   * 同學選了 A 卻拿到 B 產生的回答，是最糟的一種「安靜的錯」：他會以為
-   * 自己在比較兩個模型，其實兩次都是同一個。
-   */
-  let modelProvider: ProviderName | null = null;
   const requested = parsed.data.modelProvider ?? null;
-
-  if (requested !== null) {
-    if (!isProviderName(requested)) {
-      res.status(400).json({ error: `不認得的模型供應商：${requested}` });
-      return;
-    }
-
-    const status = findProviderStatus(requested);
-    if (!status.available) {
-      res
-        .status(409)
-        .json({ error: `${status.label}目前無法使用：${status.unavailableReason}` });
-      return;
-    }
-
-    modelProvider = requested;
+  if (requested !== null && !isProviderName(requested)) {
+    res.status(400).json({ error: `不認得的模型供應商：${requested}` });
+    return;
   }
-
-  // 額度按「實際會用到的那一家」算，不是只看使用者有沒有選 —— 伺服器預設
-  // 是付費模型時，沒選的請求一樣在花錢。
-  const effectiveProvider = modelProvider ?? config.llmProvider;
-  if (effectiveProvider !== "ollama" && config.paidRunsPerDay > 0) {
-    const used = countPaidModelUsage(req.user!.id);
-    if (used >= config.paidRunsPerDay) {
-      res.status(429).json({
-        error:
-          `付費模型在 24 小時內已經用滿 ${config.paidRunsPerDay} 次。` +
-          "請改用校內自架模型，或等額度回補。",
-      });
-      return;
-    }
-  }
-
+  const modelProvider: ProviderName | null = requested;
   const input = { ...parsed.data, userId: req.user!.id, modelProvider };
 
   // 情境按鈕由 AGENT_MODE 控制；自由輸入獨立由 FREE_TEXT_MODE 控制。
@@ -193,13 +194,19 @@ router.post("/agent/runs", modelRateLimit, async (req, res) => {
         planningPreferences: preferences,
         // 語言跟著帳號走：同學在哪台裝置登入，拿到的都是自己設定的語言。
         language: req.user!.language,
+        checkModelAccess: (selection, purpose) => checkModelAccess(selection, input.userId, purpose),
         // thunk：只有走到排課路線時才會解析。它會查資料庫，而且在條件
         // 齊備時會真的跑一次規劃器 —— 那個成本不該由每一則訊息負擔。
         planning: () => buildPlanningSnapshot(req.sessionToken!),
+      }).catch((error: unknown) => {
+        if (!(error instanceof ModelAccessError)) throw error;
+        res.status(error.status).json({ error: error.message });
+        return null;
       })
     : executionMode === "mock"
       ? createRun(input)
       : createOfflineRun(input);
+  if (!run) return;
 
   touchConversation(run.conversationId, run.request);
 

@@ -1,3 +1,5 @@
+import type { CourseTimeFilter } from "./course-catalog/time-filter";
+
 /**
  * 給分類器與回答器使用的短期對話記憶。
  *
@@ -17,6 +19,11 @@ export type CourseBrowseContext = {
   weekday?: number;
   englishOnly?: boolean;
   periodRange?: [number, number];
+  timeFilter?: CourseTimeFilter;
+  /** 課號前綴條件，例如 ID。追問時沿用，明講取消篩選才清掉。 */
+  codePrefix?: string;
+  /** 指定學分數的條件，字串以對齊快照欄位（例如 "2"）。 */
+  credits?: string;
 };
 
 const FOLLOW_UP_PATTERN =

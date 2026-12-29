@@ -190,6 +190,11 @@ function StateBadge({ state }: { state: string }) {
         "text-amber-700 bg-amber-50 dark:text-amber-300 dark:bg-amber-950",
       icon: <Icons.shieldQuestion className="h-3 w-3" />,
     },
+    QUERY_FAILED: {
+      label: "查詢暫時失敗",
+      className: "text-orange-700 bg-orange-50 dark:text-orange-300 dark:bg-orange-950",
+      icon: <Icons.alert className="h-3 w-3" />,
+    },
     BLOCKED: {
       label: "已阻擋",
       className: "text-red-700 bg-red-50 dark:text-red-300 dark:bg-red-950",
@@ -328,7 +333,7 @@ function ConversationChat({ conversationId }: { conversationId: string }) {
     setInput(text);
   };
 
-  const submitRequest = async (submittedInput: string, fromComposer: boolean) => {
+  const submitRequest = async (submittedInput: string, fromComposer: boolean, scenarioId = fromComposer ? "custom" : "follow-up-query") => {
     if (sending.current || createRun.isPending || createConversation.isPending) return;
     const request = submittedInput.trim();
     if (!request) {
@@ -345,7 +350,7 @@ function ConversationChat({ conversationId }: { conversationId: string }) {
       const run = await createRun.mutateAsync({
         data: {
           // 服務領域只做介面引導，不改寫學生輸入。
-          scenarioId: fromComposer ? "custom" : "follow-up-query",
+          scenarioId,
           request,
           conversationId,
           // null = 讓伺服器用預設；選了就一定用那一家，不會被悄悄換掉
@@ -679,6 +684,17 @@ function ConversationChat({ conversationId }: { conversationId: string }) {
                           onOpenStudentRecords={openRecords}
                           className="mt-3"
                         />
+                        {run.state === "QUERY_FAILED" && (
+                          <Button
+                            className="mt-3"
+                            size="sm"
+                            variant="outline"
+                            disabled={navigationBusy || !!pendingRequest}
+                            onClick={() => void submitRequest(run.request, false, run.scenarioId)}
+                          >
+                            重試查詢
+                          </Button>
+                        )}
                         {run.visual?.followUps?.length ? (
                           <div className="mt-3 flex flex-wrap gap-2" aria-label="後續查詢建議">
                             {run.visual.followUps.map((item) => (

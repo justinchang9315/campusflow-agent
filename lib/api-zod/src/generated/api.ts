@@ -142,6 +142,18 @@ export const ListConversationRunsParams = zod.object({
 export const listConversationRunsResponseVisualOneCourseBrowsePeriodRangeMin = 2;
 export const listConversationRunsResponseVisualOneCourseBrowsePeriodRangeMax = 2;
 
+export const listConversationRunsResponseVisualOneCourseBrowseTimeFilterIncludeItemWeekdaysItemMax = 7;
+
+export const listConversationRunsResponseVisualOneCourseBrowseTimeFilterIncludeItemFromMax = 14;
+
+export const listConversationRunsResponseVisualOneCourseBrowseTimeFilterIncludeItemToMax = 14;
+
+export const listConversationRunsResponseVisualOneCourseBrowseTimeFilterExcludeItemWeekdaysItemMax = 7;
+
+export const listConversationRunsResponseVisualOneCourseBrowseTimeFilterExcludeItemFromMax = 14;
+
+export const listConversationRunsResponseVisualOneCourseBrowseTimeFilterExcludeItemToMax = 14;
+
 
 
 export const ListConversationRunsResponseItem = zod.object({
@@ -188,7 +200,22 @@ export const ListConversationRunsResponseItem = zod.object({
   "showSchedule": zod.boolean().optional(),
   "weekday": zod.number().int().optional(),
   "englishOnly": zod.boolean().optional(),
-  "periodRange": zod.array(zod.number().int()).min(listConversationRunsResponseVisualOneCourseBrowsePeriodRangeMin).max(listConversationRunsResponseVisualOneCourseBrowsePeriodRangeMax).optional()
+  "periodRange": zod.array(zod.number().int()).min(listConversationRunsResponseVisualOneCourseBrowsePeriodRangeMin).max(listConversationRunsResponseVisualOneCourseBrowsePeriodRangeMax).optional(),
+  "timeFilter": zod.object({
+  "include": zod.array(zod.object({
+  "weekdays": zod.array(zod.number().int().min(1).max(listConversationRunsResponseVisualOneCourseBrowseTimeFilterIncludeItemWeekdaysItemMax)).optional(),
+  "from": zod.number().int().min(1).max(listConversationRunsResponseVisualOneCourseBrowseTimeFilterIncludeItemFromMax).optional(),
+  "to": zod.number().int().min(1).max(listConversationRunsResponseVisualOneCourseBrowseTimeFilterIncludeItemToMax).optional()
+})),
+  "exclude": zod.array(zod.object({
+  "weekdays": zod.array(zod.number().int().min(1).max(listConversationRunsResponseVisualOneCourseBrowseTimeFilterExcludeItemWeekdaysItemMax)).optional(),
+  "from": zod.number().int().min(1).max(listConversationRunsResponseVisualOneCourseBrowseTimeFilterExcludeItemFromMax).optional(),
+  "to": zod.number().int().min(1).max(listConversationRunsResponseVisualOneCourseBrowseTimeFilterExcludeItemToMax).optional()
+})),
+  "requireAll": zod.boolean()
+}).optional(),
+  "codePrefix": zod.string().optional(),
+  "credits": zod.string().optional()
 }).optional(),
   "sources": zod.array(zod.object({
   "qaId": zod.string(),
@@ -1104,6 +1131,18 @@ export const ListModelProvidersResponse = zod.object({
 export const listAgentRunsResponseVisualOneCourseBrowsePeriodRangeMin = 2;
 export const listAgentRunsResponseVisualOneCourseBrowsePeriodRangeMax = 2;
 
+export const listAgentRunsResponseVisualOneCourseBrowseTimeFilterIncludeItemWeekdaysItemMax = 7;
+
+export const listAgentRunsResponseVisualOneCourseBrowseTimeFilterIncludeItemFromMax = 14;
+
+export const listAgentRunsResponseVisualOneCourseBrowseTimeFilterIncludeItemToMax = 14;
+
+export const listAgentRunsResponseVisualOneCourseBrowseTimeFilterExcludeItemWeekdaysItemMax = 7;
+
+export const listAgentRunsResponseVisualOneCourseBrowseTimeFilterExcludeItemFromMax = 14;
+
+export const listAgentRunsResponseVisualOneCourseBrowseTimeFilterExcludeItemToMax = 14;
+
 
 
 export const ListAgentRunsResponseItem = zod.object({
@@ -1150,7 +1189,22 @@ export const ListAgentRunsResponseItem = zod.object({
   "showSchedule": zod.boolean().optional(),
   "weekday": zod.number().int().optional(),
   "englishOnly": zod.boolean().optional(),
-  "periodRange": zod.array(zod.number().int()).min(listAgentRunsResponseVisualOneCourseBrowsePeriodRangeMin).max(listAgentRunsResponseVisualOneCourseBrowsePeriodRangeMax).optional()
+  "periodRange": zod.array(zod.number().int()).min(listAgentRunsResponseVisualOneCourseBrowsePeriodRangeMin).max(listAgentRunsResponseVisualOneCourseBrowsePeriodRangeMax).optional(),
+  "timeFilter": zod.object({
+  "include": zod.array(zod.object({
+  "weekdays": zod.array(zod.number().int().min(1).max(listAgentRunsResponseVisualOneCourseBrowseTimeFilterIncludeItemWeekdaysItemMax)).optional(),
+  "from": zod.number().int().min(1).max(listAgentRunsResponseVisualOneCourseBrowseTimeFilterIncludeItemFromMax).optional(),
+  "to": zod.number().int().min(1).max(listAgentRunsResponseVisualOneCourseBrowseTimeFilterIncludeItemToMax).optional()
+})),
+  "exclude": zod.array(zod.object({
+  "weekdays": zod.array(zod.number().int().min(1).max(listAgentRunsResponseVisualOneCourseBrowseTimeFilterExcludeItemWeekdaysItemMax)).optional(),
+  "from": zod.number().int().min(1).max(listAgentRunsResponseVisualOneCourseBrowseTimeFilterExcludeItemFromMax).optional(),
+  "to": zod.number().int().min(1).max(listAgentRunsResponseVisualOneCourseBrowseTimeFilterExcludeItemToMax).optional()
+})),
+  "requireAll": zod.boolean()
+}).optional(),
+  "codePrefix": zod.string().optional(),
+  "credits": zod.string().optional()
 }).optional(),
   "sources": zod.array(zod.object({
   "qaId": zod.string(),
@@ -1199,6 +1253,18 @@ export const CreateAgentRunBody = zod.object({
 export const createAgentRunResponseVisualOneCourseBrowsePeriodRangeMin = 2;
 export const createAgentRunResponseVisualOneCourseBrowsePeriodRangeMax = 2;
 
+export const createAgentRunResponseVisualOneCourseBrowseTimeFilterIncludeItemWeekdaysItemMax = 7;
+
+export const createAgentRunResponseVisualOneCourseBrowseTimeFilterIncludeItemFromMax = 14;
+
+export const createAgentRunResponseVisualOneCourseBrowseTimeFilterIncludeItemToMax = 14;
+
+export const createAgentRunResponseVisualOneCourseBrowseTimeFilterExcludeItemWeekdaysItemMax = 7;
+
+export const createAgentRunResponseVisualOneCourseBrowseTimeFilterExcludeItemFromMax = 14;
+
+export const createAgentRunResponseVisualOneCourseBrowseTimeFilterExcludeItemToMax = 14;
+
 
 
 export const CreateAgentRunResponse = zod.object({
@@ -1245,7 +1311,22 @@ export const CreateAgentRunResponse = zod.object({
   "showSchedule": zod.boolean().optional(),
   "weekday": zod.number().int().optional(),
   "englishOnly": zod.boolean().optional(),
-  "periodRange": zod.array(zod.number().int()).min(createAgentRunResponseVisualOneCourseBrowsePeriodRangeMin).max(createAgentRunResponseVisualOneCourseBrowsePeriodRangeMax).optional()
+  "periodRange": zod.array(zod.number().int()).min(createAgentRunResponseVisualOneCourseBrowsePeriodRangeMin).max(createAgentRunResponseVisualOneCourseBrowsePeriodRangeMax).optional(),
+  "timeFilter": zod.object({
+  "include": zod.array(zod.object({
+  "weekdays": zod.array(zod.number().int().min(1).max(createAgentRunResponseVisualOneCourseBrowseTimeFilterIncludeItemWeekdaysItemMax)).optional(),
+  "from": zod.number().int().min(1).max(createAgentRunResponseVisualOneCourseBrowseTimeFilterIncludeItemFromMax).optional(),
+  "to": zod.number().int().min(1).max(createAgentRunResponseVisualOneCourseBrowseTimeFilterIncludeItemToMax).optional()
+})),
+  "exclude": zod.array(zod.object({
+  "weekdays": zod.array(zod.number().int().min(1).max(createAgentRunResponseVisualOneCourseBrowseTimeFilterExcludeItemWeekdaysItemMax)).optional(),
+  "from": zod.number().int().min(1).max(createAgentRunResponseVisualOneCourseBrowseTimeFilterExcludeItemFromMax).optional(),
+  "to": zod.number().int().min(1).max(createAgentRunResponseVisualOneCourseBrowseTimeFilterExcludeItemToMax).optional()
+})),
+  "requireAll": zod.boolean()
+}).optional(),
+  "codePrefix": zod.string().optional(),
+  "credits": zod.string().optional()
 }).optional(),
   "sources": zod.array(zod.object({
   "qaId": zod.string(),
@@ -1289,6 +1370,18 @@ export const DecideAgentRunBody = zod.object({
 
 export const decideAgentRunResponseVisualOneCourseBrowsePeriodRangeMin = 2;
 export const decideAgentRunResponseVisualOneCourseBrowsePeriodRangeMax = 2;
+
+export const decideAgentRunResponseVisualOneCourseBrowseTimeFilterIncludeItemWeekdaysItemMax = 7;
+
+export const decideAgentRunResponseVisualOneCourseBrowseTimeFilterIncludeItemFromMax = 14;
+
+export const decideAgentRunResponseVisualOneCourseBrowseTimeFilterIncludeItemToMax = 14;
+
+export const decideAgentRunResponseVisualOneCourseBrowseTimeFilterExcludeItemWeekdaysItemMax = 7;
+
+export const decideAgentRunResponseVisualOneCourseBrowseTimeFilterExcludeItemFromMax = 14;
+
+export const decideAgentRunResponseVisualOneCourseBrowseTimeFilterExcludeItemToMax = 14;
 
 
 
@@ -1336,7 +1429,22 @@ export const DecideAgentRunResponse = zod.object({
   "showSchedule": zod.boolean().optional(),
   "weekday": zod.number().int().optional(),
   "englishOnly": zod.boolean().optional(),
-  "periodRange": zod.array(zod.number().int()).min(decideAgentRunResponseVisualOneCourseBrowsePeriodRangeMin).max(decideAgentRunResponseVisualOneCourseBrowsePeriodRangeMax).optional()
+  "periodRange": zod.array(zod.number().int()).min(decideAgentRunResponseVisualOneCourseBrowsePeriodRangeMin).max(decideAgentRunResponseVisualOneCourseBrowsePeriodRangeMax).optional(),
+  "timeFilter": zod.object({
+  "include": zod.array(zod.object({
+  "weekdays": zod.array(zod.number().int().min(1).max(decideAgentRunResponseVisualOneCourseBrowseTimeFilterIncludeItemWeekdaysItemMax)).optional(),
+  "from": zod.number().int().min(1).max(decideAgentRunResponseVisualOneCourseBrowseTimeFilterIncludeItemFromMax).optional(),
+  "to": zod.number().int().min(1).max(decideAgentRunResponseVisualOneCourseBrowseTimeFilterIncludeItemToMax).optional()
+})),
+  "exclude": zod.array(zod.object({
+  "weekdays": zod.array(zod.number().int().min(1).max(decideAgentRunResponseVisualOneCourseBrowseTimeFilterExcludeItemWeekdaysItemMax)).optional(),
+  "from": zod.number().int().min(1).max(decideAgentRunResponseVisualOneCourseBrowseTimeFilterExcludeItemFromMax).optional(),
+  "to": zod.number().int().min(1).max(decideAgentRunResponseVisualOneCourseBrowseTimeFilterExcludeItemToMax).optional()
+})),
+  "requireAll": zod.boolean()
+}).optional(),
+  "codePrefix": zod.string().optional(),
+  "credits": zod.string().optional()
 }).optional(),
   "sources": zod.array(zod.object({
   "qaId": zod.string(),

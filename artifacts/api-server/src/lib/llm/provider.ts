@@ -1,9 +1,18 @@
 /** Ollama、OpenAI 和 Gemini 共用的聊天與向量介面。 */
+import { AsyncLocalStorage } from "node:async_hooks";
 import { config, type ProviderName } from "../config";
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 
 type ChatFormat = "object" | "integer-array";
+const successfulCall = new AsyncLocalStorage<(provider: ProviderName, kind: "chat" | "embedding") => void>();
+
+export function observeSuccessfulModelCalls<T>(
+  observer: (provider: ProviderName, kind: "chat" | "embedding") => void,
+  operation: () => Promise<T>,
+): Promise<T> {
+  return successfulCall.run(observer, operation);
+}
 
 export type EmbeddingResult = {
   vectors: number[][];
@@ -143,10 +152,10 @@ export async function embed(
     return { vectors: [], model: "", provider, dimensions: 0 };
   }
 
-  if (provider === "ollama") return embedOllama(texts);
-  return provider === "gemini"
-    ? embedGemini(texts, kind === "query" ? "RETRIEVAL_QUERY" : "RETRIEVAL_DOCUMENT")
-    : embedOpenAI(texts);
+  const result = await (provider === "ollama" ? embedOllama(texts) : provider === "gemini"
+    ? embedGemini(texts, kind === "query" ? "RETRIEVAL_QUERY" : "RETRIEVAL_DOCUMENT") : embedOpenAI(texts));
+  successfulCall.getStore()?.(provider, "embedding");
+  return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -211,8 +220,8 @@ export async function chat(
   format?: ChatFormat,
   provider: ProviderName = config.llmProvider,
 ): Promise<string> {
-  if (provider === "ollama") return chatOllama(messages, temperature, format);
-  return provider === "gemini"
-    ? chatGemini(messages, temperature)
-    : chatOpenAI(messages, temperature);
+  const result = await (provider === "ollama" ? chatOllama(messages, temperature, format) : provider === "gemini"
+    ? chatGemini(messages, temperature) : chatOpenAI(messages, temperature));
+  successfulCall.getStore()?.(provider, "chat");
+  return result;
 }

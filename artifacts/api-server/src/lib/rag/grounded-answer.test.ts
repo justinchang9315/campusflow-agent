@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { lookupCourseOfferings } from "../course-catalog/offerings";
+import { matchCourseTime, resolveCourseTimeFilter } from "../course-catalog/time-filter";
 import { buildAnswerFollowUps } from "../answer-follow-ups";
 import { parseDocument } from "./chunk";
 import { requestExecutionMode, requiresLiveProvider } from "../agent-mode";
@@ -76,6 +77,79 @@ test("下學期通識依台灣學期推算，通識畢業學分問題不轉成�
   assert.equal((await ask("下學期有什麼通識課"))?.visual.courseBrowse?.semester, "115-2");
   assert.equal(await ask("通識要修幾學分？"), null);
   assert.equal(await ask("幫我排通識課表"), null);
+});
+
+test("經典選讀推薦使用下一個已收錄學期，並尊重指定學期", async () => {
+  const now = new Date("2026-12-28T03:30:00Z");
+  const question = "我想選經典選讀有什麼推薦的嗎?";
+  const ask = (query: string, options?: { targetSemester: string }) => lookupCourseOfferings(query, [], options, now);
+  const initial = await ask(question);
+  assert.ok(initial);
+  assert.equal(initial.visual.courseBrowse?.semester, "115-2");
+  assert.match(initial.answer, /還沒指定學期.*115-2/);
+  assert.match(initial.answer, /中國古典小說.*G 班.*星期一第 8–9 節.*西遊記.*聊齋誌異/);
+  assert.match(initial.answer, /中國哲學.*D 班.*星期五第 6–7 節.*莊子/);
+  assert.match(initial.answer, /教育思想.*B1 班.*愛彌兒/);
+  assert.match(initial.answer, /日本文學.*N 班.*羅生門/);
+  assert.equal(initial.visual.sources?.[0]?.qaId, "DEPT-OFFERING-1152-901");
+
+  const explicit = await ask(`下學期${question}`);
+  assert.equal(explicit?.visual.courseBrowse?.semester, "115-2");
+  assert.doesNotMatch(explicit!.answer, /還沒指定學期/);
+  for (const missing of [await ask(`這學期${question}`), await ask(question, { targetSemester: "115-1" })]) {
+    assert.match(missing!.answer, /尚未收錄 115-1/);
+    assert.doesNotMatch(missing!.answer, /西遊記/);
+    assert.equal(missing!.visual.followUps?.[0]?.request, "查詢 115-2 FC003 開課清單");
+  }
+  assert.equal(await ask("經典選讀算通識學分嗎？"), null);
+  assert.equal(await ask("經典選讀怎麼加簽？"), null);
+  assert.match((await ask("115-2 經典選讀有幾學分？"))!.answer, /FC003 經典選讀（2 學分/);
+});
+
+test("沒指定學期時改用下一個有資料的學期，指定了就保留學生指定的", async () => {
+  // 2026-12-28 推算出來是 115-1，而通識與體育只收錄了 115-2。
+  const now = new Date("2026-12-28T03:30:00Z");
+  const ask = (query: string, options?: { targetSemester: string }) => lookupCourseOfferings(query, [], options, now);
+
+  for (const question of ["有推薦的通識嗎？", "有推薦的體育課嗎？", "通識我週一和週三都不能上，有哪些？"]) {
+    const reply = await ask(question);
+    assert.ok(reply, question);
+    assert.equal(reply.visual.courseBrowse?.semester, "115-2");
+    // 換過學期一定要講，學生才知道這份答案是哪一個學期的。
+    assert.match(reply.answer, /還沒指定學期.*115-2/);
+  }
+  // 換學期不能把條件洗掉。
+  assert.match((await ask("通識我週一和週三都不能上，有哪些？"))!.answer, /排除星期一或星期三/);
+
+  // 指定了學期就不換，照實說沒收錄 —— 包含「這學期」與工作區偏好。
+  for (const missing of [await ask("這學期有推薦的通識嗎？"), await ask("有推薦的通識嗎？", { targetSemester: "115-1" })]) {
+    assert.match(missing!.answer, /尚未收錄 115-1/);
+    assert.doesNotMatch(missing!.answer, /還沒指定學期/);
+  }
+  const next = await ask("下學期有推薦的通識嗎？");
+  assert.equal(next?.visual.courseBrowse?.semester, "115-2");
+  assert.doesNotMatch(next!.answer, /還沒指定學期/);
+});
+
+test("時段篩選保留星期和節次的配對，任一堂衝突就排除整班", () => {
+  const exclude = resolveCourseTimeFilter("週一不能上，星期三第 6 到第 8 節我沒空")!;
+  assert.equal(matchCourseTime(["201", "107"], exclude), "excluded");
+  assert.equal(matchCourseTime(["301", "307"], exclude), "excluded");
+  assert.equal(matchCourseTime(["301", "309"], exclude), "match");
+  assert.equal(matchCourseTime(["201", "999"], exclude), "unknown");
+  assert.equal(matchCourseTime([], exclude), "unknown");
+  const any = resolveCourseTimeFilter("週一或週三有哪些通識課")!;
+  const only = resolveCourseTimeFilter("我只能週一或週三上課")!;
+  assert.equal(matchCourseTime(["301", "501"], any), "match");
+  assert.equal(matchCourseTime(["301", "501"], only), "excluded");
+  assert.deepEqual(resolveCourseTimeFilter("一、三能選哪些課")?.include[0]?.weekdays, [1, 3]);
+  assert.equal(resolveCourseTimeFilter("這學期第 15 節有哪些通識"), null);
+  assert.equal(resolveCourseTimeFilter("週一早上不能上"), null);
+  assert.equal(resolveCourseTimeFilter("週一能上但週三不能上"), null);
+  assert.equal(resolveCourseTimeFilter("週一、週三、週五不能上或只在週二上"), null);
+  const updated = resolveCourseTimeFilter("避開星期五", { semester: "115-2", timeFilter: exclude })!;
+  assert.equal(matchCourseTime(["101"], updated), "excluded");
+  assert.equal(matchCourseTime(["501"], updated), "excluded");
 });
 
 test("只有上一輪有時段建議時，才依原主題和學期回應簡短肯定", async () => {
